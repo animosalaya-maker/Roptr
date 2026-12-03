@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>Roptır · الشعار</title>
+<link rel="stylesheet" href="brand.css">
+<style>
+html,body{margin:0;background:var(--night);color:var(--ink);font-family:var(--ar)}
+.page{width:1600px;height:1000px;display:grid;grid-template-columns:1fr 520px;gap:28px;padding:40px;box-sizing:border-box}
+.hero{background:radial-gradient(circle at 50% 42%,#1F2A52 0,var(--night) 70%);border:2px solid var(--line);border-radius:36px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;position:relative}
+.word{font-family:"Lilita";font-size:150px;line-height:1;letter-spacing:2px;color:var(--ink);direction:ltr;margin-top:-6px}
+.word b{color:var(--ember);font-weight:400}
+.ar{font-weight:900;font-size:64px;color:var(--ember);line-height:1.1;margin-top:4px}
+.tag{font-weight:700;font-size:24px;color:var(--muted);margin-top:10px}
+.label{position:absolute;top:22px;right:28px;font-size:18px;color:var(--muted);font-weight:700}
+.side{display:grid;grid-template-rows:auto auto 1fr;gap:24px}
+.card{background:var(--night-2);border:2px solid var(--line);border-radius:28px;padding:22px 24px}
+.card h3{margin:0 0 14px;font-size:20px;color:var(--muted);font-weight:700}
+.icons{display:flex;gap:22px;align-items:flex-end}
+.icon{background:linear-gradient(160deg,#1F2A52,#10162B);border-radius:26%;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 28px #0008,inset 0 0 0 3px #FF6A2B33}
+.icon.alt{background:linear-gradient(160deg,#FF8A45,#E8551C)}
+.light{background:#F4F1EA;border-radius:22px;padding:18px 20px;display:flex;align-items:center;gap:14px;direction:ltr}
+.light .w{font-family:"Lilita";font-size:64px;color:#10162B}
+.light .w b{color:var(--ember);font-weight:400}
+.sw{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.sw div{border-radius:16px;height:74px;display:flex;align-items:flex-end;padding:8px 10px;font-size:15px;font-weight:700;box-sizing:border-box}
+.di{font-style:normal;display:inline-block;clip-path:inset(34% 0 0 0)}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="hero">
+    <div class="label">الشعار الأساسي</div>
+    <div id="big"></div>
+    <div class="word">Rop<b>t</b><i class="di">i</i>r</div>
+    <div class="ar">روبتر</div>
+    <div class="tag">ابنِ · اهدم · اربح</div>
+  </div>
+  <div class="side">
+    <div class="card">
+      <h3>أيقونة التطبيق</h3>
+      <div class="icons">
+        <div class="icon" style="width:180px;height:180px" id="i1"></div>
+        <div class="icon alt" style="width:120px;height:120px" id="i2"></div>
+        <div class="icon" style="width:72px;height:72px" id="i3"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>على خلفية فاتحة</h3>
+      <div class="light"><span id="l1"></span><span class="w">Rop<b>t</b><i class="di">i</i>r</span></div>
+    </div>
+    <div class="card">
+      <h3>الألوان</h3>
+      <div class="sw">
+        <div style="background:#FF6A2B;color:#10162B">جمر #FF6A2B</div>
+        <div style="background:#10162B;color:#F4F1EA;outline:2px solid #34416F">ليل #10162B</div>
+        <div style="background:#3FE0C5;color:#10162B">جوهرة #3FE0C5</div>
+        <div style="background:#F4F1EA;color:#10162B">رملي #F4F1EA</div>
+        <div style="background:#3BA7FF;color:#10162B">فريق الصقيع</div>
+        <div style="background:#FFC93C;color:#10162B">خبرة #FFC93C</div>
+      </div>
+    </div>
+  </div>
+</div>
+<script type="module">
+import { mark } from './logo.js';
+document.getElementById('big').innerHTML = mark({ size: 360 });
+document.getElementById('i1').innerHTML = mark({ size: 150 });
+document.getElementById('i2').innerHTML = mark({ size: 100, top:'#FFFFFF', left:'#F4E6D8', right:'#D9C2AD', inner:'#9A3A14' });
+document.getElementById('i3').innerHTML = mark({ size: 60 });
+document.getElementById('l1').innerHTML = mark({ size: 96 });
+document.fonts.ready.then(() => document.body.dataset.ready = 1);
+</script>
+</body>
+</html>

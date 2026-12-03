@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Roptır · حرب المكعّبات (تصميم)</title>
+<link rel="stylesheet" href="brand.css">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#8ccfff;font-family:var(--ar);color:var(--ink)}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hud{position:fixed;inset:0;pointer-events:none}
+.pill{background:#10162BCC;border:2px solid #FFFFFF22;border-radius:14px;backdrop-filter:blur(4px)}
+/* score */
+.score{position:absolute;top:8px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;direction:ltr}
+.team{display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:12px;font-family:"Lilita";font-size:26px;line-height:1}
+.team.a{background:var(--team-a);color:#10162B}
+.team.b{background:var(--team-b);color:#10162B}
+.dots{display:flex;gap:3px}
+.dots i{width:9px;height:9px;border-radius:3px;background:#10162B}
+.dots i.off{background:#10162B44}
+.timer{font-family:"Lilita";font-size:22px;padding:4px 12px}
+.goal{position:absolute;top:50px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:700;color:#fff;text-shadow:0 1px 3px #000a;white-space:nowrap}
+/* minimap */
+.map{position:absolute;top:8px;left:10px;right:auto;width:96px;height:96px;border-radius:50%;overflow:hidden;border:3px solid #FFFFFF55;background:#4E8A3A}
+/* kill feed + buttons */
+.topr{position:absolute;top:8px;right:10px;display:flex;gap:6px}
+.btn{width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center}
+.feed{position:absolute;top:54px;right:10px;display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+.feed div{font-size:11px;font-weight:700;padding:3px 8px;border-radius:9px;background:#10162BB0;display:flex;gap:6px;align-items:center}
+.feed .a{color:var(--ember-l)} .feed .b{color:#8CCBFF}
+.toast{position:absolute;top:96px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:6px;font-weight:900;font-size:14px;color:#10162B;background:var(--gem);padding:3px 12px;border-radius:12px;box-shadow:0 3px 0 var(--gem-d)}
+/* crosshair */
+.cross{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%)}
+/* health */
+.health{position:absolute;bottom:70px;left:50%;transform:translateX(-50%);width:230px;display:flex;align-items:center;gap:6px;direction:ltr}
+.bar{flex:1;height:12px;border-radius:6px;background:#10162BAA;overflow:hidden;border:2px solid #FFFFFF33}
+.bar i{display:block;height:100%;width:78%;background:linear-gradient(#7CF0B0,#2FBF7A)}
+.health b{font-family:"Lilita";font-size:16px;text-shadow:0 1px 2px #000a}
+/* hotbar */
+.hot{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);display:flex;gap:6px;direction:ltr}
+.slot{width:54px;height:54px;border-radius:13px;background:#10162BB8;border:2px solid #FFFFFF26;position:relative;display:flex;align-items:center;justify-content:center}
+.slot img{width:46px;height:46px}
+.slot.on{border-color:var(--ember);box-shadow:0 0 0 2px #10162B,0 0 14px #FF6A2B99;background:#2A2240D8}
+.slot small{position:absolute;bottom:1px;right:4px;font-family:"Lilita";font-size:12px;text-shadow:0 1px 2px #000}
+.slot .k{position:absolute;top:2px;left:5px;font-family:"Lilita";font-size:10px;color:var(--muted)}
+/* joystick */
+.joy{position:absolute;left:34px;bottom:30px;width:112px;height:112px;border-radius:50%;background:#10162B55;border:3px solid #FFFFFF44}
+.joy i{position:absolute;left:30px;top:22px;width:50px;height:50px;border-radius:50%;background:#F4F1EAD0;box-shadow:0 3px 0 #0005}
+/* action buttons */
+.act{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-direction:column;font-weight:900;font-size:10px;color:#fff;border:3px solid #FFFFFF55;background:#10162B88}
+.fire{right:30px;bottom:44px;width:86px;height:86px;background:var(--ember);border-color:#FFD2B0;box-shadow:0 5px 0 var(--ember-d);color:#10162B}
+.jump{right:128px;bottom:18px;width:54px;height:54px}
+.build{right:128px;bottom:84px;width:54px;height:54px}
+.reload{right:52px;bottom:144px;width:46px;height:46px}
+.chatb{right:104px;bottom:150px;width:46px;height:46px}
+/* name tags */
+.tag{position:absolute;transform:translate(-50%,-100%);font-size:11px;font-weight:900;padding:1px 7px;border-radius:8px;white-space:nowrap}
+.tag.b{background:#3BA7FFE0;color:#10162B}
+.tag.a{background:#FF6A2BE0;color:#10162B}
+.say{position:absolute;transform:translate(-50%,-100%);background:#fff;color:#10162B;font-weight:900;font-size:12px;padding:3px 9px;border-radius:10px}
+.say:after{content:"";position:absolute;bottom:-6px;left:50%;margin-left:-6px;border:6px solid transparent;border-top-color:#fff;border-bottom:0}
+.hitnum{position:absolute;direction:ltr;font-family:"Lilita";font-size:18px;color:#FFE27A;text-shadow:0 2px 0 #10162B,0 0 6px #000}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud">
+  <div class="score">
+    <div class="team a"><span>3</span><div class="dots"><i></i><i></i><i></i><i class="off"></i><i></i></div></div>
+    <div class="timer pill">2:41</div>
+    <div class="team b"><div class="dots"><i></i><i class="off"></i><i></i><i></i><i class="off"></i></div><span>2</span></div>
+  </div>
+  <div class="goal">أوّل فريق بيوصل 10 بيربح · ميناء الصناديق</div>
+  <canvas class="map" id="map" width="192" height="192"></canvas>
+  <div class="topr">
+    <div class="btn pill"><svg width="18" height="18" viewBox="0 0 18 18"><rect x="3" y="2" width="4" height="14" rx="1.5" fill="#F4F1EA"/><rect x="11" y="2" width="4" height="14" rx="1.5" fill="#F4F1EA"/></svg></div>
+    <div class="btn pill"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M3 4h14v9H9l-4 3v-3H3z" fill="#F4F1EA"/></svg></div>
+  </div>
+  <div class="feed">
+    <div><span class="a">سامر</span><svg width="22" height="10"><rect x="0" y="3" width="14" height="5" rx="2" fill="#F4F1EA"/><rect x="14" y="1" width="6" height="8" rx="1" fill="#FF6A2B"/></svg><span class="b">ماهر</span></div>
+    <div><span class="b">نور_7</span><svg width="14" height="14"><rect x="2" y="2" width="10" height="10" rx="3" fill="#3FE0C5"/></svg><span class="a">جود</span></div>
+    <div><span class="a">أنت</span><svg width="22" height="10"><rect x="0" y="3" width="14" height="5" rx="2" fill="#F4F1EA"/><rect x="14" y="1" width="6" height="8" rx="1" fill="#FF6A2B"/></svg><span class="b">ريم</span></div>
+  </div>
+  <div class="toast"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M7 1l5 4-5 8-5-8z" fill="#10162B"/></svg>+3 جواهر</div>
+  <svg class="cross" width="44" height="44" viewBox="0 0 44 44"><g stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M22 8v8M22 28v8M8 22h8M28 22h8"/></g><circle cx="22" cy="22" r="2" fill="#FF6A2B"/><g stroke="#FFE27A" stroke-width="3" stroke-linecap="round"><path d="M12 12l5 5M32 12l-5 5M12 32l5-5M32 32l-5-5"/></g></svg>
+  <div class="health"><svg width="18" height="16" viewBox="0 0 18 16"><path d="M9 15S1 10 1 5a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 5-8 10-8 10z" fill="#FF6A6A"/></svg><div class="bar"><i></i></div><b>78</b></div>
+  <div class="hot" id="hot"></div>
+  <div class="joy"><i></i></div>
+  <div class="act chatb"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M3 4h14v9H9l-4 3v-3H3z" fill="#F4F1EA"/></svg></div>
+  <div class="act reload"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M15 7a6 6 0 1 0 1 5" stroke="#F4F1EA" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M16 2v6h-6" fill="none" stroke="#F4F1EA" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  <div class="act build" id="buildbtn"></div>
+  <div class="act jump"><svg width="22" height="22" viewBox="0 0 22 22"><path d="M11 3l7 8h-4v7H8v-7H4z" fill="#F4F1EA"/></svg></div>
+  <div class="act fire"><svg width="34" height="34" viewBox="0 0 34 34"><circle cx="17" cy="17" r="11" fill="none" stroke="#10162B" stroke-width="3.5"/><circle cx="17" cy="17" r="3.5" fill="#10162B"/><path d="M17 1v8M17 25v8M1 17h8M25 17h8" stroke="#10162B" stroke-width="3.5" stroke-linecap="round"/></svg></div>
+  <div id="tags"></div>
+</div>
+<script type="module">
+import * as THREE from '../lib/three.module.min.js';
+import { Blocks, rng, character, weapon, jeep, box } from './vox.js';
+
+const W = innerWidth, H = innerHeight, R = rng(11);
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(devicePixelRatio); renderer.setSize(W, H, false);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+// sky: a big sphere with a vertical gradient (warm near the ground, blue up high)
+{
+  const g = new THREE.SphereGeometry(400, 24, 12), col = [], top = new THREE.Color('#4FA8F0'), mid = new THREE.Color('#9FD6FF'), low = new THREE.Color('#FFE3C2');
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const t = p.getY(i) / 400; const c = t > 0.12 ? mid.clone().lerp(top, Math.min(1, (t - 0.12) / 0.5)) : low.clone().lerp(mid, Math.max(0, (t + 0.05) / 0.17)); col.push(c.r, c.g, c.b); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  scene.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false })));
+}
+scene.fog = new THREE.Fog('#CFE6FA', 45, 120);
+scene.add(new THREE.HemisphereLight('#DDEEFF', '#6B7A4A', 1.15));
+const sun = new THREE.DirectionalLight('#FFF1DC', 2.4);
+sun.position.set(-30, 50, 20); sun.target.position.set(0, 0, -20);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 140 });
+sun.shadow.bias = -0.0006;
+scene.add(sun, sun.target);
+
+// ---------- the map: "Crate Harbor" ----------
+const ground = new Blocks(rng(5));
+const GRASS = '#6DBE4A', GRASS2 = '#5DAE3F', PATH = '#E2C48C', WATER = '#3E9BE0';
+for (let x = -45; x <= 45; x++) for (let z = -75; z <= 14; z++) {
+  const path = Math.abs(x - Math.round(Math.sin(z * 0.12) * 2)) <= 2 && z > -24;
+  const water = z < -52;
+  const col = water ? WATER : path ? PATH : ((x * 7 + z * 13) & 7) === 0 ? GRASS2 : GRASS;
+  ground.add(x, water ? -0.8 : -0.5, z, col, path ? 0.05 : 0.07);
+}
+// gentle hills on the sides
+for (let i = 0; i < 260; i++) {
+  const x = (R() < 0.5 ? -1 : 1) * (18 + Math.floor(R() * 26)), z = -10 - Math.floor(R() * 40);
+  const h = Math.floor(R() * 3);
+  for (let y = 0; y <= h; y++) ground.add(x, 0.5 + y, z, y === h ? GRASS : '#8A6A46', 0.07);
+}
+scene.add(ground.mesh());
+
+const build = new Blocks(rng(9));
+// enemy fortress: hollow brick building with crenellations; a hole is blown through the front wall
+const BRICK = '#C46A4E', BRICK2 = '#A9553D', TRIM = '#F1E4CC';
+const fx0 = -7, fx1 = 7, fz0 = -33, fz1 = -24, fh = 9;
+const hole = (x, y, z) => { const d = Math.hypot(x - 2.5, y - 3.5, (z - fz1) * 2.5); return d < 2.9 + Math.sin(x * 3.1 + y * 1.7) * 0.6; };
+for (let y = 0; y < fh; y++) for (let x = fx0; x <= fx1; x++) for (let z = fz0; z <= fz1; z++) {
+  const edge = x === fx0 || x === fx1 || z === fz0 || z === fz1;
+  if (!edge) continue;
+  if (z === fz1 && hole(x, y, z)) continue;
+  const win = (y === 5 || y === 6) && (x === -4 || x === -5) && z === fz1;
+  if (win) continue;
+  const c = y === fh - 1 ? TRIM : ((x + y + z) % 3 === 0 ? BRICK2 : BRICK);
+  build.add(x, y + 0.5, z, c, 0.07);
+}
+for (let x = fx0; x <= fx1; x += 2) { build.add(x, fh + 0.5, fz1, TRIM); build.add(x, fh + 0.5, fz0, TRIM); }
+for (let z = fz0; z <= fz1; z += 2) { build.add(fx0, fh + 0.5, z, TRIM); build.add(fx1, fh + 0.5, z, TRIM); }
+// rubble at the foot of the hole
+for (let i = 0; i < 34; i++) {
+  const x = 2.5 + (R() - 0.5) * 7, z = fz1 + 0.8 + R() * 3.2;
+  build.add(x, 0.25 + (R() < 0.3 ? 0.5 : 0), z, R() < 0.5 ? BRICK : BRICK2, 0.08, 0.5, [R(), R(), R()]);
+}
+// stone tower on the left
+const STONE = '#A7AEBF', STONE2 = '#8F97AB';
+for (let y = 0; y < 13; y++) for (let x = -17; x <= -13; x++) for (let z = -21; z <= -17; z++) {
+  const edge = x === -17 || x === -13 || z === -21 || z === -17; if (!edge) continue;
+  if (y === 12 && (x + z) % 2) continue;
+  build.add(x, y + 0.5, z, (x * 3 + y * 5 + z) % 4 === 0 ? STONE2 : STONE, 0.06);
+}
+for (let x = -17; x <= -13; x++) for (let z = -21; z <= -17; z++) build.add(x, 11.5, z, '#7A5A3E', 0.05);  // tower floor
+// a chunk already knocked off the tower's corner
+for (let i = 0; i < 10; i++) build.add(-12 + R() * 2.5, 0.25, -16 + R() * 2.5, STONE, 0.06, 0.5, [R(), R(), R()]);
+// wall the player built with the hammer (wood planks), one block missing on top
+const WOOD = '#D29A56', WOOD2 = '#B98244';
+for (let x = -3; x <= 1; x++) for (let y = 0; y < 2; y++) { if (y === 1 && x === -1) continue; build.add(x, y + 0.5, -5, (x + y) % 2 ? WOOD : WOOD2, 0.05); }
+// crates
+const CRATE = '#C98B4E';
+for (const [x, z, h] of [[6, -16, 2], [7, -16, 1], [6, -15, 1], [-9, -12, 1], [-8, -12, 2], [12, -26, 3], [13, -26, 2], [11, -25, 1]])
+  for (let y = 0; y < h; y++) build.add(x, y + 0.5, z, CRATE, 0.08);
+// trees
+function tree(tx, tz, h) {
+  for (let y = 0; y < h; y++) build.add(tx, y + 0.5, tz, '#7C5534', 0.05);
+  for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) for (let y = 0; y < 3; y++) {
+    if (Math.abs(x) + Math.abs(z) + y > 4 || (Math.abs(x) === 2 && Math.abs(z) === 2)) continue;
+    build.add(tx + x, h + y + 0.5, tz + z, y === 2 ? '#5CC24A' : '#47A83A', 0.08);
+  }
+}
+tree(-10, -30, 5); tree(15, -14, 4); tree(-22, -8, 5); tree(20, -36, 6); tree(-26, -34, 5);
+// harbour dock + water tower in the back
+for (let x = -14; x <= 14; x++) for (let z = -53; z <= -51; z++) build.add(x, 0.1, z, WOOD2, 0.05);
+for (let y = 0; y < 8; y++) for (const [x, z] of [[16, -46], [19, -46], [16, -43], [19, -43]]) build.add(x, y + 0.5, z, '#5A6078');
+for (let x = 15; x <= 20; x++) for (let z = -47; z <= -42; z++) for (let y = 8; y < 12; y++) {
+  const edge = x === 15 || x === 20 || z === -47 || z === -42 || y === 11; if (!edge) continue;
+  build.add(x, y + 0.5, z, y === 10 ? '#F4F1EA' : '#FF6A2B', 0.04);
+}
+scene.add(build.mesh());
+
+// flying debris from the blast (half-size blocks in the air)
+const debris = new Blocks(rng(21));
+for (let i = 0; i < 26; i++) {
+  const a = R() * Math.PI * 2, r = 0.6 + R() * 3.2;
+  debris.add(2.5 + Math.cos(a) * r, 3.5 + Math.sin(a) * r * 0.8 + 0.6, fz1 + 1.2 + R() * 3, R() < 0.6 ? BRICK : TRIM, 0.08, 0.32 + R() * 0.3, [R() * 3, R() * 3, R() * 3]);
+}
+scene.add(debris.mesh());
+// cartoon "pop" puffs where the foam hit (white and orange, no fire, no blood)
+const puffMat = new THREE.MeshLambertMaterial({ color: '#FFFFFF', emissive: '#FFE2C4', emissiveIntensity: 0.5 });
+const puffMat2 = new THREE.MeshLambertMaterial({ color: '#FFB27A', emissive: '#FF8A3C', emissiveIntensity: 0.4 });
+for (let i = 0; i < 9; i++) {
+  const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.5 + R() * 0.7, 0), i % 3 ? puffMat : puffMat2);
+  m.position.set(2.5 + (R() - 0.5) * 3, 3.5 + (R() - 0.5) * 2.4, fz1 + 1.4 + R()); scene.add(m);
+}
+
+// ---------- players ----------
+const tags = [];
+function put(obj, x, y, z, ry = 0) { obj.position.set(x, y, z); obj.rotation.y = ry; scene.add(obj); return obj; }
+function holding(ch, wname, scale = 0.9) { const w = weapon(wname); w.scale.setScalar(scale); w.position.set(0.32, 1.3, 0.85); ch.add(w); return w; }
+
+const me = put(character({ team: '#FF6A2B' }), 0.15, 0, 0, Math.PI - 0.05);
+holding(me, 'blaster', 1.0);
+const ally = put(character({ team: '#FF6A2B', pose: 'run', skin: '#C98A62' }), -6, 0, -9, Math.PI + 0.4);
+holding(ally, 'hammer', 0.8).rotation.x = -0.6;
+tags.push({ o: ally, name: 'سامر', cls: 'a', say: 'غطّيني!' });
+const e1 = put(character({ team: '#3BA7FF', pose: 'run', skin: '#F0C29C' }), 3.5, 0, -19.5, 0.35);
+holding(e1, 'paint', 0.85); tags.push({ o: e1, name: 'نور_7', cls: 'b', hit: '-12' });
+const e2 = put(character({ team: '#3BA7FF', pose: 'aim', skin: '#B97B55' }), -15, 11, -17.6, 0.5);
+holding(e2, 'zapper', 0.85); tags.push({ o: e2, name: 'ليث', cls: 'b' });
+const e3 = put(character({ team: '#3BA7FF', pose: 'aim', skin: '#E2A57A' }), 8.6, 0, -17.2, -0.3);
+holding(e3, 'blaster', 0.85); tags.push({ o: e3, name: 'ريم', cls: 'b' });
+
+put(jeep('#8A9A5B', '#FF6A2B'), 10.5, 0, -7, -0.9);
+
+// foam darts in flight (glowing streaks)
+const streak = (from, to, color) => {
+  const a = new THREE.Vector3(...from), b = new THREE.Vector3(...to), len = a.distanceTo(b);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, len), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85 }));
+  m.position.copy(a).lerp(b, 0.5); m.lookAt(b); scene.add(m);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.5), new THREE.MeshBasicMaterial({ color: '#FFFFFF' }));
+  head.position.copy(b); head.lookAt(a); scene.add(head);
+};
+streak([0.7, 1.9, -3], [2.9, 2.4, -14], '#FFA35C');
+streak([0.9, 2.1, -6], [3.2, 2.0, -17.5], '#FFA35C');
+streak([8.2, 1.8, -15.5], [4.5, 1.8, -8], '#7CC4FF');
+
+// ---------- camera (over the right shoulder) ----------
+const cam = new THREE.PerspectiveCamera(62, W / H, 0.1, 500);
+cam.position.set(2.1, 4.3, 6.6); cam.lookAt(0.6, 1.6, -18);
+renderer.render(scene, cam);
+
+// name tags and speech bubbles follow the characters on screen
+const tl = document.getElementById('tags'), v = new THREE.Vector3();
+for (const t of tags) {
+  v.copy(t.o.position); v.y += 2.95; v.project(cam);
+  const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H;
+  tl.insertAdjacentHTML('beforeend', `<div class="tag ${t.cls}" style="left:${x}px;top:${y}px">${t.name}</div>`);
+  if (t.say) tl.insertAdjacentHTML('beforeend', `<div class="say" style="left:${x}px;top:${y - 22}px">${t.say}</div>`);
+  if (t.hit) tl.insertAdjacentHTML('beforeend', `<div class="hitnum" style="left:${x + 14}px;top:${y - 30}px">${t.hit}</div>`);
+}
+
+// ---------- weapon icons for the hotbar (rendered from the same 3D models) ----------
+function icon(name, size = 92) {
+  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  r.setSize(size, size); r.outputColorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Scene(); s.add(new THREE.HemisphereLight('#FFFFFF', '#556', 1.6));
+  const d = new THREE.DirectionalLight('#FFFFFF', 2); d.position.set(3, 5, 4); s.add(d);
+  const w = weapon(name); w.rotation.set(0.35, -2.2, 0); s.add(w);
+  const bb = new THREE.Box3().setFromObject(w), c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3()).length();
+  w.position.sub(c);
+  const k = new THREE.PerspectiveCamera(30, 1, 0.1, 50); k.position.set(0, 0, sz * 1.85); k.lookAt(0, 0, 0);
+  r.render(s, k); const url = r.domElement.toDataURL(); r.dispose(); return url;
+}
+const slots = [['blaster', '18', 1, true], ['hammer', '24', 2], ['paint', '6', 3], ['bubble', '×2', 4]];
+document.getElementById('hot').innerHTML = slots.map(([n, c, k, on]) => `<div class="slot${on ? ' on' : ''}"><span class="k">${k}</span><img src="${icon(n)}"><small>${c}</small></div>`).join('');
+document.getElementById('buildbtn').innerHTML = `<img src="${icon('hammer', 72)}" width="36" height="36">`;
+
+// minimap: top-down sketch of the same layout
+const mc = document.getElementById('map').getContext('2d');
+mc.fillStyle = '#5DAE3F'; mc.fillRect(0, 0, 192, 192);
+mc.save(); mc.translate(96, 120); mc.scale(2.2, 2.2);
+mc.fillStyle = '#3E9BE0'; mc.fillRect(-45, -75, 90, 23);
+mc.fillStyle = '#E2C48C'; mc.fillRect(-2.5, -24, 5, 40);
+mc.fillStyle = '#C46A4E'; mc.fillRect(fx0, fz0, fx1 - fx0, fz1 - fz0);
+mc.fillStyle = '#A7AEBF'; mc.fillRect(-17, -21, 4, 4);
+mc.fillStyle = '#3BA7FF'; for (const [x, z] of [[3.5, -19.5], [-15, -17.6], [8.6, -17.2]]) { mc.beginPath(); mc.arc(x, z, 1.8, 0, 7); mc.fill(); }
+mc.fillStyle = '#FF6A2B'; mc.beginPath(); mc.arc(-6, -9, 1.8, 0, 7); mc.fill();
+mc.fillStyle = '#FFFFFF'; mc.beginPath(); mc.moveTo(0, -4); mc.lineTo(2.6, 3); mc.lineTo(-2.6, 3); mc.closePath(); mc.fill();
+mc.restore();
+
+document.fonts.ready.then(() => document.body.dataset.ready = 1);
+</script>
+</body>
+</html>
