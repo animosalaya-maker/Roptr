@@ -25,8 +25,8 @@ const SKINS = ['#C99472', '#A8775A', '#D9A882', '#B88462', '#8C5E44', '#E0B794']
 const SUITS = [['#55604A', '#34402F'], ['#4A4F57', '#2E3238'], ['#6B5E48', '#3E3629'], ['#3F4A52', '#283036'], ['#5A5148', '#3A342E']];
 const CHAT = ['يلا عالنقطة!', 'غطّوني', 'في واحد فوق', 'ابنوا حيط هون', 'انتبهوا ورا', 'تمام', 'شكراً', 'لعبة حلوة'];
 const GENBG = { city: 'linear-gradient(160deg,#6FA8DC,#B9B4AA 60%,#46484E)', industry: 'linear-gradient(160deg,#3B4A6B,#B4532F 60%,#2B2E33)', desert: 'linear-gradient(160deg,#7FB0D8,#E6CFA0 55%,#B07A44)', winter: 'linear-gradient(160deg,#9CC3E6,#F2F2EE 55%,#6E747E)' };
-const ZONE_NAME = { dock: 'المستودع', towers: 'الساحة', valley: 'الجسر', resort: 'المسبح', refinery: 'المضخّات', airfield: 'برج المراقبة' };
-const THUMB = { dock: 'war-dock.png', towers: 'war-towers.png', valley: 'war-valley.png', resort: 'war-resort.png', refinery: 'war-refinery.png', airfield: 'war-airfield.png' };
+const ZONE_NAME = { dock: 'المستودع', towers: 'الساحة', valley: 'الجسر', resort: 'المسبح', refinery: 'المضخّات', airfield: 'برج المراقبة', souk: 'القاعة', station: 'الرصيف', farm: 'الحظيرة', site: 'البرج' };
+const THUMB = { dock: 'war-dock.png', towers: 'war-towers.png', valley: 'war-valley.png', resort: 'war-resort.png', refinery: 'war-refinery.png', airfield: 'war-airfield.png', souk: 'war-souk.png', station: 'war-station.png', farm: 'war-farm.png', site: 'war-site.png' };
 
 
 // ------------------------------------------------------------------ renderer, scene, camera

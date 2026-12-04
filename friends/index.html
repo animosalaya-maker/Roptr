@@ -55,7 +55,7 @@ import { load, sync, api } from '../core/profile.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let tt; const toast = t => { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 2200); };
-const NAMES = { dock: 'الرصيف 9', towers: 'مدينة الأبراج', valley: 'وادي الحصن', resort: 'منتجع اللؤلؤ', refinery: 'المصفاة', airfield: 'المطار' };
+const NAMES = { dock: 'الرصيف 9', towers: 'مدينة الأبراج', valley: 'وادي الحصن', resort: 'منتجع اللؤلؤ', refinery: 'المصفاة', airfield: 'المطار', souk: 'السوق القديم', station: 'المحطة', farm: 'المزرعة', site: 'ورشة البناء' };
 const mapName = id => NAMES[id] || (/^g\d+$/.test(id || '') ? 'خريطة جديدة' : '');
 const me = await sync(load());
 $('code').textContent = me.code || '— —';

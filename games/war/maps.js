@@ -403,7 +403,190 @@ function airfield() {
   return { w, name: 'المطار', id: 'airfield', sky: 'morning', spawns: spawns(w, [[46, 3], [50, 5], [55, 3], [60, 5], [65, 3], [48, 6], [63, 6]]) };
 }
 
-export const MAPS = { dock, towers, valley, resort, refinery, airfield };
+// ------------------------------------------------------------------ map 7: Old Market (narrow alleys around a domed hall)
+function souk() {
+  const w = new VoxelWorld(112, 44, 112);
+  ground(w, B.SAND);
+  const one = new Build(w);
+  // paved square and the domed hall in the middle (the objective)
+  one.box(38, 3, 38, 73, 3, 73, B.TILE);
+  one.cyl(56, 56, 10, G, G + 6, B.SAND, true);
+  for (let k = 0; k < 7; k++) one.cyl(56, 56, 10 - k * 1.4, G + 7 + k, G + 7 + k, k === 6 ? B.TEAL : B.SAND, k < 6);
+  for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {      // four arched gates
+    const x = 56 + dx * 10, z = 56 + dz * 10;
+    for (let k = -2; k <= 1; k++) for (let y = 0; y < (k === -2 || k === 1 ? 3 : 4); y++) one.setRaw(dx ? x : x + k, G + y, dz ? z : z + k, B.AIR);
+  }
+  for (const [x, z] of [[52, 52], [59, 52], [52, 59], [59, 59]]) one.box(x, G, z, x, G + 6, z, B.WHITE);   // pillars inside
+  one.cyl(56, 56, 2, G, G, B.WHITE); one.box(56, 3, 56, 56, 3, 56, B.WATER);                          // fountain
+  for (const [x, z] of [[46, 40], [64, 70], [40, 64], [70, 46]]) { one.box(x, G, z, x + 1, G, z + 1, B.CRATE); }
+  for (const m of [false, true]) {
+    const b = new Build(w, m);
+    // spawn gate: thick city wall with towers
+    b.box(36, 3, 1, 75, 3, 12, B.TILE);
+    b.box(30, G, 14, 81, G + 4, 15, B.SAND); b.box(50, G, 14, 61, G + 3, 15, B.AIR);
+    for (const x of [30, 46, 63, 79]) b.box(x, G, 13, x + 2, G + 7, 16, B.SAND);
+    for (let x = 30; x <= 81; x += 2) b.setRaw(x, G + 5, 14, B.SAND);
+    b.beacon(38, 4); b.beacon(73, 4);
+    // two rows of market houses with alleys between them
+    const cols = [[6, B.SAND], [20, B.WHITE], [70, B.SAND], [84, B.WHITE], [98, B.SAND]];
+    for (const [x, wall] of cols) {
+      b.building(x, 20, 9, 8, 2, wall, { roof: B.CONC2, glass: false });
+      b.building(x, 32, 9, 7, 1 + ((x >> 3) & 1), wall === B.SAND ? B.WHITE : B.SAND, { roof: B.CONC2, glass: false });
+    }
+    // covered market street in front of the spawn: stalls with awnings
+    for (let i = 0; i < 6; i++) {
+      const x = 32 + i * 8, col = [B.RUST, B.TEAL, B.OLIVE][i % 3];
+      if ((x > 46 && x < 62) || x > 66) continue;
+      b.box(x, G, 26, x + 3, G, 27, B.WOOD); b.box(x, G + 1, 26, x, G + 2, 26, B.WOOD); b.box(x + 3, G + 1, 26, x + 3, G + 2, 26, B.WOOD);
+      b.box(x - 1, G + 3, 25, x + 4, G + 3, 28, col);
+      b.box(x + 1, G + 1, 27, x + 2, G + 1, 27, B.CRATE);
+    }
+    // arches over the alleys toward the square
+    for (const x of [31, 77]) { b.box(x - 2, G, 44, x - 2, G + 5, 44, B.SAND); b.box(x + 2, G, 44, x + 2, G + 5, 44, B.SAND); b.box(x - 2, G + 5, 44, x + 2, G + 6, 44, B.SAND); }
+    // a minaret-like tower you can climb
+    b.cyl(14, 46, 2, G, G + 14, B.WHITE, true); for (let s = 0; s < 14; s++) { const [x, z] = [[13, 45], [15, 45], [15, 47], [13, 47]][s % 4]; b.setRaw(x, G + s, z, B.WOOD); }
+    b.box(13, G, 44, 14, G + 2, 44, B.AIR); b.cyl(14, 46, 3, G + 15, G + 15, B.WHITE); b.cyl(14, 46, 3, G + 16, G + 16, B.WHITE, true);
+    b.box(14, G + 15, 46, 14, G + 15, 46, B.AIR);
+    // carts, jars and low walls
+    for (const [x, z] of [[40, 34], [66, 36], [24, 46], [86, 44]]) { b.box(x, G, z, x + 2, G, z + 1, B.WOOD); b.setRaw(x, G + 1, z, B.CRATE); }
+    b.sandbags(44, 40, 5, true); b.sandbags(62, 40, 5, true);
+    for (const [x, z] of [[4, 6], [104, 8], [26, 4], [90, 4]]) b.palm(x, z, 7);
+  }
+  return { w, name: 'السوق القديم', id: 'souk', sky: 'dusk', spawns: spawns(w, [[46, 4], [50, 7], [55, 4], [60, 7], [65, 4], [48, 10], [63, 10]]) };
+}
+
+// ------------------------------------------------------------------ map 8: Rail Station (trains across the middle)
+function station() {
+  const w = new VoxelWorld(112, 44, 112);
+  ground(w, B.GRASS);
+  const one = new Build(w);
+  // gravel bed and four tracks along x through the middle
+  one.box(0, 3, 46, 111, 3, 65, B.CONC2);
+  for (const z of [47, 52, 59, 64]) { one.box(0, 3, z - 1, 111, 3, z + 1, B.DARK); for (let x = 0; x < 112; x += 2) one.box(x, 3, z - 1, x, 3, z + 1, B.WOOD); }
+  // central platform under a big canopy (the objective)
+  one.box(36, 3, 54, 75, G, 57, B.TILE);
+  for (const x of [38, 47, 56, 64, 73]) for (const z of [54, 57]) one.box(x, G + 1, z, x, G + 7, z, B.STEEL);
+  one.box(34, G + 8, 51, 77, G + 8, 60, B.ROOF); one.box(34, G + 9, 55, 77, G + 9, 56, B.ROOF);
+  one.box(52, G + 1, 55, 59, G + 3, 56, B.WHITE); one.box(54, G + 1, 55, 57, G + 2, 56, B.GLASS);      // kiosk
+  for (const x of [42, 69]) one.box(x, G + 1, 55, x + 1, G + 1, 56, B.WOOD);                       // benches
+  // trains: a passenger train on one side, a freight train on the other (mirror keeps it fair)
+  const wagon = (b, x, z, len, col, win) => {
+    b.box(x, G, z - 1, x + len - 1, G + 3, z + 1, col);
+    b.box(x + 1, G, z - 1, x + len - 2, G, z + 1, B.DARK);
+    if (win) for (let k = x + 2; k < x + len - 2; k += 3) for (const zz of [z - 1, z + 1]) b.box(k, G + 2, zz, k + 1, G + 2, zz, B.GLASS);
+    for (const zz of [z - 1, z + 1]) b.box(x + (len >> 1) - 1, G, zz, x + (len >> 1), G + 2, zz, B.AIR);   // doors through
+  };
+  for (const m of [false, true]) {
+    const b = new Build(w, m);
+    wagon(b, 6, 52, 14, B.WHITE, true); wagon(b, 22, 52, 14, B.WHITE, true); wagon(b, 38, 52, 12, B.TEAL, true);
+    b.box(4, G, 51, 5, G + 4, 53, B.DARK);
+    wagon(b, 80, 47, 10, B.RUST, false); wagon(b, 92, 47, 10, B.OLIVE, false);
+    b.container(81, G + 4, 46, 8, true, B.TEAL);
+    // spawn yard
+    b.box(40, 3, 1, 71, 3, 12, B.CONC2); b.walls(40, G, 1, 71, G + 1, 12, B.CONC); b.box(50, G, 12, 61, G + 1, 12, B.AIR);
+    b.beacon(42, 3); b.beacon(69, 3);
+    // station building with a clock tower
+    b.building(30, 22, 18, 12, 2, B.BRICK, { floor: B.TILE });
+    b.box(37, G + 9, 26, 40, G + 16, 29, B.BRICK); b.box(38, G + 13, 26, 39, G + 14, 26, B.WHITE); b.box(37, G + 17, 26, 40, G + 17, 29, B.ROOF);
+    // goods shed and a water tower
+    b.walls(70, G, 22, 92, G + 6, 34, B.WOOD); b.box(70, G + 7, 22, 92, G + 7, 34, B.ROOF); b.box(78, G, 34, 84, G + 4, 34, B.AIR); b.box(78, G, 22, 84, G + 3, 22, B.AIR);
+    for (const [x, z] of [[74, 26], [87, 30], [80, 28]]) b.box(x, G, z, x + 1, G + 1, z + 1, B.CRATE);
+    for (const [x, z] of [[14, 30], [18, 30], [14, 34], [18, 34]]) b.box(x, G, z, x, G + 9, z, B.STEEL);
+    b.cyl(16, 32, 3, G + 10, G + 14, B.RUST); b.box(16, G + 15, 32, 16, G + 15, 32, B.DARK);
+    // signal posts, footbridge stairs, platform edge fence
+    for (const x of [10, 100]) { b.box(x, G, 44, x, G + 5, 44, B.DARK); b.setRaw(x, G + 6, 44, B.YELLOW); }
+    b.sandbags(46, 40, 5, true); b.sandbags(61, 40, 5, true); b.sandbags(54, 30, 4, true, 1);
+    for (let x = 2; x < 110; x += 3) if (x < 46 || x > 66) b.setRaw(x, G, 44, B.STEEL);
+    b.car(56, 18, false, B.WHITE);
+    for (const [x, z] of [[4, 8], [8, 26], [100, 14], [104, 36]]) b.tree(x, z, 5);
+  }
+  return { w, name: 'المحطة', id: 'station', sky: 'day', spawns: spawns(w, [[46, 4], [50, 7], [55, 4], [60, 7], [65, 4], [48, 10], [63, 10]]) };
+}
+
+// ------------------------------------------------------------------ map 9: The Farm (barn in the middle, silos and fields)
+function farm() {
+  const w = new VoxelWorld(112, 44, 112);
+  ground(w, B.GRASS);
+  const one = new Build(w);
+  one.box(0, 3, 53, 111, 3, 58, B.DIRT);                     // dirt track across
+  // the big barn (the objective) with a stepped roof and a hay loft
+  one.walls(45, G, 48, 66, G + 6, 63, B.BRICK);
+  for (let k = 0; k < 6; k++) one.box(45, G + 7 + k, 48 + k, 66, G + 7 + k, 63 - k, k === 5 ? B.ROOF : B.BRICK);
+  for (let k = 0; k < 6; k++) one.box(46, G + 7 + k, 49 + k, 65, G + 7 + k, 62 - k, B.AIR);
+  for (let k = 0; k < 5; k++) one.box(45, G + 7 + k, 48 + k, 45, G + 7 + k, 63 - k, B.WHITE), one.box(66, G + 7 + k, 48 + k, 66, G + 7 + k, 63 - k, B.WHITE);
+  for (const x of [45, 66]) one.box(x, G, 52, x, G + 5, 59, B.AIR);            // big doors on both ends
+  for (const z of [48, 63]) one.box(54, G, z, 57, G + 3, z, B.AIR);
+  one.box(46, G + 6, 49, 52, G + 6, 62, B.WOOD); one.box(59, G + 6, 49, 65, G + 6, 62, B.WOOD);   // lofts
+  for (let s = 0; s < 6; s++) { one.box(53 + s, G + s, 49, 53 + s, G + s, 50, B.WOOD); one.box(58 - s, G + s, 61, 58 - s, G + s, 62, B.WOOD); }
+  for (const [x, z, h] of [[48, 51, 2], [49, 58, 1], [62, 52, 1], [61, 59, 2], [55, 55, 1]]) one.box(x, G, z, x + 1, G + h - 1, z + 1, B.YELLOW);
+  for (const m of [false, true]) {
+    const b = new Build(w, m);
+    b.box(40, 3, 1, 71, 3, 12, B.DIRT); b.beacon(42, 3); b.beacon(69, 3);
+    // wooden fences around the spawn paddock with gaps
+    for (let x = 40; x <= 71; x++) if (x < 52 || x > 59) b.setRaw(x, G, 13, B.WOOD);
+    for (let z = 1; z <= 13; z++) { b.setRaw(39, G, z, B.WOOD); b.setRaw(72, G, z, B.WOOD); }
+    // farmhouse
+    b.building(12, 18, 14, 10, 2, B.WHITE, { roof: B.ROOF, floor: B.WOOD, stair: B.WOOD });
+    // silos
+    for (const [x, z, h] of [[84, 22, 16], [92, 22, 12], [88, 30, 14]]) { b.cyl(x, z, 3, G, G + h, B.STEEL, true); b.cyl(x, z, 2, G + h + 1, G + h + 1, B.STEEL); b.box(x - 3, G, z, x - 3, G + 2, z, B.AIR); }
+    for (let s = 0; s < 16; s++) b.setRaw(81, G + s, 25, B.DARK);
+    // wheat fields (low cover) and hay bales
+    for (let x = 24; x <= 40; x++) for (let z = 34; z <= 44; z++) if ((x + z) % 7) b.setRaw(x, G, z, B.YELLOW);
+    for (let x = 72; x <= 92; x++) for (let z = 38; z <= 46; z++) if ((x * 3 + z) % 8) b.setRaw(x, G, z, B.YELLOW);
+    for (const [x, z] of [[46, 30], [62, 34], [56, 42], [30, 50], [80, 50]]) b.box(x, G, z, x + 1, G + 1, z + 1, B.YELLOW);
+    // tractor and a shed
+    b.box(60, G, 22, 64, G, 24, B.DARK); b.box(60, G + 1, 22, 62, G + 2, 24, B.OLIVE); b.box(63, G + 1, 22, 64, G + 3, 24, B.GLASS); b.box(63, G + 4, 22, 64, G + 4, 24, B.OLIVE);
+    b.walls(96, G, 2, 108, G + 4, 12, B.WOOD); b.box(96, G + 5, 2, 108, G + 5, 12, B.ROOF); b.box(100, G, 12, 104, G + 3, 12, B.AIR);
+    b.sandbags(46, 18, 4, true); b.sandbags(62, 18, 4, true);
+    for (const [x, z] of [[4, 30], [6, 40], [30, 6], [10, 50], [104, 44], [70, 48]]) b.tree(x, z, 5 + (x & 1));
+  }
+  return { w, name: 'المزرعة', id: 'farm', sky: 'morning', spawns: spawns(w, [[46, 4], [50, 7], [55, 4], [60, 7], [65, 4], [48, 10], [63, 10]]) };
+}
+
+// ------------------------------------------------------------------ map 10: Building Site (a half-built tower in the middle)
+function site() {
+  const w = new VoxelWorld(112, 48, 112);
+  ground(w, B.DIRT);
+  const one = new Build(w);
+  // the skeleton tower (the objective): slabs on columns, no walls, a stair core
+  one.box(44, 3, 44, 67, 3, 67, B.CONC2);
+  for (let f = 0; f < 5; f++) {
+    const y = G + f * 4;
+    for (const x of [46, 52, 59, 65]) for (const z of [46, 52, 59, 65]) one.box(x, y, z, x, y + 3, z, B.CONC);
+    if (f) one.box(46, y, 46, 65, y, 65, B.CONC2);
+    if (f) one.box(54, y, 46, 57, y, 51, B.AIR);
+    for (let s = 0; s < 4; s++) one.box(54 + (f & 1 ? 3 - s : s), y + s, 47, 54 + (f & 1 ? 3 - s : s), y + s, 50, B.STEEL);
+    if (f > 2) for (let x = 46; x <= 65; x++) if (x % 3 === 0) one.setRaw(x, y + 1, 65, B.STEEL);
+  }
+  one.box(46, G + 20, 46, 65, G + 20, 65, B.CONC2); one.box(54, G + 20, 46, 57, G + 20, 51, B.AIR);
+  // the tower crane
+  one.box(68, G, 68, 69, G + 30, 69, B.YELLOW); one.box(40, G + 31, 68, 90, G + 31, 69, B.YELLOW); one.box(68, G + 32, 68, 69, G + 34, 69, B.YELLOW);
+  one.box(86, G + 26, 68, 89, G + 30, 69, B.CONC); one.box(52, G + 24, 68, 52, G + 30, 68, B.DARK); one.box(51, G + 22, 67, 53, G + 23, 69, B.CRATE);
+  for (const m of [false, true]) {
+    const b = new Build(w, m);
+    b.box(40, 3, 1, 71, 3, 12, B.CONC2); b.walls(40, G, 1, 71, G + 1, 12, B.CONC); b.box(50, G, 12, 61, G + 1, 12, B.AIR);
+    b.beacon(42, 3); b.beacon(69, 3);
+    // site fence with gaps
+    for (let x = 4; x < 108; x++) if ((x < 24 || x > 32) && (x < 80 || x > 88) && (x < 40 || x > 71)) b.box(x, G, 16, x, G + 2, 16, x % 4 < 2 ? B.WHITE : B.CONC);
+    // scaffolding against a half-built block of flats
+    b.building(8, 24, 16, 10, 3, B.BRICK, { glass: false });
+    b.box(9, G + 9, 25, 22, G + 12, 32, B.AIR); b.box(8, G + 12, 24, 23, G + 13, 33, B.AIR);
+    for (let x = 8; x <= 24; x += 4) for (let y = 0; y < 12; y++) b.setRaw(x, G + y, 22, B.STEEL);
+    for (let y = 3; y < 12; y += 4) b.box(8, G + y, 21, 24, G + y, 22, B.WOOD);
+    // pipe stacks, sand piles, cement bags, a site office
+    for (let i = 0; i < 4; i++) b.box(70, G + i, 26 + i, 84, G + i, 27 + i, B.STEEL);
+    for (const [x, z, r] of [[34, 34, 3], [90, 40, 4]]) for (let k = 0; k <= r; k++) b.cyl(x, z, r - k, G + k, G + k, B.SAND);
+    for (const [x, z] of [[48, 26], [60, 30], [40, 42], [72, 40]]) b.sandbags(x, z, 3, true);
+    b.container(92, G, 20, 8, false, B.TEAL); b.container(92, G + 3, 21, 6, false, B.RUST); b.container(98, G, 22, 7, false, B.OLIVE);
+    b.walls(26, G, 4, 34, G + 3, 10, B.WHITE); b.box(26, G + 4, 4, 34, G + 4, 10, B.DARK); b.box(29, G, 10, 30, G + 2, 10, B.AIR); b.box(31, G + 1, 4, 33, G + 2, 4, B.GLASS);
+    // half-built brick walls in the middle field
+    for (const [x, z, len, along] of [[30, 48, 8, true], [80, 46, 6, false], [44, 38, 4, true]]) for (let i = 0; i < len; i++) for (let y = 0; y < 2 + (i % 3); y++) b.setRaw(along ? x + i : x, G + y, along ? z : z + i, B.BRICK);
+    for (const [x, z] of [[6, 6], [106, 40]]) b.lamp(x, z);
+  }
+  return { w, name: 'ورشة البناء', id: 'site', sky: 'dusk', spawns: spawns(w, [[46, 4], [50, 7], [55, 4], [60, 7], [65, 4], [48, 10], [63, 10]]) };
+}
+
+export const MAPS = { dock, towers, valley, resort, refinery, airfield, souk, station, farm, site };
 
 // ------------------------------------------------------------------ generated maps: many more battlefields from one recipe
 // Every number gives a different (but always fair, mirrored) map in one of four themes.
@@ -488,6 +671,10 @@ export const MAP_LIST = [
   { id: 'resort', name: 'منتجع اللؤلؤ', desc: 'فندق فخم · مسبح · فلل' },
   { id: 'refinery', name: 'المصفاة', desc: 'خزّانات · أنابيب · مدخنة' },
   { id: 'airfield', name: 'المطار', desc: 'مدرج · حظائر · برج مراقبة' },
+  { id: 'souk', name: 'السوق القديم', desc: 'زواريب · بسطات · قاعة بقبّة' },
+  { id: 'station', name: 'المحطة', desc: 'قطارات · رصيف · برج ساعة' },
+  { id: 'farm', name: 'المزرعة', desc: 'حظيرة · صوامع · حقول قمح' },
+  { id: 'site', name: 'ورشة البناء', desc: 'برج عالهيكل · رافعة · سقالات' },
 ];
 for (let i = 0; i < GEN_COUNT; i++) { const g = genInfo(i); MAP_LIST.push({ id: g.id, name: g.name, desc: g.desc, gen: true, theme: g.theme }); }
 export { G };
