@@ -9,6 +9,7 @@ const DEFAULT = {
   gems: 0,
   outfit: { suit: '#55604A', vest: '#34402F', skin: '#C99472', helmet: '#2B2E28', light: '#FF7A33', suitId: 'field', helmetId: 'dark' },
   wardrobe: ['field', 'urban', 'dark'],
+  upgrades: {},
   stats: { rounds: 0, wins: 0, kills: 0, broke: 0, built: 0 },
   daily: null,
   loadout: ['blaster', 'hammer', null, null],
@@ -45,7 +46,7 @@ export async function api(path, method = 'GET', body) {
   return r.json();
 }
 function adopt(p, r) {
-  const s = r.profile; Object.assign(p, { name: r.name, code: r.code, level: s.level, xp: s.xp, gems: s.gems, wardrobe: s.wardrobe || p.wardrobe, stats: s.stats || p.stats });
+  const s = r.profile; Object.assign(p, { name: r.name, code: r.code, level: s.level, xp: s.xp, gems: s.gems, wardrobe: s.wardrobe || p.wardrobe, upgrades: s.upgrades || p.upgrades || {}, stats: s.stats || p.stats });
   if (s.outfit) p.outfit = { ...p.outfit, ...s.outfit };
   try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) {}
 }

@@ -8,7 +8,7 @@ import { MAPS, MAP_LIST, getMap } from './maps.js';
 const validMap = id => MAP_LIST.some(m => m.id === id);
 import { sfx, unlock, setVolume } from './audio.js';
 import { load, save, addXp, recordRound, token as accToken } from '../../core/profile.js';
-import { WEAPONS, ORDER } from './weapons.js';
+import { WEAPONS, ORDER, stats } from './weapons.js';
 
 const Q = new URLSearchParams(location.search);
 const TEST = Q.has('test');
@@ -230,12 +230,13 @@ function makeUnit(team, isPlayer, opt = {}) {
   };
   // bots prefer different tools
   if (opt.kit) u.kit = opt.kit;
+  u.upg = isPlayer ? (profile.upgrades || {}) : Object.fromEntries(ORDER.map(k => [k, Math.floor(Math.random() * Math.min(4, lvl / 3))]));
   if (!isPlayer) u.pref = ['blaster', 'blaster', 'blaster', 'launcher', 'longshot', 'charge'][Math.floor(Math.random() * 6)];
   resetAmmo(u); units.push(u);
   return u;
 }
 function resetAmmo(u) {
-  for (const k of ORDER) { const w = WEAPONS[k]; u.ammo[k] = w.build ? { mag: w.blocks, res: 0 } : { mag: w.mag, res: w.reserve }; }
+  u.st = {}; for (const k of ORDER) { const s = u.st[k] = stats(k, u.upg?.[k]); u.ammo[k] = WEAPONS[k].build ? { mag: s.blocks, res: 0 } : { mag: s.mag, res: s.reserve }; }
 }
 const weapon = u => u.kit[u.wi] || 'blaster';
 function selectWeapon(u, i) {
@@ -358,12 +359,12 @@ function fire(u) {
 }
 function startReload(u) {
   const k = weapon(u), W = WEAPONS[k], a = u.ammo[k];
-  if (W.build || u.reloadT > 0 || a.mag >= W.mag || a.res <= 0) return;
-  u.reloadT = W.reload; if (u.isPlayer) { sfx.reload(); refreshAmmo(); }
+  if (W.build || u.reloadT > 0 || a.mag >= u.st[k].mag || a.res <= 0) return;
+  u.reloadT = u.st[k].reload; if (u.isPlayer) { sfx.reload(); refreshAmmo(); }
 }
 function finishReload(u) {
   const k = weapon(u), W = WEAPONS[k], a = u.ammo[k];
-  const n = Math.min(W.mag - a.mag, a.res); a.mag += n; a.res -= n; if (u.isPlayer) refreshAmmo();
+  const n = Math.min(u.st[k].mag - a.mag, a.res); a.mag += n; a.res -= n; if (u.isPlayer) refreshAmmo();
 }
 function afterBreak(removed, by) {
   const groups = world.collapse(removed);
@@ -675,7 +676,9 @@ function feed(by, u, how) {
   feedEl.prepend(d); while (feedEl.children.length > 5) feedEl.lastChild.remove();
   setTimeout(() => d.remove(), 6000);
 }
+const muted = new Set();   // players this person chose not to hear (this session)
 function chatLine(u, text, fromNet = false) {
+  if (fromNet && muted.has(u.id)) return;
   if (!fromNet && !u.remote) nsend({ t: 'chat', id: u.id, text });
   const d = document.createElement('div'); d.className = 'c';
   d.innerHTML = `<span class="${cl(u.team)}">${esc(u.name)}:</span><span>${esc(text)}</span>`;
@@ -1043,6 +1046,7 @@ function vehRecv(m) {
 
 // ------------------------------------------------------------------ online
 const v3 = v => [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)];
+let kicked = false;
 const nsend = m => { if (net && net.readyState === 1) net.send(JSON.stringify(m)); };
 function connect() {
   if (TEST || Q.has('offline') || location.protocol === 'file:' || !navigator.onLine) return Promise.resolve(null);
@@ -1057,7 +1061,7 @@ function connect() {
       if (m.t === 'welcome' && !done) { done = true; clearTimeout(to); net = ws; res(m); return; }
       if (state === 'loading' || state === 'count') inbox.push(m); else onNet(m);
     };
-    ws.onclose = () => { clearTimeout(to); if (net === ws) { net = null; goOffline(); } else fail(); };
+    ws.onclose = () => { clearTimeout(to); if (net === ws) { net = null; if (!kicked) goOffline(); } else fail(); };
     ws.onerror = () => {};
   });
 }
@@ -1153,6 +1157,7 @@ function onNet(m) {
     case 'chat': { const u = byId(m.id || from); if (u) chatLine(u, m.text, true); break; }
     case 'end': if (!isHost && state === 'play') { score.A = m.sc[0]; score.B = m.sc[1]; endOpts = Array.isArray(m.opts) ? m.opts : null; endRound(); } break;
     case 'vote': if (state === 'end') { if (m.prev && votes[m.prev] > 0) votes[m.prev]--; if (m.m in votes) votes[m.m]++; showVotes(); } break;
+    case 'kicked': kicked = true; toast('طلعناك من الغرفة بسبب تبليغات'); setTimeout(() => { location.href = '../../'; }, 2500); break;
     case 'map': if (!isHost && validMap(m.id)) { $('endov').hidden = true; loadMap(m.id, []); } break;
   }
 }
@@ -1163,6 +1168,19 @@ function showRoom() {
   const humans = 1 + peers.size;
   el.innerHTML = `الغرفة <b class="num">${roomCode}</b> · ${humans} ${humans > 2 ? 'لاعبين' : 'لاعب'} حقيقي <button class="bt" id="invite" style="width:auto;height:30px;margin:0 6px;font-size:12px;display:inline-flex">ادعي صاحبك</button>`;
   $('invite').onclick = invite;
+  showPlayers();
+}
+// real players in the room: mute their chat or report them (enough reports and the server removes them)
+const reported = new Set();
+function showPlayers() {
+  const el = $('plist'); if (!el) return;
+  const list = units.filter(u => u.remote && !u.id.startsWith('b'));
+  el.innerHTML = list.map(u => `<div><b class="${cl(u.team)}">${esc(u.name)}</b><button data-mute="${u.id}" class="${muted.has(u.id) ? 'on' : ''}">${muted.has(u.id) ? 'مكتوم' : 'كتم'}</button><button data-rep="${u.id}" class="${reported.has(u.id) ? 'on' : ''}">${reported.has(u.id) ? 'تبلّغ' : 'بلّغ'}</button></div>`).join('');
+  for (const b of el.querySelectorAll('[data-mute]')) b.onclick = () => { const id = b.dataset.mute; muted.has(id) ? muted.delete(id) : muted.add(id); showPlayers(); };
+  for (const b of el.querySelectorAll('[data-rep]')) b.onclick = () => {
+    const id = b.dataset.rep; if (reported.has(id)) return;
+    reported.add(id); muted.add(id); nsend({ t: 'report', id }); toast('وصل التبليغ · شكراً'); showPlayers();
+  };
 }
 async function invite() {
   const url = location.origin + location.pathname + '?room=' + roomCode;
@@ -1257,6 +1275,7 @@ $('resume').onclick = () => setPause(false);
 $('pause').onclick = () => setPause(true);
 function setPause(on) {
   paused = on; $('paused').hidden = !on;
+  if (on) showPlayers();
   if (on && document.pointerLockElement) document.exitPointerLock();
   if (!on && !touch) canvas.requestPointerLock?.();
 }

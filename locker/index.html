@@ -40,6 +40,7 @@ h1{margin:0;font-size:20px;font-weight:900}
 .wp img{width:110px;height:64px;object-fit:contain}
 .wp b{font-size:15px;font-weight:900;display:block}.wp p{margin:2px 0 0;font-size:11.5px;color:var(--dim);font-weight:700}
 .wp.lk{opacity:.5}
+.up{grid-column:1/-1;white-space:nowrap;display:flex;align-items:center;gap:6px;margin-top:4px;font-size:11px;color:var(--dim);font-weight:700}.up i{width:9px;height:9px;border-radius:2px;background:#FFFFFF22}.up i.on{background:var(--a)}.up button{height:24px;padding:0 8px;border-radius:6px;background:var(--a);color:#10162B;font-weight:900;font-size:11px;display:inline-flex;align-items:center;gap:3px;margin-inline-start:6px}
 .bars div{display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:700;color:var(--dim)}
 .bars span{width:34px}.bars i{flex:1;height:5px;background:#FFFFFF14;border-radius:3px;overflow:hidden;display:block}.bars u{display:block;height:100%;background:var(--a)}
 .lv{font-size:11px;font-weight:900;background:var(--gold);color:#10162B;border-radius:5px;padding:1px 7px;margin-inline-start:6px}
@@ -73,7 +74,7 @@ import * as THREE from '../lib/three.module.min.js';
 import { soldier, tool } from '../engine/parts.js';
 import { load, save, fmt, sync, token, useToken } from '../core/profile.js';
 import { SUITS, HELMETS, SKINS } from '../core/catalog.js';
-import { WEAPONS, ORDER, INFO } from '../games/war/weapons.js';
+import { WEAPONS, ORDER, INFO, UPG_MAX, UPG_COST, UPG_TEXT } from '../games/war/weapons.js';
 
 const $ = id => document.getElementById(id);
 const me = load();
@@ -165,7 +166,7 @@ function render() {
     P.innerHTML = `<h3>أدواتك <small>بتفتح أدوات جديدة كل ما يطلع مستواك</small></h3>` + ORDER.map(k => {
       const W = WEAPONS[k], I = INFO[k], lk = W.lvl > me.level;
       return `<div class="wp${lk ? ' lk' : ''}" data-w="${k}"><img src="${icons[k]}" alt=""><div><b>${W.name}${lk ? `<span class="lv">مستوى ${W.lvl}</span>` : ''}</b><p>${I.desc}</p></div>
-        <div class="bars">${Object.entries(I.bars).map(([n, v]) => `<div><span>${n}</span><i><u style="width:${v * 10}%"></u></i></div>`).join('')}</div></div>`;
+        <div class="bars">${Object.entries(I.bars).map(([n, v]) => `<div><span>${n}</span><i><u style="width:${v * 10}%"></u></i></div>`).join('')}</div>${lk ? '' : upRow(k)}</div>`;
     }).join('');
   }
   if (tab === 'shop') {
@@ -176,10 +177,21 @@ function render() {
       <h3 style="color:var(--dim)">الجواهر بتجمعها من اللعب ومن مهمّات اليوم</h3>`;
   }
 }
+// upgrade dots and the buy button under each unlocked tool
+function upRow(k) {
+  const l = (me.upgrades || {})[k] || 0;
+  return `<div class="up">${Array.from({ length: UPG_MAX }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}${l < UPG_MAX ? `<button data-up="${k}">طوّر · ${fmt(UPG_COST[l])} ${GEM}</button><span>${UPG_TEXT[k]}</span>` : '<span>كامل</span>'}</div>`;
+}
 const find = id => id.startsWith('h_') ? { kind: 'h', x: HELMETS.find(h => 'h_' + h.id === id) } : { kind: 's', x: SUITS.find(s => s.id === id) };
 $('tabs').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; pending = null; preview = null; $('buy').hidden = true; dress(); render(); } };
 $('pane').onclick = e => {
-  const t = e.target.closest('[data-skin],[data-suit],[data-helmet],[data-buy],[data-w]'); if (!t) return;
+  const t = e.target.closest('[data-up],[data-skin],[data-suit],[data-helmet],[data-buy],[data-w]'); if (!t) return;
+  if (t.dataset.up) {
+    const k = t.dataset.up, up = me.upgrades ||= {}, l = up[k] || 0, c = UPG_COST[l];
+    if (l >= UPG_MAX) return;
+    if (me.gems < c) return toast(`ناقصك ${fmt(c - me.gems)} جوهرة · العب كمان شوي`);
+    me.gems -= c; up[k] = l + 1; save(me); top(); toast('تطوّر ' + WEAPONS[k].name); render(); return;
+  }
   if (t.dataset.skin) { me.outfit.skin = t.dataset.skin; save(me); }
   if (t.dataset.suit) { const x = SUITS.find(s => s.id === t.dataset.suit); Object.assign(me.outfit, { suit: x.suit, vest: x.vest, suitId: x.id }); save(me); }
   if (t.dataset.helmet) { const x = HELMETS.find(h => h.id === t.dataset.helmet); Object.assign(me.outfit, { helmet: x.color, helmetId: x.id }); save(me); }

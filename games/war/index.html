@@ -115,6 +115,7 @@ html,body{background:#000;touch-action:none;overscroll-behavior:none}
 .vc .m{margin:0 8px 6px;font-size:10.5px;color:var(--dim);font-weight:700}
 .vc .n{position:absolute;bottom:6px;left:8px;font-size:20px;font-weight:900}
 .rot{display:none}
+.plist{max-height:120px;overflow:auto;margin:4px 0}.plist div{display:flex;align-items:center;gap:6px;padding:4px 0;font-size:13px;border-top:1px solid #FFFFFF12}.plist b{flex:1;text-align:start}.plist button{height:26px;padding:0 10px;border-radius:6px;background:#FFFFFF14;font-size:12px;font-weight:900}.plist button.on{background:var(--a);color:#10162B}
 .bt.q.on{background:var(--a);color:#10162B}
 .streak{position:absolute;top:118px;left:50%;transform:translateX(-50%) scale(.6);font-size:22px;font-weight:900;color:var(--gold);text-shadow:0 2px 8px #000;opacity:0;transition:all .25s;white-space:nowrap}
 .streak.on{opacity:1;transform:translateX(-50%) scale(1)}
@@ -166,7 +167,7 @@ html,body{background:#000;touch-action:none;overscroll-behavior:none}
 <div class="ov" id="countdown" hidden style="background:transparent;backdrop-filter:none;pointer-events:none"><div class="count num" id="cnum">3</div></div>
 <div class="ov dead" id="dead" hidden><div class="box"><h2>طيّرك <b id="killer"></b></h2><p>بترجع بعد <span class="num" id="rsp">4</span> ثواني</p></div></div>
 <div class="ov" id="paused" hidden><div class="box">
-  <h2>وقفة</h2><p id="mapname"></p><p id="room" style="font-size:12px"></p>
+  <h2>وقفة</h2><p id="mapname"></p><p id="room" style="font-size:12px"></p><div class="plist" id="plist"></div>
   <div class="slider">الحساسية <input type="range" id="sens" min="0.3" max="2.5" step="0.1"></div>
   <div class="slider">الصوت <input type="range" id="vol" min="0" max="1" step="0.05"></div>
   <div class="slider">الرسوم <span style="display:flex;gap:4px"><button class="bt q" data-q="low" style="width:auto;height:30px;margin:0">خفيفة</button><button class="bt q" data-q="high" style="width:auto;height:30px;margin:0">عالية</button></span></div>

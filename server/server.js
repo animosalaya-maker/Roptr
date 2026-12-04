@@ -23,13 +23,13 @@ const online = new Map();  // account id -> player (who is playing right now, an
 let nextId = 1;
 const code = () => { const a = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += a[Math.floor(Math.random() * a.length)]; return rooms.has(s) ? code() : s; };
 function makeRoom(priv = false) {
-  const r = { code: code(), priv, map: MAPS[Math.floor(Math.random() * MAPS.length)], players: new Map(), host: null, edits: [], made: Date.now() };
+  const r = { code: code(), priv, map: MAPS[Math.floor(Math.random() * MAPS.length)], players: new Map(), host: null, edits: [], made: Date.now(), banned: new Set() };
   rooms.set(r.code, r); return r;
 }
-function pickRoom(want) {
+function pickRoom(want, not) {
   if (want) { const r = rooms.get(String(want).toUpperCase()); if (r && r.players.size < MAX_PLAYERS) return r; }
   let best = null;
-  for (const r of rooms.values()) if (!r.priv && r.players.size < MAX_PLAYERS && (!best || r.players.size > best.players.size)) best = r;
+  for (const r of rooms.values()) if (r !== not && !r.priv && r.players.size < MAX_PLAYERS && (!best || r.players.size > best.players.size)) best = r;
   return best || makeRoom(false);
 }
 const send = (ws, m) => { if (ws.readyState === 1) ws.send(typeof m === 'string' ? m : JSON.stringify(m)); };
@@ -42,6 +42,17 @@ const RELAY = new Set(['st', 'fx', 'blk', 'exp', 'put', 'proj', 'hit', 'kill', '
 const HOST_ONLY = new Set(['bots', 'score', 'end', 'map']);
 const LOGGED = new Set(['blk', 'exp', 'put']);
 const CHAT_OK = ['يلا عالنقطة!', 'غطّوني', 'في واحد فوق', 'ابنوا حيط هون', 'انتبهوا ورا', 'تمام', 'شكراً', 'لعبة حلوة'];
+
+// a player reports another one in the same room. Each report is stored; when enough different
+// people in the room report the same player, the server removes them and keeps them out of that room.
+function report(p, id) {
+  const r = p.room, q = r && r.players.get(String(id));
+  if (!q || q === p || (p.reports = (p.reports || 0) + 1) > 10) return;
+  acc.addReport(p.acct || null, q.acct || null, q.name, r.code).catch(() => {});
+  (q.reportedBy ||= new Set()).add(p.ip);   // one vote per address, so one person with many tabs can't remove anyone
+  const need = Math.max(2, Math.ceil((r.players.size - 1) / 2));
+  if (q.reportedBy.size >= need) { r.banned.add(q.ip); send(q.ws, { t: 'kicked' }); setTimeout(() => q.ws.close(), 200); }
+}
 
 function leave(p) {
   if (p.acct && online.get(p.acct) === p) online.delete(p.acct);
@@ -120,8 +131,9 @@ const server = http.createServer((req, res) => {
 
 // ---------------------------------------------------------------- websocket rooms
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 64 * 1024 });
-wss.on('connection', ws => {
-  const p = { id: 'p' + (nextId++), ws, room: null, name: 'لاعب', team: 'A', outfit: {}, msgs: 0, t0: Date.now() };
+wss.on('connection', (ws, req) => {
+  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+  const p = { id: 'p' + (nextId++), ws, ip, room: null, name: 'لاعب', team: 'A', outfit: {}, msgs: 0, t0: Date.now() };
   ws.on('message', raw => {
     // simple flood guard: max ~60 messages a second on average
     p.msgs++; if (p.msgs > 60 * ((Date.now() - p.t0) / 1000 + 3)) return ws.close();
@@ -129,8 +141,9 @@ wss.on('connection', ws => {
     if (!m || typeof m.t !== 'string') return;
     if (m.t === 'hello' && !p.room) {
       if (m.token) acc.byToken(String(m.token)).then(a => { if (a) { p.acct = a.id; online.set(a.id, p); } }).catch(() => {});
-      const r = m.create ? makeRoom(true) : pickRoom(m.room);
-      p.name = clean(m.name, 14); p.team = teamFor(r);
+      let r = m.create ? makeRoom(true) : pickRoom(m.room);
+      if (r.banned.has(p.ip)) r = pickRoom(null, r);       // removed from this room by reports: send them elsewhere
+      p.name = safeName(m.name); p.team = teamFor(r);
       const o = m.outfit || {}; p.outfit = { suit: color(o.suit), vest: color(o.vest), skin: color(o.skin), helmet: color(o.helmet) };
       r.players.set(p.id, p); p.room = r; if (!r.host) r.host = p.id;
       send(ws, { t: 'welcome', id: p.id, team: p.team, room: r.code, priv: r.priv, map: r.map, host: r.host, edits: r.edits,
@@ -138,6 +151,7 @@ wss.on('connection', ws => {
       toRoom(r, { t: 'join', id: p.id, name: p.name, team: p.team, outfit: p.outfit }, ws);
       return;
     }
+    if (m.t === 'report') return report(p, m.id);
     const r = p.room; if (!r || !RELAY.has(m.t)) return;
     if (HOST_ONLY.has(m.t) && r.host !== p.id) return;
     // sanity checks on what decides fights: damage per hit and hits per second are capped

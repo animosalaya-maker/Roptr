@@ -17,7 +17,8 @@ export async function init() {
   await db.query(`create table if not exists accounts (
       id serial primary key, token_hash text unique not null, code text unique not null,
       name text not null, profile jsonb not null default '{}', created timestamptz default now(), seen timestamptz default now());
-    create table if not exists friends (a int not null, b int not null, primary key (a, b));`);
+    create table if not exists friends (a int not null, b int not null, primary key (a, b));
+    create table if not exists reports (id serial primary key, by_acct int, target_acct int, target_name text, room text, at timestamptz default now());`);
   console.log('accounts: postgres');
 }
 
@@ -44,6 +45,11 @@ export async function byCode(code) {
 export async function saveProfile(id, name, profile) {
   if (db) return db.query('update accounts set name = $2, profile = $3 where id = $1', [id, name, profile]);
   const a = mem.accounts.get(id); if (a) { a.name = name; a.profile = profile; }
+}
+// someone reported a player in a room (kept so repeat offenders can be looked at later)
+export async function addReport(by, target, name, room) {
+  if (db) return db.query('insert into reports (by_acct, target_acct, target_name, room) values ($1,$2,$3,$4)', [by, target, name, room]);
+  console.log('report', { by, target, name, room });
 }
 export async function addFriend(a, b) {
   if (a === b) return;
@@ -74,6 +80,11 @@ export function mergeProfile(old, inc) {
   const known = new Set(old.wardrobe || []);
   n.wardrobe = Array.isArray(inc.wardrobe) ? inc.wardrobe.filter(x => typeof x === 'string').slice(0, 200) : [...known];
   if (n.wardrobe.length > known.size && g1 >= g0) n.wardrobe = [...known];   // new items must be paid for
+  // weapon upgrades: 0..3 each, and going up costs gems (so the gem count must drop with it)
+  const up0 = old.upgrades || {}, up1 = inc.upgrades && typeof inc.upgrades === 'object' ? inc.upgrades : up0;
+  n.upgrades = {};
+  for (const k of ['blaster', 'hammer', 'launcher', 'charge', 'longshot']) n.upgrades[k] = Math.max(num(up0[k], 0), Math.min(3, Math.max(0, num(up1[k], 0) | 0)));
+  if (Object.keys(n.upgrades).some(k => n.upgrades[k] > num(up0[k], 0)) && g1 >= g0) n.upgrades = { ...up0 };
   n.stats = typeof inc.stats === 'object' ? inc.stats : old.stats;
   n.daily = typeof inc.daily === 'object' ? inc.daily : old.daily;
   return n;

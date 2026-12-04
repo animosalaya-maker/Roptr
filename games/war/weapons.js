@@ -15,3 +15,14 @@ export const INFO = {
   charge: { desc: 'لزّقها عالحيط، بعد ثانيتين بتهدّ نص البناية.', bars: { ضرر: 10, سرعة: 2, هدم: 10, مدى: 2 } },
   longshot: { desc: 'للبعيد. بتقرّب فيه وطلقة وحدة بتفرق.', bars: { ضرر: 8, سرعة: 2, هدم: 4, مدى: 10 } },
 };
+// upgrades bought with gems: more ammo, faster reload, more blocks. Never more damage,
+// so a new player can still win a fight against someone who played longer.
+export const UPG_MAX = 3, UPG_COST = [150, 350, 700];
+export function stats(k, l = 0) {
+  const W = WEAPONS[k]; l = Math.max(0, Math.min(UPG_MAX, l | 0));
+  if (W.build) return { blocks: W.blocks + 10 * l };
+  if (k === 'charge') return { mag: W.mag, reserve: W.reserve + l, reload: W.reload };
+  return { mag: Math.round(W.mag * (1 + 0.2 * l)), reserve: Math.round(W.reserve * (1 + 0.25 * l)), reload: +(W.reload * (1 - 0.1 * l)).toFixed(2) };
+}
+// what each upgrade step gives, for the armory screen
+export const UPG_TEXT = { blaster: 'مخزن أكبر وتعبئة أسرع', hammer: '+10 مكعّبات', launcher: 'قذايف زيادة وتعبئة أسرع', charge: '+1 عبوة', longshot: 'طلقات زيادة وتعبئة أسرع' };
