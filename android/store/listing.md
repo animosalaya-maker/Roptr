@@ -1,0 +1,51 @@
+# صفحة Google Play · Roptır
+
+> جاهزة للنسخ. ما بينرفع شي إلا بعد كلمة «ارفع».
+
+- **اسم التطبيق:** Roptır · روبتر
+- **الفئة:** ألعاب › أكشن
+- **العمر:** 13+ (عنف كرتوني خفيف، بلا دم)
+- **إعلانات:** لا · **شراء داخل التطبيق:** لا
+- **سياسة الخصوصية:** https://roptr.78.18.5.20.sslip.io/privacy/
+- **حذف الحساب:** من داخل التطبيق (الشخصية › امسح حسابي)، والطريقة مشروحة بصفحة الخصوصية.
+
+## وصف قصير (80 حرف)
+ابنِ واهدم واربح: حرب فرق أونلاين بعالم مكعّبات كلّه بينكسر.
+
+## الوصف الكامل
+روبتر لعبة حرب فرق أونلاين بعالم مكعّبات كلّه بينكسر.
+
+• 5 ضد 5 مع لاعبين حقيقيين، والآليين بيكمّلوا الفرق.
+• كل حيط وكل بناية بينكسروا، وبتبني سواتر بالمطرقة.
+• وضعين: «احتلال» امسكوا النقطة بالنص، و«هدم» كسّروا نواة الفريق التاني.
+• 46 خريطة: مدينة، ميناء، مصفاة، مطار، منتجع، صحرا وتلج.
+• جيب بمقعد لرفيقك، وهليكوبتر بصواريخ.
+• أدوات كرتونية بتنفتح مع المستوى وبتتطوّرها بالجواهر اللي بتجمعها من اللعب.
+• لبّس شخصيتك من المتجر بالجواهر.
+• ضيف أصحابك بكود، افتح غرفة خاصة، والحقهم بكبسة.
+• شات برسائل جاهزة بس، مع كتم وتبليغ.
+
+بلا دم، وبلا إعلانات، وبلا شراء بمصاري.
+
+---
+
+## English (for the store's English listing)
+**Short:** Build, break, win: online team battles in a world where everything breaks.
+
+**Full:**
+Roptır is an online team battle game in a block world where everything can be destroyed.
+• 5 vs 5 with real players; bots fill the teams.
+• Break any wall or building, and build cover with your hammer.
+• Two modes: Capture (hold the middle) and Demolition (break the other team's core).
+• 46 maps: city, docks, refinery, airfield, resort, desert and snow.
+• A jeep with a seat for your friend, and a helicopter with rockets.
+• Cartoon tools that unlock as you level up and upgrade with gems you earn by playing.
+• Dress your character from the shop.
+• Add friends with a code, open a private room and join them in one tap.
+• Ready-made chat messages only, with mute and report.
+No blood, no ads, no real-money purchases.
+
+## الصور
+- `s1.png` … `s5.png`: صور 1920×1080 من اللعبة.
+- `feature.png`: الصورة العريضة 1024×500.
+- `icon-512.png`: الأيقونة.
