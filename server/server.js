@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = +process.env.PORT || 8080;
 const PUBLIC = ['friends', 'index.html', 'manifest.webmanifest', 'sw.js', 'core', 'engine', 'games', 'worlds', 'locker', 'lib', 'icons', 'assets'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8' };
-const MAX_PLAYERS = 10, MAPS = ['dock', 'towers', 'valley'], MAX_EDITS = 30000;
+const MAX_PLAYERS = 10, MAPS = ['dock', 'towers', 'valley', 'resort', 'refinery', 'airfield'], MAX_EDITS = 30000;
 
 // ---------------------------------------------------------------- rooms
 const rooms = new Map();   // code -> room

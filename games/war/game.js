@@ -23,8 +23,8 @@ const NAMES = ['سامر', 'ليث', 'ماهر', 'نور', 'جود', 'رامي',
 const SKINS = ['#C99472', '#A8775A', '#D9A882', '#B88462', '#8C5E44', '#E0B794'];
 const SUITS = [['#55604A', '#34402F'], ['#4A4F57', '#2E3238'], ['#6B5E48', '#3E3629'], ['#3F4A52', '#283036'], ['#5A5148', '#3A342E']];
 const CHAT = ['يلا عالنقطة!', 'غطّوني', 'في واحد فوق', 'ابنوا حيط هون', 'انتبهوا ورا', 'تمام', 'شكراً', 'لعبة حلوة'];
-const ZONE_NAME = { dock: 'المستودع', towers: 'الساحة', valley: 'الجسر' };
-const THUMB = { dock: 'war-dock.png', towers: 'war-towers.png', valley: 'war-valley.png' };
+const ZONE_NAME = { dock: 'المستودع', towers: 'الساحة', valley: 'الجسر', resort: 'المسبح', refinery: 'المضخّات', airfield: 'برج المراقبة' };
+const THUMB = { dock: 'war-dock.png', towers: 'war-towers.png', valley: 'war-valley.png', resort: 'war-resort.png', refinery: 'war-refinery.png', airfield: 'war-airfield.png' };
 
 
 // ------------------------------------------------------------------ renderer, scene, camera
@@ -72,7 +72,7 @@ function setSky(kind, map) {
   fill.position.set(-s.dir[0], 20, -s.dir[2]);
   // ground / sea outside the play area so the world does not end in the void
   if (outside) scene.remove(outside);
-  const sea = map.id === 'dock', col = sea ? '#2F6F8F' : map.id === 'towers' ? '#77736B' : '#5E8A48';
+  const sea = map.id === 'dock' || map.id === 'resort', col = sea ? '#2F6F8F' : map.id === 'towers' || map.id === 'refinery' ? '#77736B' : '#5E8A48';
   outside = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.MeshStandardMaterial({ color: col, roughness: sea ? 0.3 : 0.95 }));
   outside.rotation.x = -Math.PI / 2; outside.position.set(map.w.sx / 2, sea ? 2.9 : 3.92, map.w.sz / 2); outside.receiveShadow = true;
   scene.add(outside);
@@ -981,7 +981,7 @@ function onNet(m) {
     case 'hit': { const u = byId(m.id); if (u && !u.remote) damage(u, m.d, byId(m.by) || null, m.how, m.head); break; }
     case 'kill': { const u = byId(m.id); if (u && u.alive) eliminate(u, byId(m.by) || null, m.how, true); else if (u) { const b = byId(m.by); if (b && b !== u) b.kills++; feed(b, u, m.how); } break; }
     case 'chat': { const u = byId(m.id || from); if (u) chatLine(u, m.text, true); break; }
-    case 'end': if (!isHost && state === 'play') { score.A = m.sc[0]; score.B = m.sc[1]; endRound(); } break;
+    case 'end': if (!isHost && state === 'play') { score.A = m.sc[0]; score.B = m.sc[1]; endOpts = Array.isArray(m.opts) ? m.opts : null; endRound(); } break;
     case 'vote': if (state === 'end') { if (m.prev && votes[m.prev] > 0) votes[m.prev]--; if (m.m in votes) votes[m.m]++; showVotes(); } break;
     case 'map': if (!isHost && MAPS[m.id]) { $('endov').hidden = true; loadMap(m.id, []); } break;
   }
@@ -1029,11 +1029,15 @@ async function loadMap(id, edits = []) {
   const q = inbox; inbox = []; for (const m of q) onNet(m);
 }
 
-let voteT = 0, votes = {}, myVote = null, rewards = null;
+let voteT = 0, votes = {}, myVote = null, rewards = null, endOpts = null;
+// three maps to choose from (the host picks them so everyone sees the same three)
+function voteOptions() { const l = MAP_LIST.filter(m => m.id !== mapId).sort(() => Math.random() - 0.5).slice(0, 3); return l.map(m => m.id); }
 function endRound() {
   state = 'end'; input.fire = false;
   if (document.pointerLockElement) document.exitPointerLock();
-  if (isHost) nsend({ t: 'end', sc: [score.A, score.B] });
+  const opts = isHost || !endOpts ? voteOptions() : endOpts; endOpts = null;
+  if (isHost) nsend({ t: 'end', sc: [score.A, score.B], opts });
+  const OPTS = MAP_LIST.filter(m => opts.includes(m.id));
   const win = score[ME()] > score[OTHER()], draw = score.A === score.B;
   (win ? sfx.win : sfx.lose)();
   const me = player;
@@ -1043,10 +1047,10 @@ function endRound() {
   let tasks = [];
   if (!TEST) { profile.gems += gems; addXp(profile, xp); tasks = recordRound(profile, { win, kills: me.kills, broke: me.broke, built: me.built }); }
   rewards = { xp, gems, up: profile.level > lvl0 };
-  const best = [...units].sort((a, b) => (b.kills * 3 + b.broke * 0.05) - (a.kills * 3 + a.broke * 0.05))[0];
+  const best = [...units].sort((a, b) => (b.kills * 10 + b.broke * 0.01) - (a.kills * 10 + a.broke * 0.01))[0];
   $('res').innerHTML = `
     <h1 style="color:${draw ? '#EDEAE3' : win ? 'var(--a)' : 'var(--b)'}">${draw ? 'تعادل' : win ? 'ربحتوا!' : 'خسرتوا هالمرّة'}</h1>
-    <div class="sc"><b style="background:var(--a)" class="num">${score[ME()]}</b><span>-</span><b style="background:var(--b)" class="num">${score[OTHER()]}</b></div>
+    <div class="sc" style="direction:ltr"><b style="background:var(--a)" class="num">${score[ME()]}</b><span>-</span><b style="background:var(--b)" class="num">${score[OTHER()]}</b></div>
     <div class="mvp"><i>الأفضل</i>${esc(best.name)} · ${best.kills} إقصاء</div>
     <div class="st"><div><small>إقصاءات</small><b class="num">${me.kills}</b></div><div><small>انطيّرت</small><b class="num">${me.deaths}</b></div>
     <div><small>مكعّبات كسّرتها</small><b class="num">${me.broke}</b></div><div><small>مكعّبات بنيتها</small><b class="num">${me.built}</b></div></div>
@@ -1054,20 +1058,20 @@ function endRound() {
     ${tasks.map(t => `<div class="mvp" style="margin-top:8px;margin-bottom:0;background:#3FE0C522;border-color:#3FE0C566"><i style="background:var(--gem)">مهمّة</i>${t.text} · +${t.gems} جوهرة</div>`).join('')}
     ${rewards.up ? `<div class="mvp" style="margin-top:8px;margin-bottom:0"><i>مستوى جديد</i>صرت مستوى ${profile.level}${ORDER.filter(k => WEAPONS[k].lvl > lvl0 && WEAPONS[k].lvl <= profile.level).map(k => ' · فتحت ' + WEAPONS[k].name).join('')}</div>` : ''}`;
   votes = {}; myVote = null;
-  for (const m of MAP_LIST) votes[m.id] = 0;
-  $('cards').innerHTML = MAP_LIST.map(m => `<div class="vc" data-id="${m.id}"><div class="im" style="background-image:url(../../assets/thumbs/${THUMB[m.id]})"></div><h3>${m.name}</h3><div class="m">${m.desc}</div><div class="n num" data-n="${m.id}">0</div></div>`).join('');
+  for (const m of OPTS) votes[m.id] = 0;
+  $('cards').innerHTML = OPTS.map(m => `<div class="vc" data-id="${m.id}"><div class="im" style="background-image:url(../../assets/thumbs/${THUMB[m.id]})"></div><h3>${m.name}</h3><div class="m">${m.desc}</div><div class="n num" data-n="${m.id}">0</div></div>`).join('');
   for (const c of $('cards').children) c.addEventListener('click', () => { if (myVote) votes[myVote]--; nsend({ t: 'vote', m: c.dataset.id, prev: myVote }); myVote = c.dataset.id; votes[myVote]++; sfx.ui(); showVotes(); });
   // bots vote over the next seconds
-  units.filter(u => u.bot && !u.isPlayer && isHost).forEach((u, i) => setTimeout(() => { if (state === 'end') { const m = MAP_LIST[Math.floor(Math.random() * MAP_LIST.length)].id; votes[m]++; nsend({ t: 'vote', m }); showVotes(); } }, 600 + i * 700 + Math.random() * 800));
+  units.filter(u => u.bot && !u.isPlayer && isHost).forEach((u, i) => setTimeout(() => { if (state === 'end') { const m = OPTS[Math.floor(Math.random() * OPTS.length)].id; votes[m]++; nsend({ t: 'vote', m }); showVotes(); } }, 600 + i * 700 + Math.random() * 800));
   voteT = 14; $('endov').hidden = false; $('dead').hidden = true; showVotes();
 }
 function showVotes() {
-  for (const m of MAP_LIST) { const e = document.querySelector(`[data-n="${m.id}"]`); if (e) e.textContent = votes[m.id]; }
+  for (const id in votes) { const e = document.querySelector(`[data-n="${id}"]`); if (e) e.textContent = votes[id]; }
   for (const c of $('cards').children) c.classList.toggle('on', c.dataset.id === myVote);
 }
 function nextMap() {
   const max = Math.max(...Object.values(votes));
-  const top = MAP_LIST.filter(m => votes[m.id] === max);
+  const top = MAP_LIST.filter(m => m.id in votes && votes[m.id] === max);
   if (!isHost) return;
   const id = top[Math.floor(Math.random() * top.length)].id;
   nsend({ t: 'map', id }); $('endov').hidden = true; loadMap(id);

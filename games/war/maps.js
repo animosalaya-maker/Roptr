@@ -73,6 +73,18 @@ class Build {
     if (alongX) { this.box(x + 1, G + 2, z, x + 3, G + 2, z + b - 1, B.GLASS); this.box(x + 1, G + 3, z, x + 3, G + 3, z + b - 1, color); }
     else { this.box(x, G + 2, z + 1, x + a - 1, G + 2, z + 3, B.GLASS); this.box(x, G + 3, z + 1, x + a - 1, G + 3, z + 3, color); }
   }
+  // round tank / tower: filled or hollow cylinder of blocks
+  cyl(cx, cz, r, y0, y1, v, hollow = false) {
+    for (let y = y0; y <= y1; y++) for (let z = cz - r; z <= cz + r; z++) for (let x = cx - r; x <= cx + r; x++) {
+      const d = Math.hypot(x - cx, z - cz); if (d > r + 0.3 || (hollow && d < r - 0.7)) continue; this.setRaw(x, y, z, v);
+    }
+  }
+  palm(x, z, h = 7) {
+    for (let y = 0; y < h; y++) this.setRaw(x + (y > h - 3 ? 1 : 0), G + y, z, B.BARK);
+    const tx = x + 1, ty = G + h;
+    this.setRaw(tx, ty, z, B.LEAF);
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) for (let k = 1; k <= 3; k++) this.setRaw(tx + dx * k, ty - (k === 3 ? 1 : 0), z + dz * k, B.LEAF);
+  }
   lamp(x, z) { for (let y = 0; y < 5; y++) this.setRaw(x, G + y, z, B.DARK); this.setRaw(x, G + 5, z, B.YELLOW); }
   beacon(x, z) { const v = (this.m ? 'B' : 'A') === 'A' ? B.ORANGE : B.BLUE; for (let y = 0; y < 7; y++) this.setRaw(x, G + y, z, y % 2 ? B.DARK : v); }
 }
@@ -242,10 +254,162 @@ function valley() {
   return { w, name: 'وادي الحصن', id: 'valley', sky: 'morning', spawns: sp };
 }
 
-export const MAPS = { dock, towers, valley };
+// ------------------------------------------------------------------ map 4: Pearl Resort (luxury hotel by the sea)
+function resort() {
+  const w = new VoxelWorld(112, 52, 112), R = rng(31);
+  ground(w, B.SAND);
+  const one = new Build(w);
+  // sea on both long edges, promenade of pale tiles, lawns
+  for (const x0 of [0, 104]) { one.box(x0, 1, 0, x0 + 7, 3, 111, B.AIR); one.box(x0, 1, 0, x0 + 7, 2, 111, B.WATER); }
+  one.box(8, 3, 0, 103, 3, 111, B.SAND);
+  one.box(18, 3, 0, 93, 3, 111, B.GRASS);
+  one.box(52, 3, 0, 59, 3, 111, B.TILE); one.box(18, 3, 52, 93, 3, 59, B.TILE);
+  // centre: infinity pool with a marble pavilion and a glass roof (the objective)
+  one.box(40, 3, 44, 71, 3, 67, B.TILE);
+  one.box(44, 1, 48, 67, 3, 63, B.AIR); one.box(44, 1, 48, 67, 2, 63, B.WATER); one.walls(43, 1, 47, 68, 3, 64, B.WHITE);
+  for (const [x, z] of [[42, 46], [69, 46], [42, 65], [69, 65], [55, 46], [56, 65]]) one.box(x, G, z, x, G + 5, z, B.WHITE);
+  one.box(41, G + 6, 45, 70, G + 6, 66, B.GLASS); one.walls(41, G + 6, 45, 70, G + 6, 66, B.WHITE);
+  one.box(52, G, 54, 59, G, 57, B.WOOD); one.box(54, G + 1, 55, 57, G + 1, 56, B.WHITE);                  // island bar
+  for (const [x, z] of [[46, 50], [64, 50], [46, 61], [64, 61]]) one.box(x, 3, z, x + 1, 3, z, B.WOOD);   // sun deck stepping stones
+  for (const m of [false, true]) {
+    const b = new Build(w, m);
+    // grand hotel tower: white marble, glass floors, gold trim, sky lounge on the roof
+    b.box(38, 3, 1, 73, 3, 16, B.TILE);
+    b.building(46, 3, 20, 12, 9, B.WHITE, { floor: B.TILE, roof: B.WHITE, stair: B.WHITE });
+    for (let f = 1; f <= 9; f++) b.box(46, G + f * 4, 3, 65, G + f * 4, 3, B.YELLOW);
+    b.box(50, G + 37, 6, 61, G + 40, 11, B.GLASS); b.box(50, G + 41, 6, 61, G + 41, 11, B.WHITE);
+    b.walls(38, G, 1, 73, G, 16, B.WHITE); b.box(52, G, 16, 59, G, 16, B.AIR);
+    b.beacon(40, 3); b.beacon(71, 3);
+    // canopy entrance with gold columns
+    for (const x of [50, 61]) b.box(x, G, 17, x, G + 3, 17, B.YELLOW); b.box(49, G + 4, 15, 62, G + 4, 19, B.WHITE);
+    // villas with wooden roofs and private plunge pools
+    for (const [x, z] of [[14, 22], [82, 24]]) {
+      b.building(x, z, 12, 9, 2, B.WHITE, { roof: B.WOOD, floor: B.WOOD });
+      b.box(x + 2, 1, z + 10, x + 9, 3, z + 13, B.AIR); b.box(x + 2, 1, z + 10, x + 9, 2, z + 13, B.WATER);
+    }
+    // tennis court
+    b.box(24, 3, 36, 40, 3, 44, B.TEAL); b.walls(24, 3, 36, 40, 3, 44, B.LINE); b.box(32, 3, 36, 32, 3, 44, B.LINE); b.box(32, G, 36, 32, G, 44, B.WHITE);
+    for (let x = 23; x <= 41; x += 2) { b.setRaw(x, G, 35, B.STEEL); b.setRaw(x, G + 1, 35, B.STEEL); }
+    // valet parking with sports cars
+    b.box(76, 3, 36, 92, 3, 46, B.ASPHALT);
+    b.car(77, 37, false, B.WHITE); b.car(81, 37, false, B.DARK); b.car(85, 37, false, B.ORANGE); b.car(89, 40, false, B.TEAL);
+    // garden: palms, hedges, fountains, cabanas
+    for (const [x, z] of [[20, 8], [30, 12], [86, 8], [94, 14], [22, 30], [96, 30], [36, 26], [76, 28], [12, 46], [98, 48]]) b.palm(x, z, 6 + Math.floor(R() * 3));
+    for (let x = 20; x < 46; x += 1) if (x % 7 < 5) { b.setRaw(x, G, 32, B.LEAF); b.setRaw(x, G + 1, 32, B.LEAF); }
+    for (let x = 66; x < 92; x += 1) if (x % 7 < 5) { b.setRaw(x, G, 32, B.LEAF); b.setRaw(x, G + 1, 32, B.LEAF); }
+    b.cyl(56, 26, 3, G, G, B.WHITE, true); b.box(56, G, 26, 56, G + 3, 26, B.WHITE); b.box(54, 3, 24, 58, 3, 28, B.WATER);
+    for (const x of [10, 96]) { b.box(x, G, 60, x + 3, G, 63, B.WOOD); b.box(x, G + 3, 60, x + 3, G + 3, 63, B.ORANGE); for (const [dx, dz] of [[0, 0], [3, 0], [0, 3], [3, 3]]) b.box(x + dx, G, 60 + dz, x + dx, G + 2, 60 + dz, B.WOOD); }
+    b.sandbags(46, 30, 5, true, 1); b.sandbags(62, 30, 5, true, 1);
+    for (const z of [22, 34, 46]) { b.lamp(51, z); b.lamp(60, z); }
+  }
+  return { w, name: 'منتجع اللؤلؤ', id: 'resort', sky: 'day', spawns: spawns(w, [[48, 19], [52, 21], [56, 19], [60, 21], [64, 19], [44, 22], [67, 22]]) };
+}
+
+// ------------------------------------------------------------------ map 5: Refinery (tanks, pipes, chimneys)
+function refinery() {
+  const w = new VoxelWorld(112, 50, 112), R = rng(55);
+  ground(w, B.CONC2);
+  const one = new Build(w);
+  for (const c of [24, 54, 84]) { one.box(c, 3, 0, c + 3, 3, 111, B.ASPHALT); }
+  one.box(0, 3, 54, 111, 3, 57, B.ASPHALT);
+  // centre: pump station under a big chimney (the objective)
+  one.walls(46, G, 48, 65, G + 5, 63, B.RUST); one.box(46, G + 6, 48, 65, G + 6, 63, B.STEEL);
+  for (const z of [48, 63]) one.box(53, G, z, 58, G + 3, z, B.AIR);
+  for (const x of [46, 65]) one.box(x, G, 54, x, G + 3, 57, B.AIR);
+  one.cyl(55, 55, 2, G + 7, G + 30, B.BRICK, true); for (let y = G + 26; y <= G + 30; y += 2) one.cyl(55, 55, 2, y, y, B.WHITE, true);
+  for (const [x, z] of [[50, 52], [60, 52], [50, 59], [60, 59]]) { one.cyl(x, z, 1, G, G + 2, B.YELLOW); }
+  one.box(48, G, 55, 63, G, 56, B.STEEL);
+  for (const m of [false, true]) {
+    const b = new Build(w, m);
+    b.box(40, 3, 1, 71, 3, 12, B.ASPHALT); b.walls(40, G, 1, 71, G + 1, 12, B.CONC); b.box(50, G, 12, 61, G + 1, 12, B.AIR);
+    b.beacon(42, 3); b.beacon(69, 3);
+    // storage tanks: white with a rust band, ladders, catwalk rings
+    for (const [x, z, r, h] of [[12, 22, 6, 10], [12, 40, 5, 8], [98, 20, 6, 12], [94, 40, 4, 7]]) {
+      b.cyl(x, z, r, G, G + h, B.WHITE, true); b.cyl(x, z, r, G + h, G + h, B.STEEL); b.cyl(x, z, r, G + 3, G + 4, B.RUST, true);
+      b.box(x + r + 1, G, z, x + r + 1, G + h, z, B.STEEL); b.cyl(x, z, r + 1, G + h + 1, G + h + 1, B.STEEL, true);
+      b.box(x - 1, G, z - r, x + 1, G + 2, z - r, B.AIR);                     // door you can walk into
+    }
+    // cooling tower
+    for (let y = 0; y < 16; y++) { const r = Math.round(7 - Math.sin(y / 15 * Math.PI) * 2); b.cyl(34, 30, r, G + y, G + y, B.CONC, true); }
+    b.box(33, G, 23, 35, G + 2, 23, B.AIR);
+    // pipe racks crossing the field at two heights
+    for (let x = 18; x <= 92; x++) { b.setRaw(x, G + 6, 28, B.STEEL); b.setRaw(x, G + 6, 29, B.RUST); if (x % 8 === 0) { b.box(x, G, 28, x, G + 5, 28, B.DARK); b.box(x, G, 29, x, G + 5, 29, B.DARK); } }
+    for (let z = 14; z <= 46; z++) { b.setRaw(70, G + 4, z, B.TEAL); if (z % 8 === 0) b.box(70, G, z, 70, G + 3, z, B.DARK); }
+    // process unit: a steel frame with three floors of catwalks and stairs
+    for (const [x, z] of [[74, 34], [84, 34], [74, 44], [84, 44]]) b.box(x, G, z, x, G + 12, z, B.STEEL);
+    for (const y of [G + 4, G + 8, G + 12]) b.box(74, y, 34, 84, y, 44, B.STEEL);
+    for (const y of [G + 4, G + 8, G + 12]) for (let s = 0; s < 4; s++) b.box(75 + s, y - 4 + s + 1, 35, 75 + s, y - 4 + s + 1, 36, B.STEEL), b.box(75 + s, y, 35, 76 + s, y, 36, B.AIR);
+    b.cyl(79, 39, 2, G + 1, G + 11, B.RUST);
+    // trucks, barrels, crates, offices
+    for (const [x, z] of [[30, 46], [44, 40], [62, 40], [88, 52]]) b.box(x, G, z, x + 1, G + 1, z + 1, B.CRATE);
+    for (let i = 0; i < 14; i++) { const x = 20 + Math.floor(R() * 70), z = 14 + Math.floor(R() * 32); if (b.get(x, G, z) === B.AIR) { b.setRaw(x, G, z, i % 3 ? B.RUST : B.YELLOW); b.setRaw(x, G + 1, z, i % 3 ? B.RUST : B.YELLOW); } }
+    b.container(30, G, 14, 7, true, B.OLIVE); b.container(60, G, 18, 7, false, B.RUST);
+    b.building(16, 4, 10, 8, 2, B.BRICK, {});
+    b.sandbags(44, 18, 6, true); b.sandbags(62, 18, 6, true);
+    for (const z of [10, 26, 42]) { b.lamp(23, z); b.lamp(88, z); }
+  }
+  return { w, name: 'المصفاة', id: 'refinery', sky: 'dusk', spawns: spawns(w, [[46, 4], [50, 7], [55, 4], [60, 7], [65, 4], [48, 10], [63, 10]]) };
+}
+
+// ------------------------------------------------------------------ map 6: Airfield (runway, hangars, control tower)
+function airfield() {
+  const w = new VoxelWorld(112, 48, 112), R = rng(77);
+  ground(w, B.GRASS);
+  const one = new Build(w);
+  // runway across the middle with centre dashes and edge lines
+  one.box(0, 3, 48, 111, 3, 63, B.ASPHALT);
+  for (let x = 2; x < 112; x += 6) one.box(x, 3, 55, x + 2, 3, 56, B.LINE);
+  one.box(0, 3, 49, 111, 3, 49, B.LINE); one.box(0, 3, 62, 111, 3, 62, B.LINE);
+  for (const x of [4, 104]) for (let z = 51; z <= 60; z += 2) one.box(x, 3, z, x + 3, 3, z, B.LINE);
+  // control tower in the middle (the objective): glass cab on a concrete shaft, stairs inside
+  one.box(50, 3, 50, 61, 3, 61, B.CONC2);
+  one.walls(53, G, 53, 58, G + 14, 58, B.CONC); for (const [x, z] of [[55, 53], [56, 58], [53, 55], [58, 56]]) one.box(x, G, z, x, G + 2, z, B.AIR);
+  for (let s = 0; s < 14; s++) { const t = s % 4; const [x, z] = [[54, 54], [57, 54], [57, 57], [54, 57]][t]; one.setRaw(x, G + s, z, B.STEEL); }
+  one.box(51, G + 15, 51, 60, G + 15, 60, B.CONC); one.walls(51, G + 16, 51, 60, G + 18, 60, B.GLASS); one.box(51, G + 19, 51, 60, G + 19, 60, B.DARK);
+  one.box(55, G + 15, 55, 56, G + 15, 56, B.AIR);
+  one.box(55, G + 20, 55, 55, G + 23, 55, B.STEEL); one.setRaw(55, G + 24, 55, B.ORANGE);
+  for (const m of [false, true]) {
+    const b = new Build(w, m);
+    // apron
+    b.box(8, 3, 8, 103, 3, 44, B.CONC2);
+    b.box(40, 3, 1, 71, 3, 8, B.TILE); b.walls(40, G, 1, 71, G + 1, 8, B.CONC); b.box(50, G, 8, 61, G + 1, 8, B.AIR);
+    b.beacon(42, 3); b.beacon(69, 3);
+    // two hangars with stepped arched roofs and big open doors
+    for (const x0 of [10, 76]) {
+      const x1 = x0 + 24, z0 = 14, z1 = 32;
+      b.walls(x0, G, z0, x1, G + 6, z1, B.STEEL);
+      for (let k = 0; k < 6; k++) b.box(x0 + k, G + 7 + k, z0, x1 - k, G + 7 + k, z1, k === 5 ? B.ROOF : B.STEEL);
+      for (let k = 0; k < 6; k++) { b.box(x0 + k + 1, G + 7, z0, x1 - k - 1, G + 6 + k, z0, B.AIR); b.box(x0 + k + 1, G + 7, z1, x1 - k - 1, G + 6 + k, z1, B.AIR); }
+      b.box(x0 + 1, G, z1, x1 - 1, G + 6, z1, B.AIR);                       // big door toward the runway
+      b.box(x0 + 9, G, z0, x0 + 14, G + 3, z0, B.AIR);
+      // a cargo plane inside the hangar (blocks you can blow apart)
+      const cx = x0 + 12;
+      b.box(cx - 1, G + 1, z0 + 2, cx + 1, G + 3, z1 - 2, B.WHITE); b.box(cx - 10, G + 2, z0 + 8, cx + 10, G + 2, z0 + 11, B.WHITE);
+      b.box(cx, G + 4, z0 + 2, cx, G + 6, z0 + 4, B.WHITE); b.box(cx - 3, G + 4, z0 + 2, cx + 3, G + 4, z0 + 3, B.WHITE);
+      b.box(cx - 1, G + 3, z1 - 3, cx + 1, G + 3, z1 - 2, B.GLASS);
+      for (const x of [cx - 6, cx + 6]) b.box(x, G + 1, z0 + 9, x, G + 1, z0 + 10, B.DARK);
+      b.box(cx, G, z0 + 4, cx, G, z0 + 4, B.DARK); b.box(cx, G, z1 - 4, cx, G, z1 - 4, B.DARK);
+    }
+    // terminal with a glass front
+    b.building(40, 14, 32, 10, 2, B.WHITE, { floor: B.TILE });
+    for (let x = 41; x < 71; x++) for (let y = G + 1; y < G + 7; y++) if (x % 4) b.setRaw(x, y, 23, B.GLASS);
+    // fuel trucks, baggage carts, barriers
+    for (const [x, z] of [[38, 38], [70, 36]]) { b.box(x, G, z, x + 5, G, z + 2, B.DARK); b.box(x, G + 1, z, x + 1, G + 2, z + 2, B.YELLOW); b.cyl(x + 4, z + 1, 1, G + 1, G + 2, B.WHITE); }
+    for (let i = 0; i < 6; i++) b.box(46 + i * 3, G, 34, 47 + i * 3, G, 35, i % 2 ? B.CRATE : B.TEAL);
+    b.sandbags(46, 42, 6, true); b.sandbags(60, 42, 6, true);
+    for (const x of [6, 104]) for (let z = 10; z <= 40; z += 10) b.lamp(x, z);
+    for (const [x, z] of [[4, 4], [106, 6], [2, 30]]) b.tree(x, z, 5);
+  }
+  return { w, name: 'المطار', id: 'airfield', sky: 'morning', spawns: spawns(w, [[46, 3], [50, 5], [55, 3], [60, 5], [65, 3], [48, 6], [63, 6]]) };
+}
+
+export const MAPS = { dock, towers, valley, resort, refinery, airfield };
 export const MAP_LIST = [
   { id: 'dock', name: 'الرصيف 9', desc: 'ميناء · مستودع · كونتينرات' },
   { id: 'towers', name: 'مدينة الأبراج', desc: 'أبراج عالية · جسور' },
   { id: 'valley', name: 'وادي الحصن', desc: 'قلعتين · نهر · جسور' },
+  { id: 'resort', name: 'منتجع اللؤلؤ', desc: 'فندق فخم · مسبح · فلل' },
+  { id: 'refinery', name: 'المصفاة', desc: 'خزّانات · أنابيب · مدخنة' },
+  { id: 'airfield', name: 'المطار', desc: 'مدرج · حظائر · برج مراقبة' },
 ];
 export { G };
