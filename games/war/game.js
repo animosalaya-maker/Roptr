@@ -636,8 +636,20 @@ addEventListener('keydown', e => {
   if ((e.code === 'KeyC' || e.code === 'ControlLeft') && !player?.inVeh && !e.repeat) input.crouch = !input.crouch;
   if (e.code === 'KeyT' || e.code === 'Enter') toggleChat();
   if (e.code === 'Escape' && state === 'play') setPause(!paused);
+  if (e.code === 'Tab') { e.preventDefault(); showBoard(true); }
 });
-addEventListener('keyup', e => { input.keys[e.code] = false; });
+addEventListener('keyup', e => { input.keys[e.code] = false; if (e.code === 'Tab') showBoard(false); });
+// scoreboard: hold Tab, or tap the score on a phone
+function showBoard(on) {
+  const el = $('board'); el.hidden = !on || state !== 'play'; if (el.hidden) return;
+  const side = t => {
+    const list = units.filter(u => u.team === t).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
+    return `<div><h4 style="color:${tc(t)}">${t === ME() ? 'فريقك' : 'الأزرق'}</h4><table><tr><th></th><th>إقصاء</th><th>انطيّر</th><th>كسّر</th></tr>${list.map(u => `<tr class="${u.isPlayer ? 'me' : ''}"><td>${esc(u.name)}${u.remote && !u.id.startsWith('b') ? ' ●' : ''}</td><td class="n">${u.kills}</td><td class="n">${u.deaths}</td><td class="n">${u.broke}</td></tr>`).join('')}</table></div>`;
+  };
+  el.innerHTML = side(ME()) + side(OTHER());
+}
+const boardTap = e => { e.preventDefault?.(); const el = $('board'); showBoard(el.hidden); if (!el.hidden) setTimeout(() => showBoard(false), 4000); };
+document.querySelector('.score').addEventListener('click', boardTap); document.querySelector('.score').addEventListener('touchend', boardTap);
 canvas.addEventListener('mousedown', e => {
   unlock();
   if (touch) return;
@@ -663,7 +675,7 @@ function goFull() {
 addEventListener('touchstart', e => {
   unlock(); goFull();
   for (const t of e.changedTouches) {
-    const el = t.target.closest?.('[data-act],.slot,button,.chatmenu,.vc,input');
+    const el = t.target.closest?.('[data-act],.slot,button,.chatmenu,.vc,input,.score');
     if (el) continue;
     if (t.clientX < innerWidth * 0.38 && joyId === null) { joyId = t.identifier; joyC = t.clientY > innerHeight * 0.45 ? joyHome() : { x: t.clientX, y: t.clientY }; moveJoy(t); }
     else if (lookId === null) { lookId = t.identifier; lookP = { x: t.clientX, y: t.clientY }; }
