@@ -103,6 +103,7 @@ export function soldier({ team = '#FF7A33', suit = '#3B3F36', vest = '#2A2D2A', 
   if (pose === 'aim') { armR.rotation.x = -1.45; armL.rotation.x = -1.35; armL.rotation.z = -0.5; }
   if (pose === 'run') { armR.rotation.x = -1.2; armL.rotation.x = -0.9; armL.rotation.z = -0.4; legL.rotation.x = 0.55; legR.rotation.x = -0.5; }
   if (pose === 'crouch') { armR.rotation.x = -1.45; armL.rotation.x = -1.35; armL.rotation.z = -0.5; legL.rotation.x = -1.2; legR.rotation.x = 0.3; g.position.y = -0.35; }
+  g.userData = { legL, legR, armL, armR, head };
   return g;
 }
 

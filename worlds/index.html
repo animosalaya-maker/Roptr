@@ -71,7 +71,7 @@ document.getElementById('gems').textContent = fmt(me.gems);
 const T = '../assets/thumbs/';
 const worlds = [
   { id: 'war', name: 'حرب المكعّبات', cat: 'حرب', img: 'war-dock.png', on: 1284, like: 94, tag: 'الأكتر لعب', friend: 'سامر',
-    desc: 'فريقين، 5 ضد 5. اهدم حيطانهن، ابنِ حيطانك، واحتلّ المستودع. كل شي بالماب بينكسر.', servers: ['الرصيف 9 · 9/10', 'مدينة الأبراج · 10/10', 'الميناء · 7/10'] },
+    desc: 'فريقين، 5 ضد 5. اهدم حيطانهن، ابنِ حيطانك، واحتلّ المستودع. كل شي بالماب بينكسر.', servers: ['الرصيف 9 · 9/10', 'مدينة الأبراج · 10/10', 'وادي الحصن · 7/10'] },
   { id: 'obby', name: 'قفزة الأبراج', cat: 'عقبات', img: 'obby.png', on: 642, like: 88, friend: 'جود' },
   { id: 'city', name: 'حارة الميناء', cat: 'مدينة', img: 'city.png', on: 905, like: 91, tag: 'بيحفظ تقدّمك' },
   { id: 'tycoon', name: 'مصنع الصناديق', cat: 'تايكون', img: 'tycoon.png', on: 377, like: 86, tag: 'بيحفظ تقدّمك' },
@@ -87,7 +87,7 @@ const top = worlds[0];
 document.getElementById('feat').innerHTML = `
   <div class="im" style="background-image:url(${T + top.img})"><span class="tg n">${top.tag}</span><span class="fr"><i></i>${top.friend} هون</span></div>
   <div class="in"><b>${top.name}</b>${meta(top)}<p>${top.desc}</p>
-  <div class="btns"><button class="pl"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 1l10 6-10 6z" fill="#10162B"/></svg>العب</button><button class="jn">الحق سامر</button></div>
+  <div class="btns"><button class="pl" onclick="location.href='../games/war/'"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 1l10 6-10 6z" fill="#10162B"/></svg>العب</button><button class="jn">الحق سامر</button></div>
   <div class="servers">${top.servers.map(s => `<span>${s}</span>`).join('')}</div></div>`;
 document.getElementById('grid').innerHTML = worlds.slice(1).concat([{ name: 'ابنِ عالمك', make: 1 }]).map(w => w.make ? `
   <div class="card" style="grid-column:4;grid-row:1 / span 2;border-style:dashed;align-items:center;justify-content:center;gap:4px;text-align:center">
