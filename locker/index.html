@@ -72,7 +72,7 @@ h1{margin:0;font-size:20px;font-weight:900}
 <script type="module">
 import * as THREE from '../lib/three.module.min.js';
 import { soldier, tool } from '../engine/parts.js';
-import { load, save, fmt, sync, token, useToken } from '../core/profile.js';
+import { load, save, fmt, sync, token, useToken, api } from '../core/profile.js';
 import { SUITS, HELMETS, SKINS } from '../core/catalog.js';
 import { WEAPONS, ORDER, INFO, UPG_MAX, UPG_COST, UPG_TEXT } from '../games/war/weapons.js';
 
@@ -145,7 +145,16 @@ function render() {
       <h3>بدلاتك <small>بتشتري غيرها من المتجر</small></h3>
       <div class="grid">${SUITS.filter(x => me.wardrobe.includes(x.id)).map(x => `<div class="it${me.outfit.suitId === x.id ? ' on' : ''}" data-suit="${x.id}">${sw(x.suit, x.vest)}<b>${x.name}</b></div>`).join('')}</div>
       <h3>خوذاتك</h3>
-      <div class="grid">${HELMETS.filter(x => me.wardrobe.includes('h_' + x.id) || x.price === 0).map(x => `<div class="it${me.outfit.helmetId === x.id ? ' on' : ''}" data-helmet="${x.id}">${sw(x.color, x.color)}<b>${x.name}</b></div>`).join('')}</div>`;
+      <div class="grid">${HELMETS.filter(x => me.wardrobe.includes('h_' + x.id) || x.price === 0).map(x => `<div class="it${me.outfit.helmetId === x.id ? ' on' : ''}" data-helmet="${x.id}">${sw(x.color, x.color)}<b>${x.name}</b></div>`).join('')}</div>`
+      <h3 style="margin-top:18px">خصوصيتك <small><a href="../privacy/" style="color:var(--a)">شو منحفظ عنك</a></small></h3>
+      <div class="name"><button class="bt g" id="delAcc" style="flex:1">امسح حسابي وكل شي فيه</button></div>`;
+    let delAsk = 0;
+    $('delAcc').onclick = async () => {
+      if (Date.now() - delAsk > 4000) { delAsk = Date.now(); return toast('متأكد؟ كبّس كمان مرّة لتمسح كل شي'); }
+      try { if (token()) await api('me', 'DELETE'); } catch (e) { if (e.status !== 401) return toast('ما زبط · جرّب كمان شوي'); }
+      try { localStorage.clear(); } catch (e) {}
+      location.href = '../';
+    };
     $('showRec').onclick = () => { if (token()) $('rec').value = token(); };
     $('copyRec').onclick = async () => { if (!token()) return; try { await navigator.clipboard.writeText(token()); toast('انسخ الرمز'); } catch (e) { $('rec').value = token(); } };
     $('loadRec').onclick = async () => {

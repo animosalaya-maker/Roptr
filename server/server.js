@@ -13,7 +13,7 @@ import * as acc from './accounts.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = +process.env.PORT || 8080;
-const PUBLIC = ['friends', 'index.html', 'manifest.webmanifest', 'sw.js', 'core', 'engine', 'games', 'worlds', 'locker', 'lib', 'icons', 'assets'];
+const PUBLIC = ['privacy', 'friends', 'index.html', 'manifest.webmanifest', 'sw.js', 'core', 'engine', 'games', 'worlds', 'locker', 'lib', 'icons', 'assets'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 const MAX_PLAYERS = 10, MAPS = ['dock', 'towers', 'valley', 'resort', 'refinery', 'airfield'], MAX_EDITS = 30000;
 
@@ -86,6 +86,7 @@ async function api(req, res, url) {
     const b = await readBody(req), p = acc.mergeProfile(me.profile, b.profile || {}), name = b.name ? safeName(b.name) : me.name;
     await acc.saveProfile(me.id, name, p); return json(res, 200, { code: me.code, name, profile: p });
   }
+  if (url.pathname === '/api/me' && req.method === 'DELETE') { await acc.deleteAccount(me.id); return json(res, 200, {}); }   // the player can erase everything
   if (url.pathname === '/api/friends' && req.method === 'GET') {
     const list = (await acc.friendsOf(me.id)).map(f => { const p = online.get(f.id), r = p?.room;
       return { code: f.code, name: f.name, level: f.level || 1, online: !!p, room: r ? r.code : null, map: r ? r.map : null, players: r ? r.players.size : 0 }; });

@@ -11,6 +11,7 @@ COPY games games
 COPY worlds worlds
 COPY locker locker
 COPY friends friends
+COPY privacy privacy
 COPY lib lib
 COPY icons icons
 COPY assets assets

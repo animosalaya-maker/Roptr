@@ -51,6 +51,15 @@ export async function addReport(by, target, name, room) {
   if (db) return db.query('insert into reports (by_acct, target_acct, target_name, room) values ($1,$2,$3,$4)', [by, target, name, room]);
   console.log('report', { by, target, name, room });
 }
+// erase an account: progress, name, friends. Reports keep no name link to it afterwards.
+export async function deleteAccount(id) {
+  if (db) {
+    await db.query('delete from friends where a = $1 or b = $1', [id]);
+    await db.query('update reports set by_acct = null where by_acct = $1', [id]);
+    return db.query('delete from accounts where id = $1', [id]);
+  }
+  mem.accounts.delete(id); for (const k of [...mem.friends]) if (k.split(':').map(Number).includes(id)) mem.friends.delete(k);
+}
 export async function addFriend(a, b) {
   if (a === b) return;
   if (db) return db.query('insert into friends values ($1,$2),($2,$1) on conflict do nothing', [a, b]);
