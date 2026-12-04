@@ -69,7 +69,7 @@ a{color:inherit;text-decoration:none}
   <a class="mi p" href="locker/?tab=shop"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M3 7h14l-1.5 10h-11z" fill="#EDEAE3"/><path d="M7 7V5a3 3 0 0 1 6 0v2" stroke="#EDEAE3" stroke-width="2" fill="none"/></svg>المتجر</a>
   <a class="mi p" href="locker/?tab=kit"><svg width="20" height="20" viewBox="0 0 20 20"><rect x="2" y="7" width="13" height="5" rx="1" fill="#EDEAE3"/><rect x="15" y="6" width="3" height="7" fill="#FF7A33"/><rect x="5" y="12" width="3" height="5" fill="#EDEAE3"/></svg>العدّة</a>
   <a class="mi p" href="locker/?tab=me"><svg width="20" height="20" viewBox="0 0 20 20"><rect x="6" y="1" width="8" height="7" rx="1" fill="#EDEAE3"/><rect x="4" y="9" width="12" height="9" rx="1" fill="#EDEAE3"/><rect x="6" y="3" width="8" height="2" fill="#FF7A33"/></svg>الشخصية</a>
-  <a class="mi p"><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="7" cy="6" r="3.2" fill="#EDEAE3"/><circle cx="14" cy="7" r="2.6" fill="#EDEAE3"/><path d="M1 17c0-4 3-6 6-6s6 2 6 6zM12 17c0-2-.5-3.5-1.5-4.6 3 0 7 1 7 4.6z" fill="#EDEAE3"/></svg>الأصحاب<small id="fcount">3 أونلاين</small></a>
+  <a class="mi p" href="friends/"><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="7" cy="6" r="3.2" fill="#EDEAE3"/><circle cx="14" cy="7" r="2.6" fill="#EDEAE3"/><path d="M1 17c0-4 3-6 6-6s6 2 6 6zM12 17c0-2-.5-3.5-1.5-4.6 3 0 7 1 7 4.6z" fill="#EDEAE3"/></svg>الأصحاب<small id="fcount">3 أونلاين</small></a>
 </nav>
 
 <div class="daily p">
@@ -90,11 +90,14 @@ a{color:inherit;text-decoration:none}
 <script type="module">
 import * as THREE from './lib/three.module.min.js';
 import { soldier, tool, box, World } from './engine/parts.js';
-import { load, save, xpForLevel, fmt, daily, TASKS } from './core/profile.js';
+import { load, save, xpForLevel, fmt, daily, TASKS, sync, api } from './core/profile.js';
 import { mark } from './core/logo.js';
 
 const demo = location.search.includes('demo');
 const me = load();
+// a link like ?add=CODE adds a friend
+const addCode = new URLSearchParams(location.search).get('add');
+if (addCode) location.replace('friends/?add=' + encodeURIComponent(addCode));
 if (demo) Object.assign(me, { name: 'محمود', level: 6, xp: 640, gems: 1240 });
 document.getElementById('mark').innerHTML = mark({ size: 34 });
 document.getElementById('nm').textContent = me.name;
@@ -107,6 +110,18 @@ document.getElementById('online').textContent = fmt(demo ? 1284 : 0);
 
 // friends who are online (will come from the server; demo list for the mockup)
 const friends = demo ? [['سامر', 'بالحرب · الرصيف 9'], ['جود', 'بسباق العقبات'], ['ليث', 'بالقائمة']] : [];
+const MAPN = { dock: 'الرصيف 9', towers: 'مدينة الأبراج', valley: 'وادي الحصن' };
+function friendsStrip(list) {
+  document.getElementById('friends').innerHTML = list.slice(0, 3).map(f => `
+  <div class="fr p"><div class="av"><svg width="16" height="16"><rect x="3" y="2" width="10" height="6" fill="#C99472"/><rect x="2" y="1" width="12" height="3" fill="#2B2E28"/><rect x="3" y="4" width="10" height="2" fill="#151515"/><rect x="3" y="9" width="10" height="7" fill="#3B3F36"/></svg></div>
+  <div>${f.name.replace(/[<>&]/g, '')}<small>${f.room ? 'بالحرب · ' + (MAPN[f.map] || '') : 'أونلاين'}</small></div>${f.room ? `<button onclick="location.href='games/war/?room=${f.room}'">الحق</button>` : ''}</div>`).join('');
+  document.getElementById('fcount').textContent = list.length + ' أونلاين';
+}
+if (!demo) sync(me).then(p => {
+  document.getElementById('nm').textContent = p.name; document.getElementById('lv').textContent = p.level; document.getElementById('gems').textContent = fmt(p.gems);
+  document.getElementById('xp').style.width = Math.round(p.xp / xpForLevel(p.level) * 100) + '%';
+  return api('friends');
+}).then(r => friendsStrip(r.friends.filter(f => f.online))).catch(() => {});
 document.getElementById('friends').innerHTML = friends.map(([n, w], i) => `
   <div class="fr p"><div class="av"><svg width="16" height="16"><rect x="3" y="2" width="10" height="6" fill="#C99472"/><rect x="2" y="1" width="12" height="3" fill="#2B2E28"/><rect x="3" y="4" width="10" height="2" fill="#151515"/><rect x="3" y="9" width="10" height="7" fill="#3B3F36"/></svg></div>
   <div>${n}<small>${w}</small></div>${i < 2 ? '<button>الحق</button>' : ''}</div>`).join('');

@@ -5,6 +5,11 @@
   "description": "Roptır game server: serves the app and runs the online rooms",
   "type": "module",
   "main": "server.js",
-  "scripts": { "start": "node server.js" },
-  "dependencies": { "ws": "^8.23.1" }
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "pg": "^8.23.1",
+    "ws": "^8.23.1"
+  }
 }

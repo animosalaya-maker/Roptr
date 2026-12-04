@@ -71,7 +71,7 @@ h1{margin:0;font-size:20px;font-weight:900}
 <script type="module">
 import * as THREE from '../lib/three.module.min.js';
 import { soldier, tool } from '../engine/parts.js';
-import { load, save, fmt } from '../core/profile.js';
+import { load, save, fmt, sync } from '../core/profile.js';
 import { SUITS, HELMETS, SKINS } from '../core/catalog.js';
 import { WEAPONS, ORDER, INFO } from '../games/war/weapons.js';
 
@@ -191,6 +191,7 @@ $('confirm').onclick = () => {
   save(me); pending = null; preview = null; $('buy').hidden = true; top(); dress(); render(); toast('صارت إلك ولبستها');
 };
 top(); dress(); render(); frame();
+if (!location.search.includes('demo')) sync(me).then(() => { top(); dress(); render(); });
 document.fonts.ready.then(() => setTimeout(() => document.body.dataset.ready = 1, 200));
 </script>
 </body>

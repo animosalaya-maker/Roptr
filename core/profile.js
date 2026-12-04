@@ -25,7 +25,38 @@ export function load() {
   save(p); return p;
 }
 
-export function save(p) { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) {} }
+export function save(p) { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) {} push(p); }
+
+// ---- account on the server: the phone keeps only a secret token; progress is copied up after
+// every change and comes back on any phone that has the token.
+const TOKEN = 'roptr.token.v1', API = new URL('../api/', import.meta.url);
+export const token = () => { try { return localStorage.getItem(TOKEN); } catch (e) { return null; } };
+let pushT = 0;
+function push(p) {
+  if (!token()) return;
+  clearTimeout(pushT);
+  pushT = setTimeout(() => api('me', 'PUT', { name: p.name, profile: p }).then(r => { if (r?.profile) adopt(p, r); }).catch(() => {}), 800);
+}
+export async function api(path, method = 'GET', body) {
+  const r = await fetch(new URL(path, API), { method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (token() || '') }, body: body ? JSON.stringify(body) : undefined });
+  if (!r.ok) throw Object.assign(new Error('api'), { status: r.status, body: await r.json().catch(() => ({})) });
+  return r.json();
+}
+function adopt(p, r) {
+  const s = r.profile; Object.assign(p, { name: r.name, code: r.code, level: s.level, xp: s.xp, gems: s.gems, wardrobe: s.wardrobe || p.wardrobe, stats: s.stats || p.stats });
+  if (s.outfit) p.outfit = { ...p.outfit, ...s.outfit };
+  try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) {}
+}
+// make sure this phone has an account, then take the server's copy. Works offline (keeps local).
+export async function sync(p) {
+  try {
+    if (!token()) {
+      const r = await api('guest', 'POST', { name: p.name, profile: p });
+      localStorage.setItem(TOKEN, r.token); adopt(p, r);
+    } else adopt(p, await api('me'));
+  } catch (e) { if (e.status === 401) { try { localStorage.removeItem(TOKEN); } catch (er) {} } }
+  return p;
+}
 
 export function addXp(p, n) {
   p.xp += n;

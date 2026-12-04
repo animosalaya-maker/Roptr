@@ -9,15 +9,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
+import * as acc from './accounts.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = +process.env.PORT || 8080;
-const PUBLIC = ['index.html', 'manifest.webmanifest', 'sw.js', 'core', 'engine', 'games', 'worlds', 'locker', 'lib', 'icons', 'assets'];
+const PUBLIC = ['friends', 'index.html', 'manifest.webmanifest', 'sw.js', 'core', 'engine', 'games', 'worlds', 'locker', 'lib', 'icons', 'assets'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 const MAX_PLAYERS = 10, MAPS = ['dock', 'towers', 'valley'], MAX_EDITS = 30000;
 
 // ---------------------------------------------------------------- rooms
 const rooms = new Map();   // code -> room
+const online = new Map();  // account id -> player (who is playing right now, and where)
 let nextId = 1;
 const code = () => { const a = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += a[Math.floor(Math.random() * a.length)]; return rooms.has(s) ? code() : s; };
 function makeRoom(priv = false) {
@@ -42,6 +44,7 @@ const LOGGED = new Set(['blk', 'exp', 'put']);
 const CHAT_OK = ['يلا عالنقطة!', 'غطّوني', 'في واحد فوق', 'ابنوا حيط هون', 'انتبهوا ورا', 'تمام', 'شكراً', 'لعبة حلوة'];
 
 function leave(p) {
+  if (p.acct && online.get(p.acct) === p) online.delete(p.acct);
   const r = p.room; if (!r) return;
   r.players.delete(p.id); p.room = null;
   if (!r.players.size) { rooms.delete(r.code); return; }
@@ -49,9 +52,51 @@ function leave(p) {
   if (r.host === p.id) { r.host = r.players.keys().next().value; toRoom(r, { t: 'host', id: r.host }); }
 }
 
+
+// ---------------------------------------------------------------- accounts api
+const json = (res, code, body) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(body)); };
+const readBody = req => new Promise((ok, bad) => { let b = ''; req.on('data', c => { b += c; if (b.length > 65536) { bad(new Error('big')); req.destroy(); } }); req.on('end', () => { try { ok(b ? JSON.parse(b) : {}); } catch (e) { ok({}); } }); });
+const BAD = /(كلب|حمار|زفت|خرا|سكس|fuck|shit|sex|bitch)/i;
+const safeName = n => { const v = clean(n, 14); return BAD.test(v) ? 'لاعب' : v; };
+const hits = new Map();   // simple per-address limit for new accounts
+async function api(req, res, url) {
+  const token = (req.headers.authorization || '').replace(/^Bearer /, '');
+  if (url.pathname === '/api/guest' && req.method === 'POST') {
+    const ip = req.headers['x-forwarded-for']?.split(',')[0] || req.socket.remoteAddress, n = (hits.get(ip) || 0) + 1; hits.set(ip, n);
+    if (n > 20) return json(res, 429, { error: 'slow' });
+    const b = await readBody(req), p = acc.mergeProfile({ level: 1, xp: 0, gems: 0, wardrobe: ['field', 'urban', 'dark'] }, b.profile || {});
+    const a = await acc.createGuest(safeName(b.name), p);
+    return json(res, 200, { token: a.token, code: a.code, name: a.name, profile: a.profile });
+  }
+  const me = await acc.byToken(token);
+  if (!me) return json(res, 401, { error: 'login' });
+  if (url.pathname === '/api/me' && req.method === 'GET') return json(res, 200, { code: me.code, name: me.name, profile: me.profile });
+  if (url.pathname === '/api/me' && req.method === 'PUT') {
+    const b = await readBody(req), p = acc.mergeProfile(me.profile, b.profile || {}), name = b.name ? safeName(b.name) : me.name;
+    await acc.saveProfile(me.id, name, p); return json(res, 200, { code: me.code, name, profile: p });
+  }
+  if (url.pathname === '/api/friends' && req.method === 'GET') {
+    const list = (await acc.friendsOf(me.id)).map(f => { const p = online.get(f.id), r = p?.room;
+      return { code: f.code, name: f.name, level: f.level || 1, online: !!p, room: r ? r.code : null, map: r ? r.map : null, players: r ? r.players.size : 0 }; });
+    return json(res, 200, { friends: list });
+  }
+  if (url.pathname === '/api/friends' && req.method === 'POST') {
+    const b = await readBody(req), f = await acc.byCode(String(b.code || '').toUpperCase().trim());
+    if (!f) return json(res, 404, { error: 'nocode' });
+    if (f.id === me.id) return json(res, 400, { error: 'self' });
+    await acc.addFriend(me.id, f.id); return json(res, 200, { name: f.name });
+  }
+  if (url.pathname.startsWith('/api/friends/') && req.method === 'DELETE') {
+    const f = await acc.byCode(decodeURIComponent(url.pathname.slice(13)).toUpperCase());
+    if (f) await acc.removeFriend(me.id, f.id); return json(res, 200, {});
+  }
+  json(res, 404, { error: 'nf' });
+}
+
 // ---------------------------------------------------------------- http: app files + a tiny stats api
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
+  if (url.pathname.startsWith('/api/') && url.pathname !== '/api/stats') return api(req, res, url).catch(e => { console.error(e); json(res, 500, { error: 'server' }); });
   if (url.pathname === '/api/stats') {
     let online = 0; const list = [];
     for (const r of rooms.values()) { online += r.players.size; if (!r.priv) list.push({ map: r.map, players: r.players.size }); }
@@ -83,6 +128,7 @@ wss.on('connection', ws => {
     let m; try { m = JSON.parse(raw); } catch (e) { return; }
     if (!m || typeof m.t !== 'string') return;
     if (m.t === 'hello' && !p.room) {
+      if (m.token) acc.byToken(String(m.token)).then(a => { if (a) { p.acct = a.id; online.set(a.id, p); } }).catch(() => {});
       const r = m.create ? makeRoom(true) : pickRoom(m.room);
       p.name = clean(m.name, 14); p.team = teamFor(r);
       const o = m.outfit || {}; p.outfit = { suit: color(o.suit), vest: color(o.vest), skin: color(o.skin), helmet: color(o.helmet) };
@@ -106,4 +152,5 @@ wss.on('connection', ws => {
 // drop dead connections
 setInterval(() => { for (const c of wss.clients) { if (c.dead) c.terminate(); else { c.dead = true; c.ping(); } } }, 30000);
 wss.on('connection', ws => ws.on('pong', () => { ws.dead = false; }));
-server.listen(PORT, () => console.log('Roptır server on port', PORT));
+acc.init().catch(e => console.error('db', e.message)).finally(() => server.listen(PORT, () => console.log('Roptır server on port', PORT)));
+setInterval(() => hits.clear(), 3600 * 1000);

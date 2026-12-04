@@ -1,8 +1,8 @@
 // Roptır offline cache. Bump VERSION whenever a file in SHELL changes.
 // Shell files are cached at install; everything else is cached the first time it is used
 // (network first for pages so updates arrive quickly, cache first for the big static files).
-const VERSION = 'roptr-v4';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './core/brand.css', './core/profile.js', './core/logo.js', './locker/', './locker/index.html', './core/ui.css',
+const VERSION = 'roptr-v5';
+const SHELL = ['./', './index.html', './manifest.webmanifest', './core/brand.css', './core/profile.js', './core/logo.js', './locker/', './locker/index.html', './friends/', './friends/index.html', './core/ui.css',
   './engine/parts.js', './lib/three.module.min.js', './lib/addons/RoundedBoxGeometry.js',
   './icons/icon-192.png', './icons/icon-512.png', './worlds/', './worlds/index.html',
   './games/war/', './games/war/index.html', './games/war/game.js', './games/war/voxel.js', './games/war/maps.js', './games/war/audio.js', './games/war/weapons.js', './core/catalog.js',
@@ -16,7 +16,7 @@ self.addEventListener('activate', e => e.waitUntil(caches.keys()
   .then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== location.origin) return;   // game server, login etc. never cached
+  if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.includes('/api/')) return;   // game server, login etc. never cached
   e.respondWith((async () => {
     const c = await caches.open(VERSION), hit = await c.match(e.request);
     if (hit && STATIC.test(u.pathname)) return hit;

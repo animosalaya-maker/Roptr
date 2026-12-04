@@ -6,7 +6,7 @@ import { soldier, tool } from '../../engine/parts.js';
 import { VoxelWorld, B, COLOR } from './voxel.js';
 import { MAPS, MAP_LIST } from './maps.js';
 import { sfx, unlock, setVolume } from './audio.js';
-import { load, save, addXp, recordRound } from '../../core/profile.js';
+import { load, save, addXp, recordRound, token as accToken } from '../../core/profile.js';
 import { WEAPONS, ORDER } from './weapons.js';
 
 const Q = new URLSearchParams(location.search);
@@ -883,7 +883,7 @@ function connect() {
     const fail = () => { if (!done) { done = true; res(null); } };
     try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'); } catch (e) { return fail(); }
     const to = setTimeout(() => { try { ws.close(); } catch (e) {} fail(); }, 3500);
-    ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', name: profile.name, outfit: profile.outfit, room: Q.get('room'), create: Q.has('private') }));
+    ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', token: accToken(), name: profile.name, outfit: profile.outfit, room: Q.get('room'), create: Q.has('private') }));
     ws.onmessage = e => {
       let m; try { m = JSON.parse(e.data); } catch (er) { return; }
       if (m.t === 'welcome' && !done) { done = true; clearTimeout(to); net = ws; res(m); return; }
