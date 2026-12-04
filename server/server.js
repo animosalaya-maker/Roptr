@@ -119,7 +119,7 @@ const server = http.createServer((req, res) => {
   if (url.pathname === '/.well-known/assetlinks.json') {
     const fp = String(process.env.ROPTR_ANDROID_SHA256 || '').split(',').map(x => x.trim()).filter(Boolean);
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600' });
-    return res.end(JSON.stringify(fp.length ? [{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: 'business.alaya.roptr', sha256_cert_fingerprints: fp } }] : []));
+    return res.end(JSON.stringify(fp.length ? [{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: 'com.roptr.game', sha256_cert_fingerprints: fp } }] : []));
   }
   if (url.pathname === '/api/stats') {
     let online = 0; const list = [];
