@@ -99,6 +99,9 @@ setVolume(profile.settings?.sound ?? 0.8);
 let world = null, map = null, units = [], player = null, zone = null;
 let state = 'loading', clock = ROUND_TIME, score = { A: 0, B: 0 }, zoneT = 0, zoneOwner = null, paused = false;
 let mapId = validMap(Q.get('map')) ? Q.get('map') : 'dock';
+// game mode: 'zone' (hold the middle) or 'core' (break the other team's power core)
+let mode = Q.get('mode') === 'core' ? 'core' : 'zone';
+const MODE_NAME = { zone: 'احتلال', core: 'هدم' };
 // online: net = open connection to the game server; the host's device runs the bots and the score
 let net = null, myId = 'me', myTeam = 'A', isHost = true, roomCode = null, inbox = [], botSeq = 0;
 const peers = new Map();   // other real players in the room: id -> {name, team, outfit}
@@ -350,7 +353,7 @@ function fire(u) {
     damage(uh.u, dmg, u, k, uh.head);
     spawnDebris(end.x, end.y, end.z, tc(uh.u.team), 2, 3, 0.14, 0.5);
   } else if (wh) {
-    const v = world.hit(wh.x, wh.y, wh.z, W.block); nsend({ t: 'blk', x: wh.x, y: wh.y, z: wh.z, a: W.block });
+    const v = asTeam(u.team, () => world.hit(wh.x, wh.y, wh.z, W.block)); nsend({ t: 'blk', x: wh.x, y: wh.y, z: wh.z, a: W.block, tm: u.team });
     spawnDebris(wh.x + 0.5 + wh.nx * 0.6, wh.y + 0.5 + wh.ny * 0.6, wh.z + 0.5 + wh.nz * 0.6, COLOR[wh.v], v ? 5 : 2, v ? 4 : 2.5, v ? 0.35 : 0.14, v ? 1.4 : 0.5);
     if (v) { u.broke++; afterBreak([{ x: wh.x, y: wh.y, z: wh.z, v }], u); sfx.crumble(near(end) * 0.7); }
   }
@@ -443,10 +446,10 @@ function updateProjs(dt) {
   }
 }
 // my explosion: blow it up here and tell the room
-function boom(p, by, k) { explode(p, by, k); nsend({ t: 'exp', p: v3(p), k, by: by?.id }); }
-function explode(p, by, k) {
+function boom(p, by, k) { explode(p, by, k); nsend({ t: 'exp', p: v3(p), k, by: by?.id, tm: by?.team }); }
+function explode(p, by, k, tm) {
   const W = WEAPONS[k];
-  const broken = world.explode(p.x, p.y, p.z, W.radius, W.power);
+  const broken = asTeam(by?.team || tm, () => world.explode(p.x, p.y, p.z, W.radius, W.power));
   if (by) by.broke += broken.length;
   const every = Math.max(1, Math.floor(broken.length / 60));
   for (let i = 0; i < broken.length; i += every) { const b = broken[i]; spawnDebris(b.x + 0.5, b.y + 0.5, b.z + 0.5, COLOR[b.v], 1, 9, 0.45, 2); }
@@ -489,7 +492,7 @@ function eliminate(u, by, how, fromNet = false) {
   const enemyTeam = u.team === 'A' ? 'B' : 'A';
   if (by && by !== u) { by.kills++; by.streak = (by.streak || 0) + 1; if (by.isPlayer && !TEST) streakFx(by.streak); }
   u.streak = 0;
-  if (isHost) { if (by && by !== u) score[by.team]++; else score[enemyTeam]++; }
+  if (isHost && mode === 'zone') { if (by && by !== u) score[by.team]++; else score[enemyTeam]++; }
   feed(by, u, how);
   if (u.isPlayer) { $('dead').hidden = TEST; $('killer').textContent = by ? by.name : 'السقطة'; deadCam = c.clone(); }
   checkWin();
@@ -527,8 +530,14 @@ function botThink(u, dt) {
     const e = nearestEnemy(u);
     if (e && e !== ai.target) { ai.react = 0.3 + Math.random() * 0.35; ai.aimErr.set((Math.random() - 0.5) * 0.12, (Math.random() - 0.5) * 0.08); }
     ai.target = e;
+    if (mode === 'core' && cores) { const c = cores[u.team === 'A' ? 'B' : 'A']; ai.coreAim = c.left > CORE_N - CORE_NEED && Math.hypot(c.x - u.pos.x, c.z - u.pos.z) < 22; } else ai.coreAim = false;
     // goal: the zone unless we already own it, then push toward the enemy side
-    if (!ai.goal || ai.goalT-- <= 0 || u.pos.distanceTo(ai.goal) < 3) {
+    if (mode === 'core' && cores && (!ai.goal || ai.goalT-- <= 0 || u.pos.distanceTo(ai.goal) < 3)) {
+      ai.goalT = 30; ai.role ??= Math.random() < 0.3 ? 'def' : 'att';
+      const c = cores[ai.role === 'def' ? u.team : (u.team === 'A' ? 'B' : 'A')], a = Math.random() * 6.28, rr = ai.role === 'def' ? 5 + Math.random() * 6 : 6 + Math.random() * 6;
+      ai.goal = new THREE.Vector3(c.x + Math.cos(a) * rr, 0, c.z + Math.sin(a) * rr);
+    }
+    if (mode !== 'core' && (!ai.goal || ai.goalT-- <= 0 || u.pos.distanceTo(ai.goal) < 3)) {
       ai.goalT = 30;
       const owned = zoneOwner === u.team, r = Math.random();
       if (!owned || r < 0.55) ai.goal = new THREE.Vector3(zone.x + (Math.random() - 0.5) * zone.r * 1.4, 0, zone.z + (Math.random() - 0.5) * zone.r * 1.4);
@@ -539,7 +548,9 @@ function botThink(u, dt) {
     ai.stuck = moved < 0.25 ? ai.stuck + 1 : 0; ai.lastPos.copy(u.pos);
     if (ai.stuck > 8) { ai.side = (Math.random() < 0.5 ? -1 : 1) * 1.3; ai.sideT = 1.4; ai.stuck = 0; }
   }
-  const tgt = ai.target && ai.target.alive ? ai.target : null;
+  let tgt = ai.target && ai.target.alive ? ai.target : null;
+  // right at the enemy core with nobody close: the core comes first
+  if (tgt && ai.coreAim && tgt.pos.distanceTo(u.pos) > 18) { const c = cores[u.team === 'A' ? 'B' : 'A']; if (Math.hypot(c.x - u.pos.x, c.z - u.pos.z) < 14) tgt = null; }
   let wish = new THREE.Vector3(), jump = false, wantFire = false;
   // choose weapon
   const has = k => u.kit.includes(k);
@@ -550,7 +561,8 @@ function botThink(u, dt) {
     if (want === 'charge' && (dist > 14 || u.ammo.charge.mag + u.ammo.charge.res <= 0)) want = 'blaster';
     if (want === 'launcher' && (dist < 6 || u.ammo.launcher.mag + u.ammo.launcher.res <= 0)) want = 'blaster';
     if (want === 'blaster' && u.ammo.blaster.mag + u.ammo.blaster.res <= 0 && has('launcher')) want = 'launcher';
-  } else if (want === 'charge') want = 'blaster';
+  } else if (want === 'charge' && !(mode === 'core' && ai.coreAim)) want = 'blaster';
+  if (!tgt && ai.coreAim && has('launcher') && u.ammo.launcher.mag + u.ammo.launcher.res > 0) want = 'launcher';
   if (ai.building > 0) want = 'hammer';
   const wi = u.kit.indexOf(want); if (wi >= 0 && wi !== u.wi) selectWeapon(u, wi);
 
@@ -568,9 +580,18 @@ function botThink(u, dt) {
     const fwd = new THREE.Vector3(Math.sin(u.yaw), 0, Math.cos(u.yaw)), right = new THREE.Vector3(fwd.z, 0, -fwd.x);
     const ideal = weapon(u) === 'longshot' ? 40 : 16;
     wish.addScaledVector(right, ai.strafe).addScaledVector(fwd, dist > ideal ? 0.8 : dist < ideal * 0.5 ? -0.6 : 0);
+    // demolition attackers keep pushing to the core while they shoot
+    if (mode === 'core' && ai.role === 'att' && ai.goal && dist > 7) { const g = new THREE.Vector3(ai.goal.x - u.pos.x, 0, ai.goal.z - u.pos.z); if (g.lengthSq() > 9) wish.multiplyScalar(0.4).addScaledVector(g.normalize(), 0.9); }
     // under fire and hurt: throw up a quick wall
     if (u.hp < 55 && ai.buildT <= 0 && has('hammer') && dist > 8) { ai.buildT = 12 + Math.random() * 10; ai.building = 1.1; }
     if (Math.random() < dt * 0.4) jump = true;
+  } else if (ai.coreAim) {
+    // in range of the enemy core and nobody to fight: shoot it
+    const c = cores[u.team === 'A' ? 'B' : 'A'], d = new THREE.Vector3(c.x + 0.5, c.y + 1.2, c.z + 0.5).sub(eye(u));
+    const yaw = Math.atan2(d.x, d.z), pitch = Math.atan2(d.y, Math.hypot(d.x, d.z)) + (weapon(u) === 'charge' ? 0.25 : 0);
+    u.yaw = lerpAngle(u.yaw, yaw, Math.min(1, dt * 5)); u.pitch += (pitch - u.pitch) * Math.min(1, dt * 5);
+    if (Math.abs(angDiff(u.yaw, yaw)) < 0.1) wantFire = true;
+    if (d.length() > 9) wish.set(Math.sin(u.yaw), 0, Math.cos(u.yaw)).multiplyScalar(0.6);
   } else {
     if (ai.goal) {
       const d = new THREE.Vector3(ai.goal.x - u.pos.x, 0, ai.goal.z - u.pos.z); d.normalize();
@@ -701,12 +722,13 @@ function pips(el, n) { el.innerHTML = Array.from({ length: 10 }, (_, i) => `<i c
 let lastHud = '';
 function hud() {
   const m = Math.max(0, Math.ceil(clock)), s = `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
-  const key = score.A + '|' + score.B + '|' + s + '|' + zoneOwner + '|' + (player?.hp | 0);
+  const key = score.A + '|' + score.B + '|' + s + '|' + zoneOwner + '|' + (player?.hp | 0) + '|' + (cores ? cores.A.left + ',' + cores.B.left : '');
   if (key === lastHud) return; lastHud = key;
   $('sa').textContent = score[ME()]; $('sb').textContent = score[OTHER()]; $('clock').textContent = s;
   pips($('pa'), score[ME()]); pips($('pb'), score[OTHER()]);
   const zn = ZONE_NAME[map.id] || 'الساحة';
-  $('obj').innerHTML = zoneOwner === ME() ? `<b>${zn}</b> إلكم · كل ${ZONE_EVERY} ثواني نقطة` : zoneOwner ? `الأزرق ماسكين <b style="color:var(--b)">${zn}</b> · رجّعوه` : `احتلّوا <b>${zn}</b> · ${WIN_SCORE} نقطة بتربح`;
+  if (mode === 'core' && cores) { const pct = t => Math.max(0, Math.round((cores[t].left - (CORE_N - CORE_NEED)) / CORE_NEED * 100)); $('obj').innerHTML = `هدم · كسّروا نواة الأزرق <b style="color:var(--b)">${pct(OTHER())}%</b> · نواتكم <b>${pct(ME())}%</b>`; }
+  else $('obj').innerHTML = zoneOwner === ME() ? `<b>${zn}</b> إلكم · كل ${ZONE_EVERY} ثواني نقطة` : zoneOwner ? `الأزرق ماسكين <b style="color:var(--b)">${zn}</b> · رجّعوه` : `احتلّوا <b>${zn}</b> · ${WIN_SCORE} نقطة بتربح`;
   if (player) {
     const hp = Math.max(0, player.hp | 0); $('hpn').textContent = hp; $('hpbar').style.width = hp + '%'; $('hpbar').classList.toggle('low', hp < 35);
   }
@@ -800,7 +822,8 @@ function drawMinimap() {
   mctx.translate(-px * k, -pz * k); mctx.imageSmoothingEnabled = false;
   mctx.drawImage(mapImg, 0, 0, S, S);
   mctx.strokeStyle = zoneOwner ? tc(zoneOwner) : '#FFFFFF'; mctx.lineWidth = 2.5; mctx.setLineDash([5, 4]);
-  mctx.beginPath(); mctx.arc(zone.x * k, zone.z * k, zone.r * k, 0, 7); mctx.stroke(); mctx.setLineDash([]);
+  if (mode === 'core' && cores) { mctx.setLineDash([]); for (const t of ['A', 'B']) { const c = cores[t]; mctx.fillStyle = tc(t); mctx.fillRect((c.x - 2) * k, (c.z - 2) * k, 5 * k, 5 * k); mctx.strokeStyle = '#3FE0C5'; mctx.strokeRect((c.x - 2) * k, (c.z - 2) * k, 5 * k, 5 * k); } }
+  else { mctx.beginPath(); mctx.arc(zone.x * k, zone.z * k, zone.r * k, 0, 7); mctx.stroke(); } mctx.setLineDash([]);
   for (const u of units) {
     if (!u.alive || u.isPlayer) continue;
     if (u.team !== ME() && !(u.seenT > 0)) continue;
@@ -893,6 +916,65 @@ function updateZone(dt) {
 }
 
 
+// ------------------------------------------------------------------ demolition: each team has a 3x3x3 power core in front of its base
+const CORE_N = 27, CORE_NEED = 20;   // break 20 of the 27 core blocks to win
+let cores = null, coreMeshes = [];
+function placeCores() {
+  cores = {};
+  for (const t of ['A']) {
+    const s = map.spawns[t]; let cx = Math.round(s.reduce((a, b) => a + b[0], 0) / s.length); const cz0 = s.reduce((a, b) => a + b[1], 0) / s.length;
+    // try spots beside the base (not in the gate or on the road out) and take the one with the least in the way.
+    // offsets flip with the side of the map, so both teams get the same spot on a mirrored map
+    const dir = Math.sign(world.sz / 2 - cz0) || 1; let best = null;
+    for (const [ox, oz] of [[9, 7], [-9, 7], [12, 3], [-12, 3], [7, 11], [-7, 11], [0, 9]]) {
+      const x = cx + ox * dir, z = Math.round(cz0 + oz * dir), yy = findStand(x, z); let cost = Math.abs(yy - findStand(cx, Math.round(cz0))) * 6;
+      for (let y2 = yy; y2 < yy + 5; y2++) for (let z2 = z - 2; z2 <= z + 2; z2++) for (let x2 = x - 2; x2 <= x + 2; x2++) if (world.blocks(x2, y2, z2)) cost++;
+      for (let z2 = z - 2; z2 <= z + 2; z2++) for (let x2 = x - 2; x2 <= x + 2; x2++) if (world.get(x2, yy - 1, z2) === B.ASPHALT) cost += 2;   // keep off roads
+      if (!best || cost < best.cost) best = { x, z, cost };
+    }
+    const cz = best.z, y = findStand(best.x, cz); cx = best.x;
+    for (let yy = y; yy < y + 5; yy++) for (let zz = cz - 2; zz <= cz + 2; zz++) for (let xx = cx - 2; xx <= cx + 2; xx++) world.set(xx, yy, zz, B.AIR);
+    for (let yy = y; yy < y + 3; yy++) for (let zz = cz - 1; zz <= cz + 1; zz++) for (let xx = cx - 1; xx <= cx + 1; xx++) world.set(xx, yy, zz, B.CORE);
+    cores[t] = { x: cx, y, z: cz, left: CORE_N };
+  }
+  // team B's core is the exact mirror of A's (maps are turned 180° around the centre)
+  const a = cores.A, bx = world.sx - 1 - a.x, bz = world.sz - 1 - a.z, by = findStand(bx, bz);
+  for (let yy = by; yy < by + 5; yy++) for (let zz = bz - 2; zz <= bz + 2; zz++) for (let xx = bx - 2; xx <= bx + 2; xx++) world.set(xx, yy, zz, B.AIR);
+  for (let yy = by; yy < by + 3; yy++) for (let zz = bz - 1; zz <= bz + 1; zz++) for (let xx = bx - 1; xx <= bx + 1; xx++) world.set(xx, yy, zz, B.CORE);
+  cores.B = { x: bx, y: by, z: bz, left: CORE_N };
+}
+// which team is doing the damage right now; its own core blocks are skipped
+let guardTeam = null;
+function coreGuard(x, y, z, v) {
+  if (v !== B.CORE || !guardTeam || !cores) return false;
+  const c = cores[guardTeam]; return Math.abs(x - c.x) <= 1 && Math.abs(z - c.z) <= 1;
+}
+const asTeam = (t, f) => { const g = guardTeam; guardTeam = t || null; try { return f(); } finally { guardTeam = g; } };
+function coreLeft(t) {
+  const c = cores[t]; let n = 0;
+  for (let yy = c.y; yy < c.y + 3; yy++) for (let zz = c.z - 1; zz <= c.z + 1; zz++) for (let xx = c.x - 1; xx <= c.x + 1; xx++) if (world.get(xx, yy, zz) === B.CORE) n++;
+  return n;
+}
+function makeCoreMarks() {
+  for (const m of coreMeshes) scene.remove(m); coreMeshes = [];
+  if (mode !== 'core') return;
+  for (const t of ['A', 'B']) {
+    const c = cores[t], beam = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 22, 8, 1, true), new THREE.MeshBasicMaterial({ color: tc(t), transparent: true, opacity: 0.45, depthWrite: false }));
+    beam.position.set(c.x + 0.5, c.y + 14, c.z + 0.5); scene.add(beam); coreMeshes.push(beam);
+  }
+}
+let coreT = 0, corePrev = {}, coreWarn = 0;
+function updateCores(dt) {
+  if ((coreT -= dt) > 0) return; coreT = 0.4;
+  for (const t of ['A', 'B']) {
+    const n = coreLeft(t); cores[t].left = n;
+    if (corePrev[t] !== undefined && n < corePrev[t] && t === ME() && performance.now() - coreWarn > 10000) { coreWarn = performance.now(); toast('نواتكم عم تنضرب! ارجعوا احموها'); }
+    corePrev[t] = n;
+    if (isHost) score[t === 'A' ? 'B' : 'A'] = Math.min(WIN_SCORE, Math.round((CORE_N - n) / CORE_NEED * WIN_SCORE));
+  }
+  for (const m of coreMeshes) m.material.opacity = 0.35 + Math.sin(performance.now() / 250) * 0.1;
+  if (isHost) checkWin();
+}
 
 // ------------------------------------------------------------------ jeeps: one per team, drive into walls to break them
 let vehicles = [];
@@ -954,8 +1036,8 @@ function driveVehicle(v, thr, steer, dt) {
       const broken = [];
       for (let yy = Math.floor(v.pos.y); yy <= Math.floor(v.pos.y + VH); yy++) for (let k = -1; k <= 1; k++) {
         const bx = Math.floor(nx + fx * 0.8 + Math.cos(v.yaw) * k), bz = Math.floor(nz + fz * 0.8 - Math.sin(v.yaw) * k);
-        const b0 = world.get(bx, yy, bz), r = world.hit(bx, yy, bz, 3);
-        if (b0) { nsend({ t: 'blk', x: bx, y: yy, z: bz, a: 3 }); spawnDebris(bx + 0.5, yy + 0.5, bz + 0.5, COLOR[b0], r ? 4 : 1, 6, 0.4, 1.4); }
+        const b0 = world.get(bx, yy, bz), r = asTeam(v.team, () => world.hit(bx, yy, bz, 3));
+        if (b0) { nsend({ t: 'blk', x: bx, y: yy, z: bz, a: 3, tm: v.team }); spawnDebris(bx + 0.5, yy + 0.5, bz + 0.5, COLOR[b0], r ? 4 : 1, 6, 0.4, 1.4); }
         if (r) broken.push({ x: bx, y: yy, z: bz, v: r });
       }
       if (broken.length) { afterBreak(broken, v.driver); if (v.driver) v.driver.broke += broken.length; sfx.crumble(near(v.pos)); shake(v.pos, 0.5); }
@@ -1098,8 +1180,8 @@ function fillBots() {
 // block changes that happened before we joined
 function replay(edits) {
   for (const e of edits) {
-    if (e.t === 'blk') { if (world.hit(e.x, e.y, e.z, e.a)) world.collapse([{ x: e.x, y: e.y, z: e.z }]); }
-    else if (e.t === 'exp') { const W = WEAPONS[e.k]; if (!W) continue; const br = world.explode(e.p[0], e.p[1], e.p[2], W.radius, W.power); if (br.length) world.collapse(br); }
+    if (e.t === 'blk') { if (asTeam(e.tm, () => world.hit(e.x, e.y, e.z, e.a))) world.collapse([{ x: e.x, y: e.y, z: e.z }]); }
+    else if (e.t === 'exp') { const W = WEAPONS[e.k]; if (!W) continue; const br = asTeam(e.tm, () => world.explode(e.p[0], e.p[1], e.p[2], W.radius, W.power)); if (br.length) world.collapse(br); }
     else if (e.t === 'put') world.set(e.x, e.y, e.z, B.BUILT);
   }
 }
@@ -1161,9 +1243,9 @@ function onNet(m) {
     }
     case 'fx': { const u = byId(m.id); tracer(new THREE.Vector3(...m.a), new THREE.Vector3(...m.b), m.k === 'longshot' ? '#FFF2C0' : tc(u?.team || OTHER())); const a = new THREE.Vector3(...m.a); sfx.shot(near(a) * 0.8); if (u) u.kick = 1; break; }
     case 'proj': { const u = byId(m.id); if (u) { launch(u, m.k, new THREE.Vector3(...m.p), new THREE.Vector3(...m.d), true); (m.k === 'launcher' ? sfx.launcher : sfx.place)(near(new THREE.Vector3(...m.p))); } break; }
-    case 'blk': { const v0 = world.get(m.x, m.y, m.z), v = world.hit(m.x, m.y, m.z, m.a);
+    case 'blk': { const v0 = world.get(m.x, m.y, m.z), v = asTeam(m.tm, () => world.hit(m.x, m.y, m.z, m.a));
       if (v) { spawnDebris(m.x + 0.5, m.y + 0.5, m.z + 0.5, COLOR[v0], 4, 4, 0.35, 1.2); afterBreak([{ x: m.x, y: m.y, z: m.z, v }], null); } break; }
-    case 'exp': { const p = new THREE.Vector3(...m.p); for (let i = projs.length - 1; i >= 0; i--) if (projs[i].ghost && projs[i].u.id === m.by && projs[i].m.position.distanceTo(p) < 8) { scene.remove(projs[i].m); projs.splice(i, 1); } explode(p, byId(m.by), m.k); break; }
+    case 'exp': { const p = new THREE.Vector3(...m.p); for (let i = projs.length - 1; i >= 0; i--) if (projs[i].ghost && projs[i].u.id === m.by && projs[i].m.position.distanceTo(p) < 8) { scene.remove(projs[i].m); projs.splice(i, 1); } explode(p, byId(m.by), m.k, m.tm); break; }
     case 'veh': vehRecv(m); break;
     case 'put': world.set(m.x, m.y, m.z, B.BUILT); sfx.place(); break;
     case 'hit': { const u = byId(m.id); if (u && !u.remote) damage(u, m.d, byId(m.by) || null, m.how, m.head); break; }
@@ -1172,7 +1254,7 @@ function onNet(m) {
     case 'end': if (!isHost && state === 'play') { score.A = m.sc[0]; score.B = m.sc[1]; endOpts = Array.isArray(m.opts) ? m.opts : null; endRound(); } break;
     case 'vote': if (state === 'end') { if (m.prev && votes[m.prev] > 0) votes[m.prev]--; if (m.m in votes) votes[m.m]++; showVotes(); } break;
     case 'kicked': kicked = true; toast('طلعناك من الغرفة بسبب تبليغات'); setTimeout(() => { location.href = '../../'; }, 2500); break;
-    case 'map': if (!isHost && validMap(m.id)) { $('endov').hidden = true; loadMap(m.id, []); } break;
+    case 'map': if (!isHost && validMap(m.id)) { mode = m.mode === 'core' ? 'core' : 'zone'; $('endov').hidden = true; loadMap(m.id, []); } break;
   }
 }
 // room code + invite button (pause menu and end screen)
@@ -1211,10 +1293,12 @@ async function loadMap(id, edits = []) {
   for (const p of projs) scene.remove(p.m); projs.length = 0; debris.length = 0;
   units = []; nameIdx = Math.floor(Math.random() * NAMES.length);
   mapId = id; map = getMap(id); world = map.w;
+  cores = null; corePrev = {}; if (mode === 'core') placeCores();
+  world.guard = coreGuard;
   replay(edits);
   world.buildAll(); world.update(1e9);
   scene.add(world.group);
-  setSky(map.sky, map); makeZone(); drawMapImage();
+  setSky(map.sky, map); makeZone(); makeCoreMarks(); zoneMesh.visible = mode === 'zone'; drawMapImage();
   player = makeUnit(myTeam, true);
   for (const [pid, pp] of peers) makeUnit(pp.team, false, { id: pid, name: pp.name, outfit: pp.outfit, remote: true });
   if (isHost) fillBots();
@@ -1230,6 +1314,7 @@ async function loadMap(id, edits = []) {
   for (let i = 3; i > 0; i--) { $('cnum').textContent = i; sfx.ui(); await new Promise(r => setTimeout(r, 800)); }
   $('cnum').textContent = 'يلا!'; await new Promise(r => setTimeout(r, 500));
   $('countdown').hidden = true; state = 'play';
+  if (mode === 'core') toast('هدم · كسّروا نواة الأزرق واحموا نواتكم');
   const q = inbox; inbox = []; for (const m of q) onNet(m);
 }
 
@@ -1242,6 +1327,7 @@ function tutorial() {
     ['تمشّى', 'W A S D · Space لتنط'], ['صوّب وطخّ', 'الماوس · الكبسة الشمال'], ['بدّل الأداة', 'الأرقام 1 لـ 5 أو العجلة'],
     ['ابني', 'المطرقة: صوّب وكبّس بتحط مكعّب'], ['كسّر', 'كل شي بينكسر · القاذف بيفتح الحيطان'], ['سيارة وهليكوبتر', 'قرّب منها وكبّس E'],
   ];
+  $('tutgoal').textContent = mode === 'core' ? 'فريقك برتقالي. كسّروا النواة الخضرا تبع الأزرق قبل ما يكسّروا نواتكم.' : 'فريقك برتقالي. خلّيكم عالنقطة ليجمع فريقك نقاط، أول فريق بيوصل 30 بيربح.';
   $('tips').innerHTML = T.map(([a, b]) => `<div><b>${a}</b>${b}</div>`).join('');
   $('tut').hidden = false; state = 'count';
   return new Promise(ok => { $('tutok').onclick = () => { sfx.ui(); $('tut').hidden = true; profile.settings.tut = 1; save(profile); ok(); }; });
@@ -1250,14 +1336,18 @@ let voteT = 0, votes = {}, myVote = null, rewards = null, endOpts = null;
 // three maps to choose from (the host picks them so everyone sees the same three)
 function voteOptions() {
   const mix = l => l.filter(m => m.id !== mapId).sort(() => Math.random() - 0.5);
-  return [...mix(MAP_LIST.filter(m => !m.gen)).slice(0, 2), ...mix(MAP_LIST.filter(m => m.gen)).slice(0, 1)].map(m => m.id);
+  const ids = [...mix(MAP_LIST.filter(m => !m.gen)).slice(0, 2), ...mix(MAP_LIST.filter(m => m.gen)).slice(0, 1)].map(m => m.id);
+  const k = Math.floor(Math.random() * 3); ids[k] += '~core';   // one of the three is a demolition round
+  return ids;
 }
+const optMap = o => MAP_LIST.find(m => m.id === String(o).split('~')[0]);
+const optMode = o => String(o).endsWith('~core') ? 'core' : 'zone';
 function endRound() {
   state = 'end'; input.fire = false;
   if (document.pointerLockElement) document.exitPointerLock();
   const opts = isHost || !endOpts ? voteOptions() : endOpts; endOpts = null;
   if (isHost) nsend({ t: 'end', sc: [score.A, score.B], opts });
-  const OPTS = MAP_LIST.filter(m => opts.includes(m.id));
+  const OPTS = opts.filter(o => optMap(o)).map(o => ({ ...optMap(o), opt: o, mode: optMode(o) }));
   const win = score[ME()] > score[OTHER()], draw = score.A === score.B;
   (win ? sfx.win : sfx.lose)();
   const me = player;
@@ -1278,11 +1368,11 @@ function endRound() {
     ${tasks.map(t => `<div class="mvp" style="margin-top:8px;margin-bottom:0;background:#3FE0C522;border-color:#3FE0C566"><i style="background:var(--gem)">مهمّة</i>${t.text} · +${t.gems} جوهرة</div>`).join('')}
     ${rewards.up ? `<div class="mvp" style="margin-top:8px;margin-bottom:0"><i>مستوى جديد</i>صرت مستوى ${profile.level}${ORDER.filter(k => WEAPONS[k].lvl > lvl0 && WEAPONS[k].lvl <= profile.level).map(k => ' · فتحت ' + WEAPONS[k].name).join('')}</div>` : ''}`;
   votes = {}; myVote = null;
-  for (const m of OPTS) votes[m.id] = 0;
-  $('cards').innerHTML = OPTS.map(m => `<div class="vc" data-id="${m.id}"><div class="im" style="${THUMB[m.id] ? `background-image:url(../../assets/thumbs/${THUMB[m.id]})` : `background:${GENBG[m.theme]}`}">${m.gen ? '<span style="position:absolute;top:6px;right:6px;font-size:10px;font-weight:900;background:#0B0E14C8;border-radius:5px;padding:1px 6px">جديدة</span>' : ''}</div><h3>${m.name}</h3><div class="m">${m.desc}</div><div class="n num" data-n="${m.id}">0</div></div>`).join('');
+  for (const m of OPTS) votes[m.opt] = 0;
+  $('cards').innerHTML = OPTS.map(m => `<div class="vc" data-id="${m.opt}"><div class="im" style="${THUMB[m.id] ? `background-image:url(../../assets/thumbs/${THUMB[m.id]})` : `background:${GENBG[m.theme]}`}">${m.gen ? '<span style="position:absolute;top:6px;right:6px;font-size:10px;font-weight:900;background:#0B0E14C8;border-radius:5px;padding:1px 6px">جديدة</span>' : ''}</div><span style="position:absolute;top:6px;left:6px;font-size:10px;font-weight:900;background:${m.mode === 'core' ? '#3FE0C5' : '#0B0E14C8'};color:${m.mode === 'core' ? '#0B0E14' : '#EDEAE3'};border-radius:5px;padding:1px 6px">${MODE_NAME[m.mode]}</span><h3>${m.name}</h3><div class="m">${m.desc}</div><div class="n num" data-n="${m.opt}">0</div></div>`).join('');
   for (const c of $('cards').children) c.addEventListener('click', () => { if (myVote) votes[myVote]--; nsend({ t: 'vote', m: c.dataset.id, prev: myVote }); myVote = c.dataset.id; votes[myVote]++; sfx.ui(); showVotes(); });
   // bots vote over the next seconds
-  units.filter(u => u.bot && !u.isPlayer && isHost).forEach((u, i) => setTimeout(() => { if (state === 'end') { const m = OPTS[Math.floor(Math.random() * OPTS.length)].id; votes[m]++; nsend({ t: 'vote', m }); showVotes(); } }, 600 + i * 700 + Math.random() * 800));
+  units.filter(u => u.bot && !u.isPlayer && isHost).forEach((u, i) => setTimeout(() => { if (state === 'end') { const m = OPTS[Math.floor(Math.random() * OPTS.length)].opt; votes[m]++; nsend({ t: 'vote', m }); showVotes(); } }, 600 + i * 700 + Math.random() * 800));
   voteT = 14; $('endov').hidden = false; $('dead').hidden = true; showVotes();
 }
 function showVotes() {
@@ -1291,10 +1381,10 @@ function showVotes() {
 }
 function nextMap() {
   const max = Math.max(...Object.values(votes));
-  const top = MAP_LIST.filter(m => m.id in votes && votes[m.id] === max);
-  if (!isHost) return;
-  const id = top[Math.floor(Math.random() * top.length)].id;
-  nsend({ t: 'map', id }); $('endov').hidden = true; loadMap(id);
+  const top = Object.keys(votes).filter(o => votes[o] === max);
+  if (!isHost || !top.length) return;
+  const o = top[Math.floor(Math.random() * top.length)], id = optMap(o).id; mode = optMode(o);
+  nsend({ t: 'map', id, mode }); $('endov').hidden = true; loadMap(id);
 }
 $('stay').onclick = () => { sfx.ui(); if (isHost) nextMap(); else toast('عم نستنّى الكل يصوّت'); };
 $('home').onclick = () => { location.href = '../../'; };
@@ -1324,7 +1414,7 @@ $('vol').value = profile.settings?.sound ?? 0.8; $('vol').oninput = e => { setVo
 function step(dt) {
   if (state === 'play') {
     clock = Math.max(0, clock - dt); if (clock <= 0 && isHost) endRound();
-    updateZone(dt);
+    if (mode === 'core') updateCores(dt); else updateZone(dt);
   }
   if (state === 'end') { voteT -= dt; $('vt').textContent = Math.max(0, Math.ceil(voteT)); if (voteT <= 0 && !TEST) nextMap(); }
   const live = state === 'play';
@@ -1408,7 +1498,7 @@ makeIcons();
 const hello = await connect();
 queueMicrotask(() => setQuality(profile.settings?.quality || (devicePixelRatio > 2.5 && touch ? 'low' : 'high')));
 if (hello) {
-  myId = hello.id; myTeam = hello.team; isHost = hello.host === myId; roomCode = hello.room; mapId = hello.map;
+  myId = hello.id; myTeam = hello.team; isHost = hello.host === myId; roomCode = hello.room; mapId = hello.map; mode = hello.mode === 'core' ? 'core' : 'zone';
   for (const pp of hello.players) peers.set(pp.id, pp);
 }
 await loadMap(mapId, hello ? hello.edits : []);
@@ -1423,4 +1513,4 @@ if (TEST) {
 }
 requestAnimationFrame(frame);
 setTimeout(() => document.body.dataset.ready = 1, TEST ? 600 : 300);
-window.__game = { get units() { return units; }, get vehicles() { return vehicles; }, get player() { return player; }, enterExit, input, get score() { return score; }, get world() { return world; }, step, endRound, camera, get state() { return state; } };
+window.__game = { get units() { return units; }, get vehicles() { return vehicles; }, get player() { return player; }, enterExit, input, get score() { return score; }, get world() { return world; }, step, endRound, camera, get cores() { return cores; }, coreLeft, get state() { return state; } };

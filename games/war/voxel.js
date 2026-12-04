@@ -5,15 +5,15 @@ import * as THREE from '../../lib/three.module.min.js';
 export const B = {
   AIR: 0, GRASS: 1, DIRT: 2, ASPHALT: 3, CONC: 4, CONC2: 5, BRICK: 6, RUST: 7, TEAL: 8, OLIVE: 9, STEEL: 10,
   SANDBAG: 11, WOOD: 12, ROOF: 13, GLASS: 14, BEDROCK: 15, BUILT: 16, LINE: 17, SAND: 18, CRATE: 19, WHITE: 20,
-  ORANGE: 21, BLUE: 22, WATER: 23, TILE: 24, DARK: 25, LEAF: 26, BARK: 27, YELLOW: 28,
+  ORANGE: 21, BLUE: 22, WATER: 23, TILE: 24, DARK: 25, LEAF: 26, BARK: 27, YELLOW: 28, CORE: 29,
 };
 export const COLOR = [
   '#000000', '#6FA24F', '#8A6A48', '#46484E', '#B9B4AA', '#9C978E', '#A3523B', '#B4532F', '#4F7F86', '#5F7347', '#6E747E',
   '#BBA77A', '#8A6440', '#55585F', '#8FC3E0', '#3A3C40', '#C98B4E', '#E8E4D8', '#D9B98A', '#B07A44', '#E9E6DF',
-  '#FF7A33', '#3DA5FF', '#2F6F8F', '#CFC9BD', '#2B2E33', '#4E8A3A', '#6B4A30', '#E8B53A',
+  '#FF7A33', '#3DA5FF', '#2F6F8F', '#CFC9BD', '#2B2E33', '#4E8A3A', '#6B4A30', '#E8B53A', '#3FE0C5',
 ];
 // hits a block takes before it breaks (0 = cannot break)
-export const HP = [0, 2, 2, 3, 4, 4, 3, 4, 4, 4, 7, 3, 2, 3, 1, 0, 2, 3, 2, 2, 3, 3, 3, 0, 3, 4, 1, 2, 3];
+export const HP = [0, 2, 2, 3, 4, 4, 3, 4, 4, 4, 7, 3, 2, 3, 1, 0, 2, 3, 2, 2, 3, 3, 3, 0, 3, 4, 1, 2, 3, 5];
 const RGB = COLOR.map(c => new THREE.Color(c));
 
 // one shared texture: white with a soft bevel at the edges, multiplied by each block's colour
@@ -170,6 +170,7 @@ export class VoxelWorld {
   hit(x, y, z, amount) {
     const v = this.get(x, y, z);
     if (v === B.AIR || !HP[v] || y <= 0) return 0;
+    if (this.guard && this.guard(x, y, z, v)) return 0;   // e.g. a team cannot break its own core
     const i = this.idx(x, y, z), d = (this.dmg.get(i) || 0) + amount;
     if (d >= HP[v]) { this.set(x, y, z, B.AIR); return v; }
     this.dmg.set(i, d); this.mark(x / 16 | 0, y / 16 | 0, z / 16 | 0);

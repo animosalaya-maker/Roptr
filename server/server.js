@@ -23,7 +23,7 @@ const online = new Map();  // account id -> player (who is playing right now, an
 let nextId = 1;
 const code = () => { const a = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += a[Math.floor(Math.random() * a.length)]; return rooms.has(s) ? code() : s; };
 function makeRoom(priv = false) {
-  const r = { code: code(), priv, map: MAPS[Math.floor(Math.random() * MAPS.length)], players: new Map(), host: null, edits: [], made: Date.now(), banned: new Set() };
+  const r = { code: code(), priv, map: MAPS[Math.floor(Math.random() * MAPS.length)], players: new Map(), host: null, edits: [], made: Date.now(), banned: new Set(), mode: 'zone' };
   rooms.set(r.code, r); return r;
 }
 function pickRoom(want, not) {
@@ -147,7 +147,7 @@ wss.on('connection', (ws, req) => {
       p.name = safeName(m.name); p.team = teamFor(r);
       const o = m.outfit || {}; p.outfit = { suit: color(o.suit), vest: color(o.vest), skin: color(o.skin), helmet: color(o.helmet) };
       r.players.set(p.id, p); p.room = r; if (!r.host) r.host = p.id;
-      send(ws, { t: 'welcome', id: p.id, team: p.team, room: r.code, priv: r.priv, map: r.map, host: r.host, edits: r.edits,
+      send(ws, { t: 'welcome', id: p.id, team: p.team, room: r.code, priv: r.priv, map: r.map, mode: r.mode, host: r.host, edits: r.edits,
         players: [...r.players.values()].filter(q => q !== p).map(q => ({ id: q.id, name: q.name, team: q.team, outfit: q.outfit })) });
       toRoom(r, { t: 'join', id: p.id, name: p.name, team: p.team, outfit: p.outfit }, ws);
       return;
@@ -160,7 +160,7 @@ wss.on('connection', (ws, req) => {
     if (m.t === 'blk' && !(m.a > 0 && m.a <= 3)) return;
     if (m.t === 'exp' && !['launcher', 'charge'].includes(m.k)) return;
     if (m.t === 'chat' && !CHAT_OK.includes(m.text)) return;           // ready-made messages only
-    if (m.t === 'map') { if (!MAPS.includes(m.id) && !/^g\d{1,2}$/.test(m.id)) return; r.map = m.id; r.edits = []; }
+    if (m.t === 'map') { if (!MAPS.includes(m.id) && !/^g\d{1,2}$/.test(m.id)) return; r.map = m.id; r.mode = m.mode === 'core' ? 'core' : 'zone'; r.edits = []; }
     if (LOGGED.has(m.t) && r.edits.length < MAX_EDITS) r.edits.push(m);
     m.from = p.id;
     toRoom(r, m, ws);
