@@ -56,9 +56,11 @@ const SKY = {
   morning: { top: '#6FA6D8', mid: '#B8D4E8', hor: '#F2E6CF', fog: '#E1E3DA', sun: '#FFEACC', si: 2.7, hemi: ['#E2EEFF', '#6A6450', 1.45], dir: [60, 55, -40] },
 };
 let skyMesh = null, outside = null, clouds = null;
+// free the GPU copies of something we are throwing away (each new map rebuilds everything)
+function drop(o) { if (!o) return; scene.remove(o); o.traverse(x => { x.geometry?.dispose(); for (const m of [].concat(x.material || [])) m.dispose(); }); }
 function setSky(kind, map) {
   const s = SKY[kind] || SKY.day;
-  if (skyMesh) scene.remove(skyMesh);
+  drop(skyMesh);
   const g = new THREE.SphereGeometry(300, 32, 16), cols = [], c = new THREE.Color(), A = new THREE.Color(s.top), M = new THREE.Color(s.mid), H = new THREE.Color(s.hor);
   for (let i = 0; i < g.attributes.position.count; i++) {
     const y = g.attributes.position.getY(i) / 300;
@@ -73,13 +75,13 @@ function setSky(kind, map) {
   sun.color.set(s.sun); sun.intensity = s.si; sun.userData.dir = new THREE.Vector3(...s.dir).normalize();
   fill.position.set(-s.dir[0], 20, -s.dir[2]);
   // ground / sea outside the play area so the world does not end in the void
-  if (outside) scene.remove(outside);
+  drop(outside);
   const sea = map.id === 'dock' || map.id === 'resort', col = sea ? '#2F6F8F' : map.theme === 'winter' ? '#D8DAD6' : map.theme === 'desert' ? '#D2B485' : map.id === 'towers' || map.id === 'refinery' || map.theme ? '#77736B' : '#5E8A48';
   outside = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.MeshStandardMaterial({ color: col, roughness: sea ? 0.3 : 0.95 }));
   outside.rotation.x = -Math.PI / 2; outside.position.set(map.w.sx / 2, sea ? 2.9 : 3.92, map.w.sz / 2); outside.receiveShadow = true;
   scene.add(outside);
   // flat plastic clouds
-  if (clouds) scene.remove(clouds);
+  drop(clouds);
   clouds = new THREE.Group(); const R = mulberry(map.id.length * 77);
   const cm = new THREE.MeshStandardMaterial({ color: kind === 'dusk' ? '#F4D2C0' : '#FFFFFF', roughness: 1, fog: false, transparent: true, opacity: 0.92 });
   for (let i = 0; i < 26; i++) {
@@ -902,7 +904,7 @@ let zoneMesh = null;
 function makeZone() {
   const x = world.sx / 2, z = world.sz / 2, y = findStand(x, z);
   zone = { x, z, y, r: map.id === 'valley' ? 8 : 9 };
-  if (zoneMesh) scene.remove(zoneMesh);
+  drop(zoneMesh);
   zoneMesh = new THREE.Group();
   const ring = new THREE.Mesh(new THREE.RingGeometry(zone.r - 0.35, zone.r, 64), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; zoneMesh.add(ring);
@@ -963,7 +965,7 @@ function coreLeft(t) {
   return n;
 }
 function makeCoreMarks() {
-  for (const m of coreMeshes) scene.remove(m); coreMeshes = [];
+  for (const m of coreMeshes) drop(m); coreMeshes = [];
   if (mode !== 'core') return;
   for (const t of ['A', 'B']) {
     const c = cores[t], beam = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 22, 8, 1, true), new THREE.MeshBasicMaterial({ color: tc(t), transparent: true, opacity: 0.45, depthWrite: false }));
@@ -987,7 +989,7 @@ function updateCores(dt) {
 let vehicles = [];
 const VR = 1.25, VH = 1.7;
 function makeVehicles() {
-  for (const v of vehicles) scene.remove(v.mesh);
+  for (const v of vehicles) drop(v.mesh);
   vehicles = [];
   for (const team of ['A', 'B']) for (const kind of ['jeep', 'heli']) {
     const mesh = kind === 'jeep' ? jeep(tc(team)) : heli(tc(team)); mesh.scale.setScalar(kind === 'jeep' ? 0.85 : 0.8); mesh.traverse(o => { if (o.isMesh) o.castShadow = true; });
@@ -1182,7 +1184,7 @@ function goOffline() {
   for (const u of [...units]) if (u.remote) { if (u.id.startsWith('b')) { u.remote = false; u.bot = true; if (!u.alive) u.respawn = 1; } else removeUnit(u); }
   fillBots(); showRoom();
 }
-function removeUnit(u) { leaveSeat(u); scene.remove(u.root); u.tag?.remove(); units = units.filter(v => v !== u); }
+function removeUnit(u) { leaveSeat(u); drop(u.root); u.tag?.remove(); units = units.filter(v => v !== u); }
 // keep 5 on each side: real players first, bots fill the rest (host only)
 function fillBots() {
   for (const t of ['A', 'B']) {
@@ -1304,7 +1306,7 @@ async function loadMap(id, edits = []) {
   state = 'loading'; $('loading').hidden = false; $('loadtxt').textContent = 'عم نبني ' + MAP_LIST.find(m => m.id === id).name + '...';
   await new Promise(r => setTimeout(r, 30));
   if (world) { scene.remove(world.group); world.group.traverse(o => o.geometry?.dispose()); }
-  for (const u of units) { scene.remove(u.root); u.tag?.remove(); }
+  for (const u of units) { drop(u.root); u.tag?.remove(); }
   for (const f of falling) scene.remove(f.mesh); falling.length = 0;
   for (const p of projs) scene.remove(p.m); projs.length = 0; debris.length = 0;
   units = []; nameIdx = Math.floor(Math.random() * NAMES.length);
@@ -1532,4 +1534,4 @@ if (TEST) {
 }
 requestAnimationFrame(frame);
 setTimeout(() => document.body.dataset.ready = 1, TEST ? 600 : 300);
-window.__game = { get units() { return units; }, get vehicles() { return vehicles; }, get player() { return player; }, enterExit, input, get score() { return score; }, get world() { return world; }, step, endRound, camera, get cores() { return cores; }, coreLeft, get state() { return state; } };
+window.__game = { get units() { return units; }, get vehicles() { return vehicles; }, get player() { return player; }, enterExit, input, get score() { return score; }, get world() { return world; }, step, endRound, nextMap, camera, get cores() { return cores; }, coreLeft, get state() { return state; } };
