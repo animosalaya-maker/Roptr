@@ -89,10 +89,14 @@ export function mergeProfile(old, inc) {
   const num = (v, d) => Number.isFinite(+v) ? +v : d;
   n.settings = typeof inc.settings === 'object' ? inc.settings : old.settings;
   n.outfit = typeof inc.outfit === 'object' ? inc.outfit : old.outfit;
-  n.level = Math.max(num(old.level, 1), Math.min(num(inc.level, 1), num(old.level, 1) + 2));
+  // progress can only grow at the pace of real rounds: at most one level-up and one gem reward a minute
+  const now = Date.now(), slow = t => now - num(t, 0) > 60000;
+  n.level = Math.max(num(old.level, 1), Math.min(num(inc.level, 1), num(old.level, 1) + (slow(old._lvT) ? 2 : 0)));
+  n._lvT = n.level > num(old.level, 1) ? now : num(old._lvT, 0);
   n.xp = Math.max(0, num(inc.xp, 0));
   const g0 = num(old.gems, 0), g1 = num(inc.gems, g0);
-  n.gems = Math.max(0, Math.min(g1, g0 + 400));                  // can spend any amount, earn at most 400 per save
+  n.gems = Math.max(0, Math.min(g1, g0 + (slow(old._gT) ? 400 : 0)));   // can spend any amount, earn at most 400 a minute
+  n._gT = n.gems > g0 ? now : num(old._gT, 0);
   const known = new Set(old.wardrobe || []);
   n.wardrobe = Array.isArray(inc.wardrobe) ? inc.wardrobe.filter(x => typeof x === 'string').slice(0, 200) : [...known];
   if (n.wardrobe.length > known.size && g1 >= g0) n.wardrobe = [...known];   // new items must be paid for
