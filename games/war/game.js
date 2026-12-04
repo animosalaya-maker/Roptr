@@ -829,6 +829,8 @@ function updateCamera(dt) {
   u.camLift = (u.camLift || 0) * Math.max(0, 1 - dt * 12);
   const zoom = u.zoom, h = u.crouch ? CROUCH_H : HEIGHT;
   const pivot = new THREE.Vector3(u.pos.x, u.pos.y + h - 0.15 + u.camLift, u.pos.z);
+  // under a low ceiling the head can poke into a block: lower the eye until it is in the air
+  while (pivot.y > u.pos.y + 0.6 && world.get(Math.floor(pivot.x), Math.floor(pivot.y), Math.floor(pivot.z))) pivot.y -= 0.25;
   const dir = aimDir(u), right = new THREE.Vector3(Math.cos(u.yaw), 0, -Math.sin(u.yaw)).negate();
   const back = isDriver(u) ? (u.inVeh.kind === 'heli' ? 10 : 6.5) : zoom ? 1.4 : 3.4, side = zoom ? 0.55 : 0.85;
   const shoulder = pivot.clone().addScaledVector(right, side);
@@ -1323,7 +1325,12 @@ function step(dt) {
     u.prot -= dt; u.cool -= dt;
     if (u.reloadT > 0) { u.reloadT -= dt; if (u.reloadT <= 0) finishReload(u); }
     let wish = new THREE.Vector3(), jump = false, fireNow = false;
-    if (u.bot && live) { const c = botThink(u, dt); wish = c.wish; jump = c.jump; fireNow = c.fire; u.zoom = false; }
+    if (u.bot && live) {
+      // a teammate drives past: jump in the back and ride shotgun for a while
+      if (!u.inVeh && !u.remote && !u.isPlayer && Math.random() < dt * 2) for (const v of vehicles) if (v.kind === 'jeep' && !v.dead && v.driver && !v.driver.bot && !v.pass && v.team === u.team && v.pos.distanceTo(u.pos) < 7) { u.pos.copy(v.pos); enterExit(u); u.rideT = 25 + Math.random() * 20; break; }
+      if (u.inVeh && !isDriver(u) && !u.isPlayer && (u.rideT -= dt) <= 0) enterExit(u);
+      const c = botThink(u, dt); wish = c.wish; jump = c.jump; fireNow = c.fire; u.zoom = false;
+    }
     else if (u.isPlayer && live && !paused) {
       const kf = (input.keys.KeyW || input.keys.ArrowUp ? 1 : 0) - (input.keys.KeyS || input.keys.ArrowDown ? 1 : 0) + input.f;
       const ks = (input.keys.KeyD || input.keys.ArrowRight ? 1 : 0) - (input.keys.KeyA || input.keys.ArrowLeft ? 1 : 0) + input.s;
