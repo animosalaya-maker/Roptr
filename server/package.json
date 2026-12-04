@@ -1,0 +1,10 @@
+{
+  "name": "roptr-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Roptır game server: serves the app and runs the online rooms",
+  "type": "module",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "ws": "^8.23.1" }
+}

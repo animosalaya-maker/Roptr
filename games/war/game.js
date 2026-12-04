@@ -14,6 +14,9 @@ const TEST = Q.has('test');
 if (Q.has('clean')) document.documentElement.classList.add('clean');                 // bots drive the player too (for automatic checks / screenshots)
 const $ = id => document.getElementById(id);
 const TEAM = { A: '#FF7A33', B: '#3DA5FF' };
+// colours are relative: your team is always orange on your screen, the other team blue
+const ME = () => myTeam, OTHER = () => ME() === 'A' ? 'B' : 'A';
+const tc = t => t === ME() ? TEAM.A : TEAM.B, cl = t => t === ME() ? 'a' : 'b';
 const TEAM_SIZE = 5, WIN_SCORE = 30, ROUND_TIME = 360, ZONE_EVERY = 8, RESPAWN = 4;
 const SCALE = 0.78, HEIGHT = 1.85, CROUCH_H = 1.3, RADIUS = 0.32, EYE = 1.62;
 const NAMES = ['سامر', 'ليث', 'ماهر', 'نور', 'جود', 'رامي', 'كرم', 'زين', 'باسل', 'هادي', 'تيم', 'يزن', 'ريم', 'عمر', 'آدم', 'خالد', 'سيف', 'لين', 'مجد', 'فرح'];
@@ -94,6 +97,10 @@ setVolume(profile.settings?.sound ?? 0.8);
 let world = null, map = null, units = [], player = null, zone = null;
 let state = 'loading', clock = ROUND_TIME, score = { A: 0, B: 0 }, zoneT = 0, zoneOwner = null, paused = false;
 let mapId = Q.get('map') in MAPS ? Q.get('map') : 'dock';
+// online: net = open connection to the game server; the host's device runs the bots and the score
+let net = null, myId = 'me', myTeam = 'A', isHost = true, roomCode = null, inbox = [], botSeq = 0;
+const peers = new Map();   // other real players in the room: id -> {name, team, outfit}
+const byId = id => units.find(u => u.id === id);
 const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
 
 // ------------------------------------------------------------------ effects: debris cubes, tracers, flashes, smoke
@@ -191,34 +198,36 @@ function updateFalling(dt) {
     for (let k = 0; k < f.blocks.length; k += every) { const b = f.blocks[k]; spawnDebris(b.x + 0.5, b.y + f.off + 0.5, b.z + 0.5, COLOR[b.v], 1, 7, 0.5, 2); }
     const p = new THREE.Vector3(f.cx, f.minY + f.off + 1, f.cz);
     smoke(p, Math.min(10, 3 + f.blocks.length / 30 | 0), 1.6);
-    for (const u of units) if (u.alive && Math.hypot(u.pos.x - f.cx, u.pos.z - f.cz) < 3 + Math.sqrt(f.blocks.length) * 0.3 && Math.abs(u.pos.y - p.y) < 4) damage(u, 45, f.by || null, 'crush');
+    for (const u of units) if (u.alive && !u.remote && Math.hypot(u.pos.x - f.cx, u.pos.z - f.cz) < 3 + Math.sqrt(f.blocks.length) * 0.3 && Math.abs(u.pos.y - p.y) < 4) damage(u, 45, f.by || null, 'crush');
     sfx.crumble(near(p) * 1.2); shake(p, 0.4);
   }
 }
 
 // ------------------------------------------------------------------ units
 let nameIdx = 0;
-function makeUnit(team, isPlayer) {
-  const nm = isPlayer ? profile.name : NAMES[(nameIdx++) % NAMES.length];
-  const outfit = isPlayer ? profile.outfit : (() => { const s = SUITS[Math.floor(Math.random() * SUITS.length)]; return { suit: s[0], vest: s[1], skin: SKINS[Math.floor(Math.random() * SKINS.length)] }; })();
-  const model = soldier({ team: TEAM[team], suit: outfit.suit, vest: outfit.vest, skin: outfit.skin, helmet: outfit.helmet, pose: 'aim' });
+function makeUnit(team, isPlayer, opt = {}) {
+  const nm = opt.name || (isPlayer ? profile.name : NAMES[(nameIdx++) % NAMES.length]);
+  const outfit = opt.outfit || (isPlayer ? profile.outfit : (() => { const s = SUITS[Math.floor(Math.random() * SUITS.length)]; return { suit: s[0], vest: s[1], skin: SKINS[Math.floor(Math.random() * SKINS.length)] }; })());
+  const model = soldier({ team: tc(team), suit: outfit.suit, vest: outfit.vest, skin: outfit.skin, helmet: outfit.helmet, pose: 'aim' });
   model.scale.setScalar(SCALE);
   model.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
   const pivot = new THREE.Group(); pivot.position.set(0, 1.5, 0); model.add(pivot);
   const tools = {};
-  for (const k of ORDER) { const t = tool(k, TEAM[team]); t.rotation.y = Math.PI; t.position.set(0.25, -0.16, 0.55); t.scale.setScalar(k === 'charge' ? 0.8 : 0.95); t.visible = false; t.traverse(o => { if (o.isMesh) o.castShadow = true; }); pivot.add(t); tools[k] = t; }
+  for (const k of ORDER) { const t = tool(k, tc(team)); t.rotation.y = Math.PI; t.position.set(0.25, -0.16, 0.55); t.scale.setScalar(k === 'charge' ? 0.8 : 0.95); t.visible = false; t.traverse(o => { if (o.isMesh) o.castShadow = true; }); pivot.add(t); tools[k] = t; }
   const muzzle = new THREE.Object3D(); muzzle.position.set(0.25, -0.1, 1.3); pivot.add(muzzle);
   const root = new THREE.Group(); root.add(model); scene.add(root);
   const lvl = isPlayer ? profile.level : 1 + Math.floor(Math.random() * 9);
   const kit = ORDER.filter(k => WEAPONS[k].lvl <= lvl);
   const u = {
-    team, name: nm, isPlayer, bot: !isPlayer || TEST, root, model, pivot, tools, muzzle, kit,
+    id: opt.id || (isPlayer ? myId : 'b' + (botSeq++)), remote: !!opt.remote, outfit, net: null,
+    team, name: nm, isPlayer, bot: (!isPlayer && !opt.remote) || (isPlayer && TEST), root, model, pivot, tools, muzzle, kit,
     pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, pitch: 0, hp: 100, alive: false, respawn: 0.5 + Math.random(),
     onGround: false, crouch: false, wi: 0, ammo: {}, cool: 0, reloadT: 0, prot: 0, kills: 0, deaths: 0, broke: 0, built: 0, zoneT: 0,
     walk: 0, lastHit: null, ai: { t: 0, goal: null, stuck: 0, lastPos: new THREE.Vector3(), react: 0, strafe: 1, strafeT: 0, side: 0, buildT: 5 + Math.random() * 10, aimErr: new THREE.Vector2(), chatT: 20 + Math.random() * 60 },
     tag: null, kick: 0,
   };
   // bots prefer different tools
+  if (opt.kit) u.kit = opt.kit;
   if (!isPlayer) u.pref = ['blaster', 'blaster', 'blaster', 'launcher', 'longshot', 'charge'][Math.floor(Math.random() * 6)];
   resetAmmo(u); units.push(u);
   return u;
@@ -322,9 +331,9 @@ function fire(u) {
   const spread = (W.spread || 0) * (u.onGround ? 1 : 2) * (u.crouch ? 0.6 : 1) + (u.bot ? 0 : 0);
   d.x += (Math.random() - 0.5) * spread * 2; d.y += (Math.random() - 0.5) * spread * 2; d.z += (Math.random() - 0.5) * spread * 2; d.normalize();
   const mz = muzzlePos(u), k2 = near(mz);
-  flash(mz, TEAM[u.team], 0.18, 0.06);
+  flash(mz, tc(u.team), 0.18, 0.06);
   if (W.proj) {
-    launch(u, k, mz, d); (k === 'rocket' || k === 'launcher' ? sfx.launcher : sfx.place)(k2);
+    launch(u, k, mz, d); nsend({ t: 'proj', id: u.id, k, p: v3(mz), d: v3(d) }); (k === 'rocket' || k === 'launcher' ? sfx.launcher : sfx.place)(k2);
     if (a.mag <= 0 && a.res > 0) setTimeout(() => startReload(u), 500);
     if (u.isPlayer) refreshAmmo(); return;
   }
@@ -332,13 +341,13 @@ function fire(u) {
   const wh = world.raycast(o, d, W.range, false);
   const uh = rayUnit(o, d, wh ? wh.t : W.range, u);
   const end = o.clone().addScaledVector(d, uh ? uh.t : wh ? wh.t : W.range);
-  tracer(mz, end, k === 'longshot' ? '#FFF2C0' : TEAM[u.team]);
+  tracer(mz, end, k === 'longshot' ? '#FFF2C0' : tc(u.team)); nsend({ t: 'fx', id: u.id, k, a: v3(mz), b: v3(end) });
   if (uh) {
     const dmg = W.dmg * (uh.head ? W.head : 1) * (Math.random() * 0.15 + 0.92);
     damage(uh.u, dmg, u, k, uh.head);
-    spawnDebris(end.x, end.y, end.z, TEAM[uh.u.team], 2, 3, 0.14, 0.5);
+    spawnDebris(end.x, end.y, end.z, tc(uh.u.team), 2, 3, 0.14, 0.5);
   } else if (wh) {
-    const v = world.hit(wh.x, wh.y, wh.z, W.block);
+    const v = world.hit(wh.x, wh.y, wh.z, W.block); nsend({ t: 'blk', x: wh.x, y: wh.y, z: wh.z, a: W.block });
     spawnDebris(wh.x + 0.5 + wh.nx * 0.6, wh.y + 0.5 + wh.ny * 0.6, wh.z + 0.5 + wh.nz * 0.6, COLOR[wh.v], v ? 5 : 2, v ? 4 : 2.5, v ? 0.35 : 0.14, v ? 1.4 : 0.5);
     if (v) { u.broke++; afterBreak([{ x: wh.x, y: wh.y, z: wh.z, v }], u); sfx.crumble(near(end) * 0.7); }
   }
@@ -385,21 +394,21 @@ function useHammer(u) {
   if (uh) { damage(uh.u, W.dmg, u, 'hammer'); u.cool = 0.5; sfx.hit(); return; }
   if (a.mag <= 0) { if (u.isPlayer) { sfx.empty(); toast('خلصوا المكعّبات · بترجع لما ترجع تنزل'); } u.cool = 0.4; return; }
   const t = buildTarget(u); if (!t) return;
-  world.set(t.x, t.y, t.z, B.BUILT); a.mag--; u.built++;
+  world.set(t.x, t.y, t.z, B.BUILT); a.mag--; u.built++; nsend({ t: 'put', x: t.x, y: t.y, z: t.z });
   spawnDebris(t.x + 0.5, t.y + 0.5, t.z + 0.5, COLOR[B.BUILT], 2, 2, 0.15, 0.4);
   sfx.place(); if (u.isPlayer) refreshAmmo();
 }
 
 // rockets and demolition charges
 const projs = [];
-function launch(u, k, from, d) {
+function launch(u, k, from, d, ghost = false) {
   const W = WEAPONS[k];
   const m = new THREE.Group();
-  if (k === 'launcher') { const b = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.6), new THREE.MeshStandardMaterial({ color: '#33373C' })); const g = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.12), new THREE.MeshBasicMaterial({ color: TEAM[u.team] })); g.position.z = -0.3; m.add(b, g); }
-  else { const b = tool('charge', TEAM[u.team]); b.scale.setScalar(0.6); m.add(b); }
+  if (k === 'launcher') { const b = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.6), new THREE.MeshStandardMaterial({ color: '#33373C' })); const g = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.12), new THREE.MeshBasicMaterial({ color: tc(u.team) })); g.position.z = -0.3; m.add(b, g); }
+  else { const b = tool('charge', tc(u.team)); b.scale.setScalar(0.6); m.add(b); }
   m.position.copy(from); scene.add(m);
   const v = d.clone().multiplyScalar(W.speed); if (k === 'charge') v.y += 4;
-  projs.push({ u, k, m, v, t: 0, stuck: false });
+  projs.push({ u, k, m, v, t: 0, stuck: false, ghost });
 }
 function updateProjs(dt) {
   for (let i = projs.length - 1; i >= 0; i--) {
@@ -413,23 +422,25 @@ function updateProjs(dt) {
         p.m.rotation.x += dt * 6;
       }
       p.m.children[0].children.forEach(c => { if (c.material?.color && c.material.emissive) {} });
-      if (p.t >= W.fuse) { explode(p.m.position, p.u, p.k); scene.remove(p.m); projs.splice(i, 1); }
+      if (p.t >= W.fuse) { if (!p.ghost) boom(p.m.position, p.u, p.k); scene.remove(p.m); projs.splice(i, 1); }
       else if (Math.floor(p.t * 4) !== Math.floor((p.t - dt) * 4)) sfx.empty();
       continue;
     }
     p.v.y -= W.grav * dt;
     const step = p.v.length() * dt, d = p.v.clone().normalize();
     const wh = world.raycast(p.m.position, d, step + 0.2, false);
-    const uh = rayUnit(p.m.position, d, step + 0.4, p.u);
+    const uh = p.ghost ? null : rayUnit(p.m.position, d, step + 0.4, p.u);
     p.m.lookAt(tmpV.copy(p.m.position).add(p.v)); p.m.rotateY(Math.PI);
     if (uh || wh || p.t > 4) {
       const at = p.m.position.clone().addScaledVector(d, uh ? uh.t : wh ? Math.max(0, wh.t - 0.1) : 0);
-      explode(at, p.u, p.k); scene.remove(p.m); projs.splice(i, 1); continue;
+      if (!p.ghost) boom(at, p.u, p.k); scene.remove(p.m); projs.splice(i, 1); continue;
     }
     p.m.position.addScaledVector(p.v, dt);
     if (Math.random() < 0.6) { const s = new THREE.Mesh(unitBox, new THREE.MeshBasicMaterial({ color: '#D8D2C6', transparent: true, opacity: 0.5 })); s.scale.setScalar(0.22); s.position.copy(p.m.position); scene.add(s); fx.push({ m: s, t: 0.5, T: 0.5, fade: true, grow: 0.3 }); }
   }
 }
+// my explosion: blow it up here and tell the room
+function boom(p, by, k) { explode(p, by, k); nsend({ t: 'exp', p: v3(p), k, by: by?.id }); }
 function explode(p, by, k) {
   const W = WEAPONS[k];
   const broken = world.explode(p.x, p.y, p.z, W.radius, W.power);
@@ -437,10 +448,10 @@ function explode(p, by, k) {
   const every = Math.max(1, Math.floor(broken.length / 60));
   for (let i = 0; i < broken.length; i += every) { const b = broken[i]; spawnDebris(b.x + 0.5, b.y + 0.5, b.z + 0.5, COLOR[b.v], 1, 9, 0.45, 2); }
   if (broken.length) afterBreak(broken, by);
-  flash(p, '#FFE2A8', W.radius * 0.7, 0.18); flash(p, TEAM[by?.team || 'A'], W.radius * 0.35, 0.25);
+  flash(p, '#FFE2A8', W.radius * 0.7, 0.18); flash(p, tc(by?.team || ME()), W.radius * 0.35, 0.25);
   smoke(p, 7, 1.3);
   for (const u of units) {
-    if (!u.alive) continue;
+    if (!u.alive || u.remote) continue;            // every device hurts only its own people
     const c = tmpV.set(u.pos.x, u.pos.y + 0.9, u.pos.z), dd = c.distanceTo(p), R = W.radius * 1.5;
     if (dd > R) continue;
     if (by && u.team === by.team && u !== by) continue;           // no team damage
@@ -455,24 +466,30 @@ function explode(p, by, k) {
 function damage(u, amount, by, how, head = false) {
   if (!u.alive || u.prot > 0 || state !== 'play') return;
   amount = Math.round(amount); if (amount <= 0) return;
+  if (u.remote) {   // someone else's person: show the hit, tell their device
+    if (by?.isPlayer && !TEST) { hitMarker(u.hp - amount <= 0); popDmg(u, amount, head); sfx.hit(); }
+    nsend({ t: 'hit', id: u.id, d: amount, how, head, by: by?.id }); return;
+  }
   u.hp -= amount; u.lastHit = by;
   if (by?.isPlayer && !TEST) { hitMarker(u.hp <= 0); popDmg(u, amount, head); sfx.hit(); }
   if (u.isPlayer) { sfx.hurt(); hurtFx(); }
   if (u.bot && by) { u.ai.target = by; u.ai.react = Math.min(u.ai.react, 0.2); }
   if (u.hp <= 0) eliminate(u, by, how);
 }
-function eliminate(u, by, how) {
+function eliminate(u, by, how, fromNet = false) {
+  if (!fromNet) nsend({ t: 'kill', id: u.id, by: by?.id, how });
   u.alive = false; u.hp = 0; u.deaths++; u.respawn = RESPAWN; u.root.visible = false;
   const c = new THREE.Vector3(u.pos.x, u.pos.y + 1, u.pos.z);
-  spawnDebris(c.x, c.y, c.z, TEAM[u.team], 16, 6, 0.32, 1.4); spawnDebris(c.x, c.y, c.z, '#2B2E28', 6, 5, 0.3, 1.2);
-  flash(c, TEAM[u.team], 0.9, 0.2); sfx.poof(near(c));
+  spawnDebris(c.x, c.y, c.z, tc(u.team), 16, 6, 0.32, 1.4); spawnDebris(c.x, c.y, c.z, '#2B2E28', 6, 5, 0.3, 1.2);
+  flash(c, tc(u.team), 0.9, 0.2); sfx.poof(near(c));
   const enemyTeam = u.team === 'A' ? 'B' : 'A';
-  if (by && by !== u) { by.kills++; score[by.team]++; } else score[enemyTeam]++;
+  if (by && by !== u) by.kills++;
+  if (isHost) { if (by && by !== u) score[by.team]++; else score[enemyTeam]++; }
   feed(by, u, how);
   if (u.isPlayer) { $('dead').hidden = TEST; $('killer').textContent = by ? by.name : 'السقطة'; deadCam = c.clone(); }
   checkWin();
 }
-function checkWin() { if (state === 'play' && (score.A >= WIN_SCORE || score.B >= WIN_SCORE)) endRound(); }
+function checkWin() { if (isHost && state === 'play' && (score.A >= WIN_SCORE || score.B >= WIN_SCORE)) endRound(); }
 
 // ------------------------------------------------------------------ bots
 function visible(a, b) {
@@ -640,15 +657,16 @@ const feedEl = $('feed');
 const ICON = { blaster: '◀', longshot: '◀◀', launcher: '✸', charge: '✹', hammer: '▣', fall: '↓', crush: '▼' };
 function feed(by, u, how) {
   const d = document.createElement('div');
-  const cls = t => t === 'A' ? 'a' : 'b';
-  d.className = u.team === 'A' ? 'e' : '';
+  const cls = cl;
+  d.className = u.team === ME() ? 'e' : '';
   d.innerHTML = by && by !== u ? `<span class="${cls(by.team)}">${esc(by.name)}</span><span>${ICON[how] || '◀'}</span><span class="${cls(u.team)}">${esc(u.name)}</span>` : `<span>${ICON[how] || '↓'}</span><span class="${cls(u.team)}">${esc(u.name)}</span>`;
   feedEl.prepend(d); while (feedEl.children.length > 5) feedEl.lastChild.remove();
   setTimeout(() => d.remove(), 6000);
 }
-function chatLine(u, text) {
+function chatLine(u, text, fromNet = false) {
+  if (!fromNet && !u.remote) nsend({ t: 'chat', id: u.id, text });
   const d = document.createElement('div'); d.className = 'c';
-  d.innerHTML = `<span class="${u.team === 'A' ? 'a' : 'b'}">${esc(u.name)}:</span><span>${esc(text)}</span>`;
+  d.innerHTML = `<span class="${cl(u.team)}">${esc(u.name)}:</span><span>${esc(text)}</span>`;
   feedEl.prepend(d); while (feedEl.children.length > 5) feedEl.lastChild.remove();
   setTimeout(() => d.remove(), 6000);
   u.say = text; u.sayT = 3.5;
@@ -670,10 +688,10 @@ function hud() {
   const m = Math.max(0, Math.ceil(clock)), s = `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
   const key = score.A + '|' + score.B + '|' + s + '|' + zoneOwner + '|' + (player?.hp | 0);
   if (key === lastHud) return; lastHud = key;
-  $('sa').textContent = score.A; $('sb').textContent = score.B; $('clock').textContent = s;
-  pips($('pa'), score.A); pips($('pb'), score.B);
+  $('sa').textContent = score[ME()]; $('sb').textContent = score[OTHER()]; $('clock').textContent = s;
+  pips($('pa'), score[ME()]); pips($('pb'), score[OTHER()]);
   const zn = ZONE_NAME[map.id];
-  $('obj').innerHTML = zoneOwner === 'A' ? `<b>${zn}</b> إلكم · كل ${ZONE_EVERY} ثواني نقطة` : zoneOwner === 'B' ? `الأزرق ماسكين <b style="color:var(--b)">${zn}</b> · رجّعوه` : `احتلّوا <b>${zn}</b> · ${WIN_SCORE} نقطة بتربح`;
+  $('obj').innerHTML = zoneOwner === ME() ? `<b>${zn}</b> إلكم · كل ${ZONE_EVERY} ثواني نقطة` : zoneOwner ? `الأزرق ماسكين <b style="color:var(--b)">${zn}</b> · رجّعوه` : `احتلّوا <b>${zn}</b> · ${WIN_SCORE} نقطة بتربح`;
   if (player) {
     const hp = Math.max(0, player.hp | 0); $('hpn').textContent = hp; $('hpbar').style.width = hp + '%'; $('hpbar').classList.toggle('low', hp < 35);
   }
@@ -723,11 +741,11 @@ function updateTags() {
     let show = u.alive;
     const p = tmpV.set(u.pos.x, u.pos.y + (u.crouch ? CROUCH_H : HEIGHT) + 0.35, u.pos.z);
     const dist = p.distanceTo(camera.position);
-    if (show && u.team !== 'A') show = dist < 55 && u.seenT > 0;
-    if (show && u.team === 'A') show = dist < 90;
+    if (show && u.team !== ME()) show = dist < 55 && u.seenT > 0;
+    if (show && u.team === ME()) show = dist < 90;
     if (show) { p.project(camera); show = p.z < 1 && Math.abs(p.x) < 1.1 && Math.abs(p.y) < 1.1; }
     if (!show) { if (u.tag) u.tag.style.display = 'none'; continue; }
-    if (!u.tag) { u.tag = document.createElement('div'); u.tag.className = 'tag ' + (u.team === 'A' ? 'a' : 'b'); tagsEl.appendChild(u.tag); }
+    if (!u.tag) { u.tag = document.createElement('div'); u.tag.className = 'tag ' + cl(u.team); tagsEl.appendChild(u.tag); }
     const html = (u.sayT > 0 ? `<em>${esc(u.say)}</em>` : '') + `${esc(u.name)}<i><u style="width:${Math.max(0, u.hp)}%"></u></i>`;
     if (u.tag._h !== html) { u.tag.innerHTML = html; u.tag._h = html; }
     u.tag.style.display = ''; u.tag.style.left = ((p.x + 1) / 2 * w) + 'px'; u.tag.style.top = ((1 - p.y) / 2 * h) + 'px';
@@ -763,12 +781,12 @@ function drawMinimap() {
   const px = player ? player.pos.x : world.sx / 2, pz = player ? player.pos.z : world.sz / 2;
   mctx.translate(-px * k, -pz * k); mctx.imageSmoothingEnabled = false;
   mctx.drawImage(mapImg, 0, 0, S, S);
-  mctx.strokeStyle = zoneOwner ? TEAM[zoneOwner] : '#FFFFFF'; mctx.lineWidth = 2.5; mctx.setLineDash([5, 4]);
+  mctx.strokeStyle = zoneOwner ? tc(zoneOwner) : '#FFFFFF'; mctx.lineWidth = 2.5; mctx.setLineDash([5, 4]);
   mctx.beginPath(); mctx.arc(zone.x * k, zone.z * k, zone.r * k, 0, 7); mctx.stroke(); mctx.setLineDash([]);
   for (const u of units) {
     if (!u.alive || u.isPlayer) continue;
-    if (u.team !== 'A' && !(u.seenT > 0)) continue;
-    mctx.fillStyle = TEAM[u.team]; mctx.beginPath(); mctx.arc(u.pos.x * k, u.pos.z * k, 3.4, 0, 7); mctx.fill();
+    if (u.team !== ME() && !(u.seenT > 0)) continue;
+    mctx.fillStyle = tc(u.team); mctx.beginPath(); mctx.arc(u.pos.x * k, u.pos.z * k, 3.4, 0, 7); mctx.fill();
   }
   mctx.restore();
   // me: arrow in the middle
@@ -842,20 +860,147 @@ function makeZone() {
   wall.position.y = 1.1; zoneMesh.add(wall);
   zoneMesh.position.set(x, y, z); zoneMesh.userData = { ring, wall }; scene.add(zoneMesh);
 }
+let zonePrev = null;
 function updateZone(dt) {
   const inA = units.filter(u => u.alive && u.team === 'A' && Math.hypot(u.pos.x - zone.x, u.pos.z - zone.z) < zone.r).length;
   const inB = units.filter(u => u.alive && u.team === 'B' && Math.hypot(u.pos.x - zone.x, u.pos.z - zone.z) < zone.r).length;
-  const prev = zoneOwner;
-  if (inA && !inB) zoneOwner = 'A'; else if (inB && !inA) zoneOwner = 'B';
-  if (prev !== zoneOwner) { zoneT = 0; if (player) toast(zoneOwner === 'A' ? `فريقك أخد ${ZONE_NAME[map.id]}!` : `الأزرق أخدوا ${ZONE_NAME[map.id]}`); }
-  if (zoneOwner && !(inA && inB)) { zoneT += dt; if (zoneT >= ZONE_EVERY) { zoneT = 0; score[zoneOwner]++; checkWin(); } }
-  const c = zoneOwner ? TEAM[zoneOwner] : '#FFFFFF';
+  if (isHost) { if (inA && !inB) zoneOwner = 'A'; else if (inB && !inA) zoneOwner = 'B'; }
+  if (zonePrev !== zoneOwner) { zonePrev = zoneOwner; zoneT = 0; if (player) toast(zoneOwner === ME() ? `فريقك أخد ${ZONE_NAME[map.id]}!` : `الأزرق أخدوا ${ZONE_NAME[map.id]}`); }
+  if (isHost && zoneOwner && !(inA && inB)) { zoneT += dt; if (zoneT >= ZONE_EVERY) { zoneT = 0; score[zoneOwner]++; checkWin(); } }
+  const c = zoneOwner ? tc(zoneOwner) : '#FFFFFF';
   zoneMesh.userData.ring.material.color.set(c); zoneMesh.userData.wall.material.color.set(c);
   zoneMesh.userData.wall.material.opacity = 0.06 + Math.sin(performance.now() / 300) * 0.03 + (inA && inB ? 0.08 : 0);
 }
 
+
+// ------------------------------------------------------------------ online
+const v3 = v => [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)];
+const nsend = m => { if (net && net.readyState === 1) net.send(JSON.stringify(m)); };
+function connect() {
+  if (TEST || Q.has('offline') || location.protocol === 'file:' || !navigator.onLine) return Promise.resolve(null);
+  return new Promise(res => {
+    let ws, done = false;
+    const fail = () => { if (!done) { done = true; res(null); } };
+    try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'); } catch (e) { return fail(); }
+    const to = setTimeout(() => { try { ws.close(); } catch (e) {} fail(); }, 3500);
+    ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', name: profile.name, outfit: profile.outfit, room: Q.get('room'), create: Q.has('private') }));
+    ws.onmessage = e => {
+      let m; try { m = JSON.parse(e.data); } catch (er) { return; }
+      if (m.t === 'welcome' && !done) { done = true; clearTimeout(to); net = ws; res(m); return; }
+      if (state === 'loading' || state === 'count') inbox.push(m); else onNet(m);
+    };
+    ws.onclose = () => { clearTimeout(to); if (net === ws) { net = null; goOffline(); } else fail(); };
+    ws.onerror = () => {};
+  });
+}
+function goOffline() {
+  // lost the server: keep playing with bots on this device
+  toast('انقطع الاتصال · كمّل مع الآليين');
+  isHost = true; peers.clear();
+  for (const u of [...units]) if (u.remote) { if (u.id.startsWith('b')) { u.remote = false; u.bot = true; if (!u.alive) u.respawn = 1; } else removeUnit(u); }
+  fillBots(); showRoom();
+}
+function removeUnit(u) { scene.remove(u.root); u.tag?.remove(); units = units.filter(v => v !== u); }
+// keep 5 on each side: real players first, bots fill the rest (host only)
+function fillBots() {
+  for (const t of ['A', 'B']) {
+    const humans = units.filter(u => u.team === t && (u.isPlayer || (u.remote && !u.id.startsWith('b')))).length;
+    const bots = units.filter(u => u.team === t && u.bot && !u.isPlayer && !u.remote);
+    let need = TEAM_SIZE - humans - bots.length;
+    while (need > 0) { const b = makeUnit(t, false); if (world) { spawn(b); } need--; }
+    while (need < 0) { const b = bots.pop(); if (!b) break; removeUnit(b); need++; }
+  }
+}
+// block changes that happened before we joined
+function replay(edits) {
+  for (const e of edits) {
+    if (e.t === 'blk') { if (world.hit(e.x, e.y, e.z, e.a)) world.collapse([{ x: e.x, y: e.y, z: e.z }]); }
+    else if (e.t === 'exp') { const W = WEAPONS[e.k]; if (!W) continue; const br = world.explode(e.p[0], e.p[1], e.p[2], W.radius, W.power); if (br.length) world.collapse(br); }
+    else if (e.t === 'put') world.set(e.x, e.y, e.z, B.BUILT);
+  }
+}
+const pack = u => [u.id, u.team, ...v3(u.pos), +u.yaw.toFixed(3), +u.pitch.toFixed(3), u.crouch ? 1 : 0, ORDER.indexOf(weapon(u)), u.alive ? 1 : 0, Math.max(0, u.hp | 0)];
+function applyState(u, a) {
+  const [, , x, y, z, yaw, pitch, cr, wi, alive, hp] = a;
+  if (!u.net) { u.net = { p: new THREE.Vector3(x, y, z), yaw, pitch }; u.pos.set(x, y, z); }
+  if (alive && !u.alive) { u.alive = true; u.root.visible = true; u.pos.set(x, y, z); }
+  if (!alive && u.alive) { u.alive = false; u.root.visible = false; }
+  u.net.p.set(x, y, z); u.net.yaw = yaw; u.net.pitch = pitch; u.crouch = !!cr; u.hp = hp;
+  const k = ORDER[wi]; if (k && !u.kit.includes(k)) u.kit = [...u.kit, k]; u.wi = Math.max(0, u.kit.indexOf(k));
+}
+function follow(u, dt) {
+  if (!u.alive || !u.net) return;
+  const k = Math.min(1, dt * 12), ox = u.pos.x, oz = u.pos.z;
+  u.pos.lerp(u.net.p, k);
+  u.vel.set((u.pos.x - ox) / Math.max(dt, 0.001), 0, (u.pos.z - oz) / Math.max(dt, 0.001));
+  u.onGround = true; u.yaw = lerpAngle(u.yaw, u.net.yaw, k); u.pitch += (u.net.pitch - u.pitch) * k;
+  animate(u, dt);
+}
+let netT = 0, nameT = 0;
+function netTick(dt) {
+  if (!net || state === 'loading') return;
+  if ((netT -= dt) > 0) return; netT = 0.08;
+  nsend({ t: 'st', s: pack(player) });
+  if (isHost) {
+    nameT -= 0.08;
+    const bots = units.filter(u => u.bot && !u.isPlayer);
+    const info = nameT <= 0 ? bots.map(b => [b.id, b.name, b.outfit.suit, b.outfit.vest, b.outfit.skin]) : null;
+    if (nameT <= 0) nameT = 1.5;
+    nsend({ t: 'bots', b: bots.map(pack), info, sc: [score.A, score.B], c: Math.round(clock), z: zoneOwner, st: state });
+  }
+}
+const botInfo = new Map();
+function onNet(m) {
+  const from = m.from;
+  switch (m.t) {
+    case 'join': peers.set(m.id, m); if (world && !byId(m.id)) makeUnit(m.team, false, { id: m.id, name: m.name, outfit: m.outfit, remote: true }); if (isHost) fillBots(); toast(m.name + ' دخل اللعبة'); showRoom(); break;
+    case 'leave': { peers.delete(m.id); const u = byId(m.id); if (u) { toast(u.name + ' طلع'); removeUnit(u); } if (isHost) fillBots(); showRoom(); break; }
+    case 'host':
+      isHost = m.id === myId;
+      if (isHost) { for (const u of units) if (u.remote && u.id.startsWith('b')) { u.remote = false; u.bot = true; if (!u.alive) u.respawn = 1; } fillBots(); }
+      showRoom(); break;
+    case 'st': { let u = byId(from); if (!u) { const pp = peers.get(from); if (!pp) return; u = makeUnit(pp.team, false, { id: from, name: pp.name, outfit: pp.outfit, remote: true }); } applyState(u, m.s); break; }
+    case 'bots': {
+      if (m.info) for (const i of m.info) botInfo.set(i[0], i);
+      const seen = new Set();
+      for (const a of m.b) {
+        seen.add(a[0]); let u = byId(a[0]);
+        if (!u) { const i = botInfo.get(a[0]); if (!i) continue; u = makeUnit(a[1], false, { id: a[0], name: i[1], outfit: { suit: i[2], vest: i[3], skin: i[4] }, remote: true }); }
+        if (u.remote) applyState(u, a);
+      }
+      for (const u of [...units]) if (u.remote && u.id.startsWith('b') && !seen.has(u.id)) removeUnit(u);
+      score.A = m.sc[0]; score.B = m.sc[1]; if (Math.abs(clock - m.c) > 2) clock = m.c; zoneOwner = m.z;
+      break;
+    }
+    case 'fx': { const u = byId(m.id); tracer(new THREE.Vector3(...m.a), new THREE.Vector3(...m.b), m.k === 'longshot' ? '#FFF2C0' : tc(u?.team || OTHER())); const a = new THREE.Vector3(...m.a); sfx.shot(near(a) * 0.8); if (u) u.kick = 1; break; }
+    case 'proj': { const u = byId(m.id); if (u) { launch(u, m.k, new THREE.Vector3(...m.p), new THREE.Vector3(...m.d), true); (m.k === 'launcher' ? sfx.launcher : sfx.place)(near(new THREE.Vector3(...m.p))); } break; }
+    case 'blk': { const v0 = world.get(m.x, m.y, m.z), v = world.hit(m.x, m.y, m.z, m.a);
+      if (v) { spawnDebris(m.x + 0.5, m.y + 0.5, m.z + 0.5, COLOR[v0], 4, 4, 0.35, 1.2); afterBreak([{ x: m.x, y: m.y, z: m.z, v }], null); } break; }
+    case 'exp': { const p = new THREE.Vector3(...m.p); for (let i = projs.length - 1; i >= 0; i--) if (projs[i].ghost && projs[i].u.id === m.by && projs[i].m.position.distanceTo(p) < 8) { scene.remove(projs[i].m); projs.splice(i, 1); } explode(p, byId(m.by), m.k); break; }
+    case 'put': world.set(m.x, m.y, m.z, B.BUILT); sfx.place(); break;
+    case 'hit': { const u = byId(m.id); if (u && !u.remote) damage(u, m.d, byId(m.by) || null, m.how, m.head); break; }
+    case 'kill': { const u = byId(m.id); if (u && u.alive) eliminate(u, byId(m.by) || null, m.how, true); else if (u) { const b = byId(m.by); if (b && b !== u) b.kills++; feed(b, u, m.how); } break; }
+    case 'chat': { const u = byId(m.id || from); if (u) chatLine(u, m.text, true); break; }
+    case 'end': if (!isHost && state === 'play') { score.A = m.sc[0]; score.B = m.sc[1]; endRound(); } break;
+    case 'vote': if (state === 'end') { if (m.prev && votes[m.prev] > 0) votes[m.prev]--; if (m.m in votes) votes[m.m]++; showVotes(); } break;
+    case 'map': if (!isHost && MAPS[m.id]) { $('endov').hidden = true; loadMap(m.id, []); } break;
+  }
+}
+// room code + invite button (pause menu and end screen)
+function showRoom() {
+  const el = $('room'); if (!el) return;
+  if (!net) { el.innerHTML = 'بتلعب مع آليين على جهازك'; return; }
+  const humans = 1 + peers.size;
+  el.innerHTML = `الغرفة <b class="num">${roomCode}</b> · ${humans} ${humans > 2 ? 'لاعبين' : 'لاعب'} حقيقي <button class="bt" id="invite" style="width:auto;height:30px;margin:0 6px;font-size:12px;display:inline-flex">ادعي صاحبك</button>`;
+  $('invite').onclick = invite;
+}
+async function invite() {
+  const url = location.origin + location.pathname + '?room=' + roomCode;
+  try { if (navigator.share) await navigator.share({ title: 'Roptır', text: 'تعال العب معي حرب المكعّبات', url }); else { await navigator.clipboard.writeText(url); toast('انسخ الرابط · ابعتو لصاحبك'); } } catch (e) {}
+}
+
 // ------------------------------------------------------------------ round flow
-async function loadMap(id) {
+async function loadMap(id, edits = []) {
   state = 'loading'; $('loading').hidden = false; $('loadtxt').textContent = 'عم نبني ' + MAP_LIST.find(m => m.id === id).name + '...';
   await new Promise(r => setTimeout(r, 30));
   if (world) { scene.remove(world.group); world.group.traverse(o => o.geometry?.dispose()); }
@@ -864,14 +1009,16 @@ async function loadMap(id) {
   for (const p of projs) scene.remove(p.m); projs.length = 0; debris.length = 0;
   units = []; nameIdx = Math.floor(Math.random() * NAMES.length);
   mapId = id; map = MAPS[id](); world = map.w;
+  replay(edits);
   world.buildAll(); world.update(1e9);
   scene.add(world.group);
   setSky(map.sky, map); makeZone(); drawMapImage();
-  player = makeUnit('A', true);
-  for (let i = 1; i < TEAM_SIZE; i++) makeUnit('A', false);
-  for (let i = 0; i < TEAM_SIZE; i++) makeUnit('B', false);
-  for (const u of units) { spawn(u); u.respawn = 0; }
-  score = { A: 0, B: 0 }; clock = ROUND_TIME; zoneOwner = null; zoneT = 0; camInit = false; lastHud = '';
+  player = makeUnit(myTeam, true);
+  for (const [pid, pp] of peers) makeUnit(pp.team, false, { id: pid, name: pp.name, outfit: pp.outfit, remote: true });
+  if (isHost) fillBots();
+  for (const u of units) if (!u.remote) { spawn(u); u.respawn = 0; }
+  score = { A: 0, B: 0 }; clock = ROUND_TIME; zoneOwner = null; zonePrev = null; zoneT = 0; camInit = false; lastHud = '';
+  showRoom();
   $('mapname').textContent = map.name; refreshHot(); hud();
   $('loading').hidden = true;
   if (TEST) { state = 'play'; return; }
@@ -879,13 +1026,15 @@ async function loadMap(id) {
   for (let i = 3; i > 0; i--) { $('cnum').textContent = i; sfx.ui(); await new Promise(r => setTimeout(r, 800)); }
   $('cnum').textContent = 'يلا!'; await new Promise(r => setTimeout(r, 500));
   $('countdown').hidden = true; state = 'play';
+  const q = inbox; inbox = []; for (const m of q) onNet(m);
 }
 
 let voteT = 0, votes = {}, myVote = null, rewards = null;
 function endRound() {
   state = 'end'; input.fire = false;
   if (document.pointerLockElement) document.exitPointerLock();
-  const win = score.A > score.B, draw = score.A === score.B;
+  if (isHost) nsend({ t: 'end', sc: [score.A, score.B] });
+  const win = score[ME()] > score[OTHER()], draw = score.A === score.B;
   (win ? sfx.win : sfx.lose)();
   const me = player;
   const xp = 100 + me.kills * 50 + Math.min(150, me.broke * 2) + me.built * 2 + (win ? 250 : 0);
@@ -897,7 +1046,7 @@ function endRound() {
   const best = [...units].sort((a, b) => (b.kills * 3 + b.broke * 0.05) - (a.kills * 3 + a.broke * 0.05))[0];
   $('res').innerHTML = `
     <h1 style="color:${draw ? '#EDEAE3' : win ? 'var(--a)' : 'var(--b)'}">${draw ? 'تعادل' : win ? 'ربحتوا!' : 'خسرتوا هالمرّة'}</h1>
-    <div class="sc"><b style="background:var(--a)" class="num">${score.A}</b><span>-</span><b style="background:var(--b)" class="num">${score.B}</b></div>
+    <div class="sc"><b style="background:var(--a)" class="num">${score[ME()]}</b><span>-</span><b style="background:var(--b)" class="num">${score[OTHER()]}</b></div>
     <div class="mvp"><i>الأفضل</i>${esc(best.name)} · ${best.kills} إقصاء</div>
     <div class="st"><div><small>إقصاءات</small><b class="num">${me.kills}</b></div><div><small>انطيّرت</small><b class="num">${me.deaths}</b></div>
     <div><small>مكعّبات كسّرتها</small><b class="num">${me.broke}</b></div><div><small>مكعّبات بنيتها</small><b class="num">${me.built}</b></div></div>
@@ -907,9 +1056,9 @@ function endRound() {
   votes = {}; myVote = null;
   for (const m of MAP_LIST) votes[m.id] = 0;
   $('cards').innerHTML = MAP_LIST.map(m => `<div class="vc" data-id="${m.id}"><div class="im" style="background-image:url(../../assets/thumbs/${THUMB[m.id]})"></div><h3>${m.name}</h3><div class="m">${m.desc}</div><div class="n num" data-n="${m.id}">0</div></div>`).join('');
-  for (const c of $('cards').children) c.addEventListener('click', () => { if (myVote) votes[myVote]--; myVote = c.dataset.id; votes[myVote]++; sfx.ui(); showVotes(); });
+  for (const c of $('cards').children) c.addEventListener('click', () => { if (myVote) votes[myVote]--; nsend({ t: 'vote', m: c.dataset.id, prev: myVote }); myVote = c.dataset.id; votes[myVote]++; sfx.ui(); showVotes(); });
   // bots vote over the next seconds
-  units.filter(u => !u.isPlayer).forEach((u, i) => setTimeout(() => { if (state === 'end') { const m = MAP_LIST[Math.floor(Math.random() * MAP_LIST.length)].id; votes[m]++; showVotes(); } }, 600 + i * 700 + Math.random() * 800));
+  units.filter(u => u.bot && !u.isPlayer && isHost).forEach((u, i) => setTimeout(() => { if (state === 'end') { const m = MAP_LIST[Math.floor(Math.random() * MAP_LIST.length)].id; votes[m]++; nsend({ t: 'vote', m }); showVotes(); } }, 600 + i * 700 + Math.random() * 800));
   voteT = 14; $('endov').hidden = false; $('dead').hidden = true; showVotes();
 }
 function showVotes() {
@@ -919,10 +1068,11 @@ function showVotes() {
 function nextMap() {
   const max = Math.max(...Object.values(votes));
   const top = MAP_LIST.filter(m => votes[m.id] === max);
-  $('endov').hidden = true;
-  loadMap(top[Math.floor(Math.random() * top.length)].id);
+  if (!isHost) return;
+  const id = top[Math.floor(Math.random() * top.length)].id;
+  nsend({ t: 'map', id }); $('endov').hidden = true; loadMap(id);
 }
-$('stay').onclick = () => { sfx.ui(); nextMap(); };
+$('stay').onclick = () => { sfx.ui(); if (isHost) nextMap(); else toast('عم نستنّى الكل يصوّت'); };
 $('home').onclick = () => { location.href = '../../'; };
 $('quit').onclick = () => { location.href = '../../'; };
 $('resume').onclick = () => setPause(false);
@@ -938,13 +1088,14 @@ $('vol').value = profile.settings?.sound ?? 0.8; $('vol').oninput = e => { setVo
 // ------------------------------------------------------------------ main loop
 function step(dt) {
   if (state === 'play') {
-    clock -= dt; if (clock <= 0) { clock = 0; endRound(); }
+    clock = Math.max(0, clock - dt); if (clock <= 0 && isHost) endRound();
     updateZone(dt);
   }
   if (state === 'end') { voteT -= dt; $('vt').textContent = Math.max(0, Math.ceil(voteT)); if (voteT <= 0 && !TEST) nextMap(); }
   const live = state === 'play';
   for (const u of units) {
     u.sayT = (u.sayT || 0) - dt; u.seenT = (u.seenT || 0) - dt;
+    if (u.remote) { follow(u, dt); continue; }
     if (!u.alive) {
       if (live) { u.respawn -= dt; if (u.respawn <= 0) spawn(u); }
       if (u.isPlayer && !TEST) $('rsp').textContent = Math.max(1, Math.ceil(u.respawn));
@@ -967,9 +1118,10 @@ function step(dt) {
     animate(u, dt);
   }
   // who can the player's team see (for name tags / minimap)
-  if (live && Math.random() < 0.25) for (const e of units) if (e.alive && e.team === 'B') for (const a of units) if (a.alive && a.team === 'A' && a.pos.distanceTo(e.pos) < 60 && visible(a, e)) { e.seenT = 1.2; break; }
+  if (live && Math.random() < 0.25) for (const e of units) if (e.alive && e.team !== ME()) for (const a of units) if (a.alive && a.team === ME() && a.pos.distanceTo(e.pos) < 60 && visible(a, e)) { e.seenT = 1.2; break; }
   updateProjs(dt); updateFalling(dt); updateDebris(dt); updateFx(dt);
   world.update(TEST ? 64 : 6);
+  netTick(dt);
 }
 // ghost cube for the hammer
 function updateGhost() {
@@ -983,7 +1135,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   let dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (!world) return;
-  if (!paused) step(dt);
+  if (!paused || net) step(dt);
   updateCamera(dt);
   // shadows follow the player
   const c = player ? player.pos : tmpV.set(world.sx / 2, 0, world.sz / 2);
@@ -1005,7 +1157,12 @@ function frame(now) {
 
 // ------------------------------------------------------------------ start
 makeIcons();
-await loadMap(mapId);
+const hello = await connect();
+if (hello) {
+  myId = hello.id; myTeam = hello.team; isHost = hello.host === myId; roomCode = hello.room; mapId = hello.map;
+  for (const pp of hello.players) peers.set(pp.id, pp);
+}
+await loadMap(mapId, hello ? hello.edits : []);
 if (TEST) {
   // fast-forward the fight so screenshots show a real match in progress
   const secs = +(Q.get('test') || 25);

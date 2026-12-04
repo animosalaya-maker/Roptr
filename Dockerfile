@@ -1,13 +1,19 @@
-# Serves the Roptır web app (PWA) as static files. The game server will join it later.
-FROM nginx:1.27-alpine
-COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
-COPY index.html manifest.webmanifest sw.js /usr/share/nginx/html/
-COPY core /usr/share/nginx/html/core
-COPY engine /usr/share/nginx/html/engine
-COPY games /usr/share/nginx/html/games
-COPY worlds /usr/share/nginx/html/worlds
-COPY locker /usr/share/nginx/html/locker
-COPY lib /usr/share/nginx/html/lib
-COPY icons /usr/share/nginx/html/icons
-COPY assets /usr/share/nginx/html/assets
-EXPOSE 80
+# Roptır: one container that serves the app and runs the online game rooms.
+FROM node:22-alpine
+WORKDIR /app
+COPY server/package.json server/package-lock.json* server/
+RUN cd server && npm install --omit=dev --no-audit --no-fund
+COPY server/server.js server/
+COPY index.html manifest.webmanifest sw.js ./
+COPY core core
+COPY engine engine
+COPY games games
+COPY worlds worlds
+COPY locker locker
+COPY lib lib
+COPY icons icons
+COPY assets assets
+ENV PORT=8080
+EXPOSE 8080
+USER node
+CMD ["node", "server/server.js"]
