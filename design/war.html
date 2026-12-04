@@ -202,7 +202,6 @@ const e1 = put(soldier({ team: B, pose: 'aim', skin: '#D9A882' }), 11.5, 6, -19,
 const e2 = put(soldier({ team: B, pose: 'run', skin: '#B88462' }), 2.5, 0, -33.5, 0.3); hold(e2, 'launcher', B, 0.9); tags.push({ o: e2, n: 'ماهر', c: 'b', hp: 35, dmg: '-24' });
 const e3 = put(soldier({ team: B, pose: 'aim', skin: '#C99472' }), -4, 0, -37.5, 0.1); hold(e3, 'blaster', B, 0.9); tags.push({ o: e3, n: 'نور', c: 'b', hp: 80 });
 put(jeep(B), 17, 0, -4, -1.9);
-const hp = put(heli(A), -16, 14.5, -34, -2.3); tags.push({ o: hp, n: 'سامر', c: 'a', hp: 90, y: -3.2 });
 
 // energy tracers
 const tracer = (a, b, color) => { a = new THREE.Vector3(...a); b = new THREE.Vector3(...b);
@@ -252,7 +251,7 @@ mc.fillStyle = '#3E5A5C'; mc.fillRect(-6, -46, 20, 10);
 mc.fillStyle = '#8A3E24'; mc.fillRect(10, -22, 9, 8); mc.fillRect(14, -12, 6, 3);
 mc.strokeStyle = '#FF7A33'; mc.lineWidth = 0.8; mc.strokeRect(-6, -46, 20, 10);
 mc.fillStyle = '#3DA5FF'; for (const [x, z] of [[11.5, -19], [2.5, -33.5], [-4, -37.5], [17, -4]]) mc.fillRect(x - 1.3, z - 1.3, 2.6, 2.6);
-mc.fillStyle = '#FF7A33'; for (const [x, z] of [[5.6, -8.2], [-16, -34]]) mc.fillRect(x - 1.3, z - 1.3, 2.6, 2.6);
+mc.fillStyle = '#FF7A33'; for (const [x, z] of [[5.6, -8.2]]) mc.fillRect(x - 1.3, z - 1.3, 2.6, 2.6);
 mc.fillStyle = '#EDEAE3'; mc.beginPath(); mc.moveTo(1, -3); mc.lineTo(3.4, 3); mc.lineTo(-1.4, 3); mc.closePath(); mc.fill();
 mc.restore();
 
