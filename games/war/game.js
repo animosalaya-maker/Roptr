@@ -585,7 +585,7 @@ const lerpAngle = (a, b, t) => a + angDiff(a, b) * t;
 
 // ------------------------------------------------------------------ input
 const touch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-if (!touch || TEST) document.body.classList.add('notouch');
+if (!touch || TEST) document.body.classList.add('notouch'); else document.body.classList.add('touchmode');
 const input = { f: 0, s: 0, jump: false, fire: false, crouch: false, zoom: false, keys: {} };
 let sens = profile.settings?.sensitivity ?? 1;
 function look(dx, dy, k) {

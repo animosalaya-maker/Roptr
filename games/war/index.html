@@ -115,6 +115,13 @@ html,body{background:#000;touch-action:none;overscroll-behavior:none}
 .vc .m{margin:0 8px 6px;font-size:10.5px;color:var(--dim);font-weight:700}
 .vc .n{position:absolute;bottom:6px;left:8px;font-size:20px;font-weight:900}
 .rot{display:none}
+/* health under the minimap on every screen */
+.vit{top:120px;left:10px;bottom:auto;width:104px;box-sizing:border-box}
+/* phones: ammo sits above the weapon bar, smaller slots, hints higher */
+.touchmode .ammo{bottom:58px;right:auto;left:50%;transform:translateX(-50%);text-align:center;display:flex;align-items:baseline;gap:6px}
+.touchmode .ammo b{font-size:22px}.touchmode .ammo div{font-size:10px}
+.touchmode .hint{bottom:92px}
+@media (max-height:420px){.slot{width:50px;height:38px}.slot img{width:46px;height:34px}.hot{bottom:8px}.joy{width:96px;height:96px;left:22px;bottom:14px}.joy i{left:25px;top:25px}}
 .clean .hud,.clean #vign{display:none}
 @media (orientation:portrait){.rot{display:flex;position:fixed;inset:0;z-index:50;background:#10162B;align-items:center;justify-content:center;flex-direction:column;gap:12px;font-size:16px;font-weight:900}}
 </style>
