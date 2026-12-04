@@ -714,11 +714,12 @@ function hud() {
 function refreshAmmo() {
   if (!player) return;
   const v = player.inVeh;
-  if (v) { $('mag').textContent = Math.max(0, v.hp | 0); $('resv').textContent = ' / ' + (v.kind === 'jeep' ? 300 : 400); $('wname').textContent = v.kind === 'heli' ? 'هليكوبتر · صواريخ' : 'جيب'; return; }
+  if (v && isDriver(player)) { $('mag').textContent = Math.max(0, v.hp | 0); $('resv').textContent = ' / ' + (v.kind === 'jeep' ? 300 : 400); $('wname').textContent = v.kind === 'heli' ? 'هليكوبتر · صواريخ' : 'جيب'; return; }
   const k = weapon(player), W = WEAPONS[k], a = player.ammo[k];
   $('mag').textContent = a.mag; $('resv').textContent = W.build ? ' مكعّب' : ' / ' + a.res;
   $('wname').innerHTML = player.reloadT > 0 ? '<span class="rl">عم يعبّي...</span>' : W.name;
   $('hint').textContent = W.build ? 'صوّب على حيط أو أرض وكبّس · بتحط مكعّب' : k === 'charge' ? 'ارميها عالحيط · بتنفجر بعد ثانيتين' : k === 'longshot' ? (touch ? '' : 'الزر اليمين للتقريب') : '';
+  if (v && !touch) $('hint').textContent = 'E لتنزل · إنت قاعد ورا: صوّب وطخّ';
 }
 let icons = {};
 function makeIcons() {
@@ -829,7 +830,7 @@ function updateCamera(dt) {
   const zoom = u.zoom, h = u.crouch ? CROUCH_H : HEIGHT;
   const pivot = new THREE.Vector3(u.pos.x, u.pos.y + h - 0.15 + u.camLift, u.pos.z);
   const dir = aimDir(u), right = new THREE.Vector3(Math.cos(u.yaw), 0, -Math.sin(u.yaw)).negate();
-  const back = u.inVeh ? (u.inVeh.kind === 'heli' ? 10 : 6.5) : zoom ? 1.4 : 3.4, side = zoom ? 0.55 : 0.85;
+  const back = isDriver(u) ? (u.inVeh.kind === 'heli' ? 10 : 6.5) : zoom ? 1.4 : 3.4, side = zoom ? 0.55 : 0.85;
   const shoulder = pivot.clone().addScaledVector(right, side);
   let want = shoulder.clone().addScaledVector(dir, -back).add(new THREE.Vector3(0, 0.25, 0));
   // keep the camera out of walls
@@ -923,12 +924,16 @@ function vcollide(x, y, z, R = VR, H = VH) {
     if (world.blocks(xx, yy, zz)) return { x: xx, y: yy, z: zz };
   return null;
 }
-function nearVehicle(u) { return vehicles.find(v => !v.dead && !v.driver && v.pos.distanceTo(u.pos) < (v.kind === 'heli' ? 4.2 : 3.4)); }
+// a free seat near this unit: the driver's seat, or the jeep's back seat when someone is driving
+function nearVehicle(u) { return vehicles.find(v => !v.dead && (!v.driver || (v.kind === 'jeep' && !v.pass && v.team === u.team)) && v.pos.distanceTo(u.pos) < (v.kind === 'heli' ? 4.2 : 3.4)); }
+const isDriver = u => !!u?.inVeh && u.inVeh.driver === u;
+function leaveSeat(u) { const v = u.inVeh; if (!v) return; if (v.driver === u) v.driver = null; if (v.pass === u) v.pass = null; u.inVeh = null; }
 function enterExit(u) {
   if (!u || !u.alive) return;
-  if (u.inVeh) { const v = u.inVeh; v.driver = null; u.inVeh = null; u.pos.set(v.pos.x + Math.cos(v.yaw) * 2.6, findStand(v.pos.x + Math.cos(v.yaw) * 2.6, v.pos.z - Math.sin(v.yaw) * 2.6), v.pos.z - Math.sin(v.yaw) * 2.6); if (v.kind === 'heli' && v.pos.y - u.pos.y > 4) u.prot = 0; u.crouch = false; vehSend(v); sfx.ui(); return; }
+  if (u.inVeh) { const v = u.inVeh, was = isDriver(u); leaveSeat(u); u.pos.set(v.pos.x + Math.cos(v.yaw) * 2.6, findStand(v.pos.x + Math.cos(v.yaw) * 2.6, v.pos.z - Math.sin(v.yaw) * 2.6), v.pos.z - Math.sin(v.yaw) * 2.6); if (v.kind === 'heli' && v.pos.y - u.pos.y > 4) u.prot = 0; u.crouch = false; if (was) vehSend(v); sfx.ui(); return; }
   const v = nearVehicle(u); if (!v) return;
   if (v.team !== u.team) { toast('هاي سيارة الفريق التاني'); return; }
+  if (v.driver) { v.pass = u; u.inVeh = v; u.crouch = false; if (u.isPlayer) toast('قعدت ورا · صوّب وطخّ وصاحبك بسوق'); sfx.ui(); return; }
   v.driver = u; u.inVeh = v; vehSend(v); sfx.ui();
 }
 function driveVehicle(v, thr, steer, dt) {
@@ -961,7 +966,7 @@ function driveVehicle(v, thr, steer, dt) {
   if (v.pos.y < -8) v.hp = 0;
   // run people over
   if (Math.abs(v.speed) > 6) for (const u of units) {
-    if (!u.alive || u.inVeh || u.team === v.team) continue;
+    if (!u.alive || u.inVeh || u.team === v.team) continue;   // riders are safe from their own jeep
     if (Math.hypot(u.pos.x - v.pos.x, u.pos.z - v.pos.z) < VR + 0.5 && Math.abs(u.pos.y - v.pos.y) < 1.6) damage(u, Math.abs(v.speed) * 6, v.driver, 'jeep');
   }
 }
@@ -1021,11 +1026,14 @@ function updateVehicles(dt) {
     else v.mesh.rotation.z = Math.sin(performance.now() / 90) * Math.min(0.02, Math.abs(v.speed) * 0.002);
     // driver sits in the seat
     const d = v.driver;
+    const ps = v.pass;
+    if (ps) { if (!ps.alive || v.driver == null) leaveSeat(ps); else if (!ps.remote) { ps.pos.set(v.pos.x - Math.sin(v.yaw) * 1.05, v.pos.y + 0.45, v.pos.z - Math.cos(v.yaw) * 1.05); ps.vel.set(0, 0, 0); ps.onGround = true; ps.crouch = true; } }
     if (d) { if (v.kind === 'heli') d.pos.set(v.pos.x + Math.sin(v.yaw) * 1.3, v.pos.y + 0.75, v.pos.z + Math.cos(v.yaw) * 1.3); else d.pos.set(v.pos.x + Math.cos(v.yaw) * 0.42, v.pos.y + 0.45, v.pos.z - Math.sin(v.yaw) * 0.42); d.vel.set(0, 0, 0); d.crouch = true; d.onGround = true; if (!d.alive) { v.driver = null; d.inVeh = null; } }
   }
 }
 function wreck(v, mine) {
   const d = v.driver; v.driver = null; if (d) d.inVeh = null;
+  if (v.pass) leaveSeat(v.pass);
   v.dead = v.kind === 'heli' ? 30 : 15; v.mesh.visible = false;
   const p = v.pos.clone().add(new THREE.Vector3(0, 1, 0));
   spawnDebris(p.x, p.y, p.z, v.kind === 'heli' ? '#3E4436' : '#4A5038', 18, 8, 0.5, 2); spawnDebris(p.x, p.y, p.z, '#1A1A1A', 8, 7, 0.45, 2);
@@ -1037,6 +1045,8 @@ function vehRecv(m) {
   if (vehMine(v) && !(m.d && m.d !== v.driver?.id)) { if (!(m.dead && !v.dead)) return; }
   const d = m.d ? byId(m.d) : null;
   if (v.driver && v.driver !== d) v.driver.inVeh = null;
+  if (d && d.inVeh && d.inVeh !== v) leaveSeat(d);
+  if (d && v.pass === d) v.pass = null;
   v.driver = d; if (d) d.inVeh = v;
   if (!v.net) v.net = { p: new THREE.Vector3(...m.p), yaw: m.yaw };
   v.net.p.set(...m.p); v.net.yaw = m.yaw; v.hp = m.hp;
@@ -1072,7 +1082,7 @@ function goOffline() {
   for (const u of [...units]) if (u.remote) { if (u.id.startsWith('b')) { u.remote = false; u.bot = true; if (!u.alive) u.respawn = 1; } else removeUnit(u); }
   fillBots(); showRoom();
 }
-function removeUnit(u) { if (u.inVeh) { u.inVeh.driver = null; u.inVeh = null; } scene.remove(u.root); u.tag?.remove(); units = units.filter(v => v !== u); }
+function removeUnit(u) { leaveSeat(u); scene.remove(u.root); u.tag?.remove(); units = units.filter(v => v !== u); }
 // keep 5 on each side: real players first, bots fill the rest (host only)
 function fillBots() {
   for (const t of ['A', 'B']) {
@@ -1091,9 +1101,11 @@ function replay(edits) {
     else if (e.t === 'put') world.set(e.x, e.y, e.z, B.BUILT);
   }
 }
-const pack = u => [u.id, u.team, ...v3(u.pos), +u.yaw.toFixed(3), +u.pitch.toFixed(3), u.crouch ? 1 : 0, ORDER.indexOf(weapon(u)), u.alive ? 1 : 0, Math.max(0, u.hp | 0)];
+const pack = u => [u.id, u.team, ...v3(u.pos), +u.yaw.toFixed(3), +u.pitch.toFixed(3), u.crouch ? 1 : 0, ORDER.indexOf(weapon(u)), u.alive ? 1 : 0, Math.max(0, u.hp | 0), u.inVeh && !isDriver(u) ? u.inVeh.id : 0];
 function applyState(u, a) {
-  const [, , x, y, z, yaw, pitch, cr, wi, alive, hp] = a;
+  const [, , x, y, z, yaw, pitch, cr, wi, alive, hp, seat] = a;
+  if (seat && u.inVeh?.id !== seat) { const v = vehicles.find(q => q.id === seat); if (v && !v.pass) { leaveSeat(u); v.pass = u; u.inVeh = v; } }
+  if (!seat && u.inVeh && !isDriver(u)) leaveSeat(u);
   if (!u.net) { u.net = { p: new THREE.Vector3(x, y, z), yaw, pitch }; u.pos.set(x, y, z); }
   if (alive && !u.alive) { u.alive = true; u.root.visible = true; u.pos.set(x, y, z); }
   if (!alive && u.alive) { u.alive = false; u.root.visible = false; }
@@ -1321,7 +1333,7 @@ function step(dt) {
       u.zoom = input.zoom || (touch && WEAPONS[weapon(u)].zoom && input.fire === false && false);
     }
     if (!u.inVeh) moveUnit(u, wish, jump, dt);
-    if (fireNow && live && !u.inVeh) fire(u);
+    if (fireNow && live && !isDriver(u)) fire(u);
     animate(u, dt);
   }
   // who can the player's team see (for name tags / minimap)
@@ -1353,7 +1365,7 @@ function frame(now) {
   { // get in / out of a jeep
     const can = player && player.alive && state === 'play' && (player.inVeh || nearVehicle(player)?.team === player.team);
     $('vehb').style.display = can ? '' : 'none'; $('vehb').classList.toggle('in', !!player?.inVeh);
-    if (can && !touch) $('hint').textContent = player.inVeh ? (player.inVeh.kind === 'heli' ? 'E لتنزل · W/S قدّام وورا · A/D لفّ · Space لفوق · C لتحت · كبسة الماوس صواريخ' : 'E لتنزل · W/S سرعة · A/D لفّ · دعوس عالحيط لتكسرو') : (nearVehicle(player)?.kind === 'heli' ? 'كبّس E لتركب الهليكوبتر' : 'كبّس E لتركب السيارة');
+    if (can && !touch) $('hint').textContent = player.inVeh && !isDriver(player) ? 'E لتنزل · إنت قاعد ورا: صوّب وطخّ' : player.inVeh ? (player.inVeh.kind === 'heli' ? 'E لتنزل · W/S قدّام وورا · A/D لفّ · Space لفوق · C لتحت · كبسة الماوس صواريخ' : 'E لتنزل · W/S سرعة · A/D لفّ · دعوس عالحيط لتكسرو') : (nearVehicle(player)?.kind === 'heli' ? 'كبّس E لتركب الهليكوبتر' : nearVehicle(player)?.driver ? 'كبّس E لتقعد ورا' : 'كبّس E لتركب السيارة');
     else if (!can && /^(كبّس E|E لتنزل)/.test($('hint').textContent)) refreshAmmo();
   }
   if ((mapImgT -= dt) <= 0) { mapImgT = 2.5; drawMapImage(); }
@@ -1390,4 +1402,4 @@ if (TEST) {
 }
 requestAnimationFrame(frame);
 setTimeout(() => document.body.dataset.ready = 1, TEST ? 600 : 300);
-window.__game = { get units() { return units; }, get vehicles() { return vehicles; }, get player() { return player; }, enterExit, input, get score() { return score; }, get world() { return world; }, step, endRound };
+window.__game = { get units() { return units; }, get vehicles() { return vehicles; }, get player() { return player; }, enterExit, input, get score() { return score; }, get world() { return world; }, step, endRound, camera, get state() { return state; } };
