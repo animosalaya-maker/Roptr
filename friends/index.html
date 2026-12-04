@@ -32,7 +32,7 @@ input{flex:1;min-width:0;height:36px;border-radius:8px;border:1px solid var(--ed
 .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);font-size:13px;font-weight:900;padding:6px 14px;background:#0B0E14E0;border:1px solid var(--edge);border-radius:8px;opacity:0;transition:opacity .2s}
 .toast.on{opacity:1}
 .tabs{display:flex;gap:4px;margin-inline-start:12px}.tabs button{height:32px;padding:0 12px;border-radius:8px;background:#FFFFFF10;font-weight:900;font-size:13px;color:var(--txt)}.tabs button.on{background:var(--a);color:#10162B}
-.rk{width:30px;text-align:center;font-weight:900;font-size:16px;color:var(--dim)}.rk.g{color:var(--gold)}.fr.me{outline:2px solid var(--a)}
+.rk{width:30px;text-align:center;font-weight:900;font-size:16px;color:var(--dim)}.rk.gold{color:var(--gold)}.fr.me{outline:2px solid var(--a)}
 </style>
 </head>
 <body>
@@ -81,7 +81,7 @@ let view = 'friends';
 async function top() {
   try {
     const { top } = await api('top');
-    $('list').innerHTML = top.length ? top.map((p, i) => `<div class="fr${p.me ? ' me' : ''}"><div class="rk${i < 3 ? ' g' : ''} num">${i + 1}</div>
+    $('list').innerHTML = top.length ? top.map((p, i) => `<div class="fr${p.me ? ' me' : ''}"><div class="rk${i < 3 ? ' gold' : ''} num">${i + 1}</div>
       <div class="g"><b>${esc(p.name)} <span class="num" style="font-size:11px;color:var(--gold)">مستوى ${p.level}</span></b><small>${p.wins} فوز · ${p.kills} إقصاء</small></div></div>`).join('')
       : '<div class="empty">لسّا ما في لاعبين.</div>';
   } catch (e) { $('list').innerHTML = '<div class="empty">ما في اتصال بالسيرفر هلّق.</div>'; }
