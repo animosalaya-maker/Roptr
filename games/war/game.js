@@ -332,6 +332,7 @@ function fire(u) {
   if (W.build) return useHammer(u);
   if (a.mag <= 0) { if (a.res > 0) startReload(u); else if (u.isPlayer) { sfx.empty(); u.cool = 0.3; } return; }
   a.mag--; u.cool = W.rate; u.kick = 1;
+  if (u === player) { recoil = Math.min(0.09, recoil + (KICK[k] || 0.01)); crossPulse(); }
   // where the shot goes: from the camera for the player (what you see is what you hit), from the eyes for bots
   let o, d;
   if (u.isPlayer && !TEST) { d = camera.getWorldDirection(new THREE.Vector3()); o = camera.position.clone(); o.addScaledVector(d, Math.max(0, tmpV.copy(eye(u)).sub(o).dot(d))); }
@@ -856,6 +857,10 @@ function drawMinimap() {
 }
 
 // ------------------------------------------------------------------ camera
+const KICK = { blaster: 0.008, launcher: 0.05, charge: 0.02, longshot: 0.06 };
+let recoil = 0;
+const crossEl = document.getElementById('cross');
+function crossPulse() { if (!crossEl) return; crossEl.classList.remove('pulse'); void crossEl.offsetWidth; crossEl.classList.add('pulse'); }
 let shakeA = 0, deadCam = null, camPos = new THREE.Vector3(), camInit = false;
 function shake(p, k) { shakeA = Math.max(shakeA, k * near(p)); }
 function near(p) { const d = camera.position.distanceTo(p); return Math.max(0.08, Math.min(1, 1 - d / 80)); }
@@ -887,7 +892,8 @@ function updateCamera(dt) {
   camPos.lerp(want, Math.min(1, dt * 22));
   camera.position.copy(camPos);
   const fov = zoom ? (weapon(u) === 'longshot' ? 28 : 52) : 70; camera.fov += (fov - camera.fov) * Math.min(1, dt * 12); camera.updateProjectionMatrix();
-  camera.lookAt(camPos.clone().addScaledVector(dir, 50));
+  camera.lookAt(camPos.clone().addScaledVector(dir, 50).add(tmpV.set(0, recoil * 50, 0)));
+  recoil *= Math.max(0, 1 - dt * 14);
   if (shakeA > 0.01) { camera.position.x += (Math.random() - 0.5) * shakeA * 0.4; camera.position.y += (Math.random() - 0.5) * shakeA * 0.4; shakeA *= Math.max(0, 1 - dt * 8); }
   for (const v of units) v.root.visible = v.alive && (v === u ? camPos.distanceTo(pivot) > 0.8 : camPos.distanceTo(tmpV.set(v.pos.x, v.pos.y + 1, v.pos.z)) > 1.6);
 }
