@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Roptır · روبتر</title>
+<meta name="description" content="ألعاب مكعّبات أونلاين: ابنِ، اهدم، اربح.">
+<meta name="theme-color" content="#10162B">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-512.png">
+<link rel="stylesheet" href="core/ui.css">
+<style>
+a{color:inherit;text-decoration:none}
+.di{font-style:normal;display:inline-block;clip-path:inset(34% 0 0 0)}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block}
+.shade{position:fixed;inset:0;pointer-events:none;background:linear-gradient(90deg,#0B0E1499 0,transparent 32%,transparent 62%,#0B0E14B0 100%)}
+/* right column: main menu */
+.menu{position:fixed;top:60px;right:12px;display:flex;flex-direction:column;gap:6px;width:168px}
+.mi{display:flex;align-items:center;gap:10px;height:46px;padding:0 12px;font-size:15px;font-weight:900;text-align:right}
+.mi svg{flex:none}
+.mi small{margin-inline-start:auto;font-size:10px;font-weight:700;color:var(--dim)}
+.mi.hot small{color:#10162B;background:var(--a);border-radius:5px;padding:0 6px}
+/* left: play card */
+.play{position:fixed;left:12px;bottom:12px;width:290px;overflow:hidden}
+.play .img{height:118px;background:url(assets/thumbs/war-dock.png) 50% 55%/cover;position:relative}
+.play .img:after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 40%,#0B0E14EE)}
+.play .tt{position:absolute;bottom:6px;right:10px;z-index:1}
+.play .tt b{font-size:17px;font-weight:900;display:block;line-height:1.2}
+.play .tt span{font-size:11px;font-weight:700;color:var(--dim);display:flex;align-items:center;gap:5px}
+.dot{width:7px;height:7px;border-radius:50%;background:#4BD37B;display:inline-block}
+.go{display:flex;gap:6px;padding:8px}
+.go .big{flex:1;height:46px;border-radius:8px;background:var(--a);color:#10162B;font-size:20px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 3px 0 #B4501C}
+.go .sm{width:56px;height:46px;border-radius:8px;background:#FFFFFF14;font-size:10px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+/* bottom middle: friends online */
+.friends{position:fixed;bottom:12px;right:192px;left:314px;display:flex;gap:6px;align-items:flex-end;justify-content:flex-start}
+.fr{display:flex;align-items:center;gap:7px;padding:5px 6px 5px 8px;font-size:11.5px;font-weight:700}
+.fr .av{width:28px;height:28px;border-radius:6px;background:#2A2D2A;display:flex;align-items:center;justify-content:center;position:relative}
+.fr .av:after{content:"";position:absolute;bottom:-2px;left:-2px;width:9px;height:9px;border-radius:50%;background:#4BD37B;border:2px solid #0B0E14}
+.fr small{white-space:nowrap;display:block;font-size:9.5px;color:var(--dim)}
+.fr button{height:26px;padding:0 9px;border-radius:6px;background:var(--b);color:#0B0E14;font-size:11px;font-weight:900}
+/* daily tasks chip under the name */
+.daily{position:fixed;top:60px;left:12px;width:190px;padding:8px 10px;font-size:11px;font-weight:700}
+.daily h4{margin:0 0 5px;font-size:12px;display:flex;justify-content:space-between}
+.daily h4 span{color:var(--gold)}
+.task{display:flex;align-items:center;gap:6px;margin-top:4px;color:var(--dim)}
+.task i{width:12px;height:12px;border-radius:3px;border:1.5px solid #FFFFFF55;flex:none}
+.task.ok i{background:var(--gem);border-color:var(--gem)}
+.task.ok{color:var(--txt);text-decoration:line-through;text-decoration-color:#FFFFFF55}
+.task b{margin-inline-start:auto;color:var(--gem);direction:ltr}
+.who{position:fixed;left:50%;top:58px;transform:translateX(-50%);text-align:center;pointer-events:none}
+.who b{font-size:16px;font-weight:900;text-shadow:0 2px 6px #0008}
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div class="shade"></div>
+
+<div class="topbar">
+  <div class="brand"><span id="mark"></span><b>Rop<span>t</span><i class="di">i</i>r</b></div>
+  <div class="chip p"><span class="lvl num" id="lv">1</span><div><div id="nm" style="line-height:1.1">ضيف</div><div class="xpbar"><i id="xp" style="width:0"></i></div></div></div>
+  <div class="grow"></div>
+  <div class="chip p gem"><svg width="16" height="16" viewBox="0 0 14 14"><path d="M7 1l5 4-5 8-5-8z" fill="#3FE0C5"/><path d="M7 1l2 4-2 8-2-8z" fill="#9FF3E4"/></svg><span class="num" id="gems">0</span></div>
+  <button class="ibtn p" aria-label="الإعدادات"><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="3" fill="none" stroke="#EDEAE3" stroke-width="2"/><path d="M9 1v3M9 14v3M1 9h3M14 9h3M3.3 3.3l2.1 2.1M12.6 12.6l2.1 2.1M3.3 14.7l2.1-2.1M12.6 5.4l2.1-2.1" stroke="#EDEAE3" stroke-width="2" stroke-linecap="round"/></svg></button>
+</div>
+
+<nav class="menu">
+  <a class="mi p hot" href="worlds/"><svg width="20" height="20" viewBox="0 0 20 20"><rect x="2" y="2" width="7" height="7" rx="1" fill="#FF7A33"/><rect x="11" y="2" width="7" height="7" rx="1" fill="#EDEAE3"/><rect x="2" y="11" width="7" height="7" rx="1" fill="#EDEAE3"/><rect x="11" y="11" width="7" height="7" rx="1" fill="#EDEAE3"/></svg>العوالم<small>جديد</small></a>
+  <a class="mi p"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M3 7h14l-1.5 10h-11z" fill="#EDEAE3"/><path d="M7 7V5a3 3 0 0 1 6 0v2" stroke="#EDEAE3" stroke-width="2" fill="none"/></svg>المتجر</a>
+  <a class="mi p"><svg width="20" height="20" viewBox="0 0 20 20"><rect x="2" y="7" width="13" height="5" rx="1" fill="#EDEAE3"/><rect x="15" y="6" width="3" height="7" fill="#FF7A33"/><rect x="5" y="12" width="3" height="5" fill="#EDEAE3"/></svg>العدّة</a>
+  <a class="mi p"><svg width="20" height="20" viewBox="0 0 20 20"><rect x="6" y="1" width="8" height="7" rx="1" fill="#EDEAE3"/><rect x="4" y="9" width="12" height="9" rx="1" fill="#EDEAE3"/><rect x="6" y="3" width="8" height="2" fill="#FF7A33"/></svg>الشخصية</a>
+  <a class="mi p"><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="7" cy="6" r="3.2" fill="#EDEAE3"/><circle cx="14" cy="7" r="2.6" fill="#EDEAE3"/><path d="M1 17c0-4 3-6 6-6s6 2 6 6zM12 17c0-2-.5-3.5-1.5-4.6 3 0 7 1 7 4.6z" fill="#EDEAE3"/></svg>الأصحاب<small id="fcount">3 أونلاين</small></a>
+</nav>
+
+<div class="daily p">
+  <h4>مهمّات اليوم <span>2/3</span></h4>
+  <div class="task ok"><i></i>العب جولتين<b>+10</b></div>
+  <div class="task ok"><i></i>ابنِ 20 بلوك<b>+10</b></div>
+  <div class="task"><i></i>اربح جولة مع صاحب<b>+25</b></div>
+</div>
+
+<div class="play p">
+  <div class="img"><div class="tt"><b>حرب المكعّبات</b><span><i class="dot"></i><span class="num" id="online">0</span> عم يلعبوا هلّق · 5 ضد 5</span></div></div>
+  <div class="go">
+    <button class="big" id="playbtn"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M4 2l12 7-12 7z" fill="#10162B"/></svg>العب</button>
+    <button class="sm"><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="6" cy="6" r="3" fill="#EDEAE3"/><circle cx="13" cy="7" r="2.4" fill="#EDEAE3"/><path d="M1 16c0-4 2.5-6 5-6s5 2 5 6zM11 16c0-2-.4-3.4-1.3-4.4 3 0 6.3 1 6.3 4.4z" fill="#EDEAE3"/></svg>مع صحابي</button>
+  </div>
+</div>
+
+<div class="friends" id="friends"></div>
+
+<script type="module">
+import * as THREE from './lib/three.module.min.js';
+import { soldier, tool, box, World } from './engine/parts.js';
+import { load, save, xpForLevel, fmt } from './core/profile.js';
+import { mark } from './design/logo.js';
+
+const demo = location.search.includes('demo');
+const me = load();
+if (demo) Object.assign(me, { name: 'محمود', level: 6, xp: 640, gems: 1240 });
+document.getElementById('mark').innerHTML = mark({ size: 34 });
+document.getElementById('nm').textContent = me.name;
+document.getElementById('lv').textContent = me.level;
+document.getElementById('xp').style.width = Math.round(me.xp / xpForLevel(me.level) * 100) + '%';
+document.getElementById('gems').textContent = fmt(me.gems);
+document.getElementById('online').textContent = fmt(demo ? 1284 : 0);
+
+// friends who are online (will come from the server; demo list for the mockup)
+const friends = demo ? [['سامر', 'بالحرب · الرصيف 9'], ['جود', 'بسباق العقبات'], ['ليث', 'بالقائمة']] : [];
+document.getElementById('friends').innerHTML = friends.map(([n, w], i) => `
+  <div class="fr p"><div class="av"><svg width="16" height="16"><rect x="3" y="2" width="10" height="6" fill="#C99472"/><rect x="2" y="1" width="12" height="3" fill="#2B2E28"/><rect x="3" y="4" width="10" height="2" fill="#151515"/><rect x="3" y="9" width="10" height="7" fill="#3B3F36"/></svg></div>
+  <div>${n}<small>${w}</small></div>${i < 2 ? '<button>الحق</button>' : ''}</div>`).join('');
+document.getElementById('fcount').textContent = (friends.length || 0) + ' أونلاين';
+
+// ---------- 3D stage: your character on a platform in the dock yard ----------
+const cv = document.getElementById('stage'), W = innerWidth, H = innerHeight;
+const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
+r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.setSize(W, H, false);
+r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+{ // sky
+  const g = new THREE.SphereGeometry(300, 24, 12), p = g.attributes.position, col = [];
+  const top = new THREE.Color('#3F86D8'), mid = new THREE.Color('#A6D0F2'), low = new THREE.Color('#E6F0F6');
+  for (let i = 0; i < p.count; i++) { const t = p.getY(i) / 300; const c = t > 0.06 ? mid.clone().lerp(top, Math.min(1, (t - 0.06) / 0.4)) : low.clone().lerp(mid, Math.max(0, (t + 0.04) / 0.1)); col.push(c.r, c.g, c.b); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  scene.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false })));
+}
+scene.fog = new THREE.Fog('#CFE2F0', 30, 120);
+scene.add(new THREE.HemisphereLight('#DDEBFF', '#6B6455', 1.5));
+const sun = new THREE.DirectionalLight('#FFF3E2', 2.6); sun.position.set(-7, 16, 18); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20 }); scene.add(sun);
+const ground = new THREE.Mesh(new THREE.BoxGeometry(300, 1, 300), new THREE.MeshStandardMaterial({ color: '#A8A49B', roughness: 0.9 }));
+ground.position.y = -0.5; ground.receiveShadow = true; scene.add(ground);
+// round platform
+const plat = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.4, 0.4, 40), new THREE.MeshStandardMaterial({ color: '#2B3036', roughness: 0.5 }));
+plat.position.y = 0.2; plat.receiveShadow = plat.castShadow = true; scene.add(plat);
+const ring = new THREE.Mesh(new THREE.TorusGeometry(2.25, 0.05, 6, 60), new THREE.MeshBasicMaterial({ color: '#FF7A33' }));
+ring.rotation.x = Math.PI / 2; ring.position.y = 0.41; scene.add(ring);
+// backdrop: containers, sandbags, crane legs
+const w = new World(4);
+const cont = (x0, y0, z0, k, len = 6) => { for (let y = 0; y < 3; y++) for (let a = 0; a < 3; a++) for (let b = 0; b < len; b++) w.add(k, x0 + b, y0 + y + 0.5, z0 + a, 1, null, 0.04); };
+cont(-20, 0, -22, 'metal'); cont(-20, 3, -21, 'metal2'); cont(-12, 0, -24, 'metal3'); cont(8, 0, -22, 'metal2'); cont(11, 3, -22, 'metal'); cont(15, 0, -19, 'metal3');
+for (let x = -4; x <= 3; x++) for (let y = 0; y < 2; y++) w.add('sandbag', x - 5, y * 0.6 + 0.3, -9, 1, null, 0.05);
+for (const [x, z] of [[-24, -30], [-18, -30]]) for (let y = 0; y < 22; y++) w.add('steel', x, y + 0.5, z, 1, null, 0.02);
+for (let x = -26; x <= 4; x++) w.add('metal', x, 22.5, -30, 1.3, null, 0.02);
+w.build(scene);
+// the player
+const o = me.outfit, ch = soldier({ team: o.light, suit: o.suit, vest: o.vest, skin: o.skin, pose: 'idle' });
+ch.position.set(0, 0.4, 0); ch.rotation.y = -0.35; scene.add(ch);
+const t = tool('blaster', o.light); t.position.set(0.05, 1.55, -0.38); t.rotation.set(0, 0, 0.9); ch.add(t);   // on the back
+ch.userData.armR = ch.children.find(c => c.position.x > 0.4 && c.position.y > 1.7);
+const cam = new THREE.PerspectiveCamera(34, W / H, 0.1, 400);
+cam.position.set(0.6, 2.3, 8.2); cam.lookAt(-0.2, 1.45, 0);
+let t0 = performance.now();
+function frame(now) {
+  const s = (now - t0) / 1000;
+  ch.rotation.y = -0.35 + Math.sin(s * 0.5) * 0.12;
+  ch.position.y = 0.4 + Math.sin(s * 2) * 0.01;
+  r.render(scene, cam);
+  if (!demo) requestAnimationFrame(frame);
+}
+frame(t0);
+
+document.getElementById('playbtn').onclick = () => { location.href = 'games/war/'; };
+if ('serviceWorker' in navigator && !demo) navigator.serviceWorker.register('sw.js').catch(() => {});
+document.fonts.ready.then(() => document.body.dataset.ready = 1);
+</script>
+</body>
+</html>

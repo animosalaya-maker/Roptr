@@ -1,0 +1,24 @@
+// Roptır offline cache. Bump VERSION whenever a file in SHELL changes.
+// Shell files are cached at install; everything else is cached the first time it is used
+// (network first for pages so updates arrive quickly, cache first for the big static files).
+const VERSION = 'roptr-v1';
+const SHELL = ['./', './index.html', './manifest.webmanifest', './core/brand.css', './core/profile.js', './core/ui.css',
+  './engine/parts.js', './lib/three.module.min.js', './lib/addons/RoundedBoxGeometry.js',
+  './icons/icon-192.png', './icons/icon-512.png', './worlds/', './worlds/index.html',
+  './assets/fonts/cairo-arabic-700-normal.woff2', './assets/fonts/cairo-arabic-900-normal.woff2',
+  './assets/fonts/cairo-latin-700-normal.woff2', './assets/fonts/cairo-latin-900-normal.woff2',
+  './assets/fonts/lilita-one-latin-400-normal.woff2', './assets/fonts/lilita-one-latin-ext-400-normal.woff2'];
+const STATIC = /\.(js|woff2|png|jpg|webp|css)$/;
+self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys()
+  .then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== 'GET' || u.origin !== location.origin) return;   // game server, login etc. never cached
+  e.respondWith((async () => {
+    const c = await caches.open(VERSION), hit = await c.match(e.request);
+    if (hit && STATIC.test(u.pathname)) return hit;
+    try { const r = await fetch(e.request); if (r.ok) c.put(e.request, r.clone()); return r; }
+    catch (err) { return hit || c.match('./index.html'); }
+  })());
+});

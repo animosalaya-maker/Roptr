@@ -1,0 +1,87 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>html,body{margin:0;overflow:hidden}canvas{display:block}</style></head>
+<body><canvas id="c"></canvas>
+<script type="module">
+// Small preview scenes for world cards: design/scene.html?obby (rendered once, saved as thumbnails)
+import * as THREE from '../lib/three.module.min.js';
+import { World, soldier, tool, jeep, box, rng } from '../engine/parts.js';
+const W = innerWidth, H = innerHeight, R = rng(5), kind = location.search.slice(1) || 'obby';
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+r.setSize(W, H); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true;
+const scene = new THREE.Scene();
+const sky = (top, mid, low) => { const g = new THREE.SphereGeometry(300, 24, 12), p = g.attributes.position, col = []; const A = new THREE.Color(top), B = new THREE.Color(mid), C = new THREE.Color(low);
+  for (let i = 0; i < p.count; i++) { const t = p.getY(i) / 300; const c = t > 0.06 ? B.clone().lerp(A, Math.min(1, (t - 0.06) / 0.4)) : C.clone().lerp(B, Math.max(0, (t + 0.04) / 0.1)); col.push(c.r, c.g, c.b); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); scene.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false }))); };
+const light = (sunCol = '#FFF3E2', k = 2.6, pos = [-20, 40, 25], hemi = 1.4) => { scene.add(new THREE.HemisphereLight('#DDEBFF', '#6B6455', hemi));
+  const s = new THREE.DirectionalLight(sunCol, k); s.position.set(...pos); s.castShadow = true; s.shadow.mapSize.set(2048, 2048); Object.assign(s.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, far: 150 }); scene.add(s); };
+const plate = (x, y, z, w, h, d, c, rough = 0.8) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: c, roughness: rough })); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
+const cam = new THREE.PerspectiveCamera(50, W / H, 0.1, 600);
+const P = (o, x, y, z, ry = 0) => { o.position.set(x, o.position.y + y, z); o.rotation.y = ry; scene.add(o); return o; };
+const w = new World(9);
+
+if (kind === 'obby') {           // jump course in the sky
+  sky('#1F5FB8', '#6FAEE8', '#A9CFF0'); light('#FFF3E2', 2.8, [-20, 40, 25], 1.1); scene.fog = new THREE.Fog('#9CC6EC', 60, 220);
+  const steps = [[0, 0, 0], [3, 1, -4], [0, 2, -8], [-4, 3, -11], [-2, 4.5, -16], [3, 5.5, -19], [7, 7, -23], [4, 8, -28]];
+  steps.forEach(([x, y, z], i) => { plate(x, y, z, 2.6, 0.5, 2.6, i % 2 ? '#FF7A33' : '#E8E4D8', 0.5); if (i === 4) plate(x, y + 0.6, z, 0.4, 0.7, 2.6, '#C9452E', 0.5); });
+  plate(4, 9, -34, 6, 0.6, 6, '#2B3036', 0.5); plate(4, 11, -34, 0.3, 4, 0.3, '#EDEAE3'); plate(4.9, 12.5, -34, 1.6, 1, 0.1, '#FF7A33');
+  const s = P(soldier({ pose: 'run' }), -2, 5.3, -15.2, Math.PI + 0.6);
+    cam.position.set(6.5, 7.5, -4); cam.lookAt(-1, 4.5, -18);
+}
+if (kind === 'city') {           // role-play town: street, houses, car
+  sky('#3F86D8', '#A6D0F2', '#E6F0F6'); light(); scene.fog = new THREE.Fog('#CFE2F0', 40, 140);
+  plate(0, -0.5, -30, 200, 1, 200, '#6FA24F'); plate(0, -0.45, -30, 8, 1, 200, '#46484E'); plate(-6, -0.4, -30, 4, 1, 200, '#B9B4AA'); plate(6, -0.4, -30, 4, 1, 200, '#B9B4AA');
+  for (let z = -80; z < 20; z += 5) plate(0, 0.07, z, 0.3, 0.05, 2.4, '#E8E4D8');
+  const house = (x, z, w2, d, h, wall, roofC) => { plate(x, h / 2, z, w2, h, d, wall, 0.7); plate(x, h + 0.3, z, w2 + 0.6, 0.6, d + 0.6, roofC, 0.6);
+    for (let y = 1.5; y < h - 1; y += 3) for (let k = -w2 / 2 + 1.5; k < w2 / 2 - 1; k += 2.5) plate(x + k, y, z + d / 2 + 0.02, 1.2, 1.4, 0.1, '#7FB8DA', 0.2);
+    plate(x, 1.2, z + d / 2 + 0.03, 1.4, 2.4, 0.1, '#5A3E2A'); };
+  house(-14, -14, 10, 8, 7, '#E7DCC6', '#7A3B2E'); house(-14, -32, 10, 9, 12, '#A3523B', '#3E4148'); house(14, -16, 9, 8, 6, '#C9D3D9', '#4A5A6A'); house(15, -34, 11, 10, 15, '#D8A15A', '#3E4148');
+  P(jeep('#3DA5FF'), 2, 0, -12, Math.PI - 0.1); for (const [x, z] of [[-7, -6], [6.5, -20]]) { plate(x, 2, z, 0.3, 4, 0.3, '#2B3036'); plate(x, 4.2, z, 1.2, 0.3, 0.6, '#2B3036'); }
+  for (const [x, z, a] of [[-6, -9, 0.3], [6, -11, -2.6], [-5.6, -22, 1.2]]) P(soldier({ pose: 'run', team: '#FFFFFF', suit: ['#5A6A80', '#7A5A44', '#3E4A3A'][Math.floor(R() * 3)] }), x, 0, z, a);
+  cam.position.set(3, 6, 10); cam.lookAt(0, 3, -22);
+}
+if (kind === 'tycoon') {         // factory: conveyor with crates, machines, money stacks
+  sky('#3F86D8', '#A6D0F2', '#E6F0F6'); light(); scene.fog = new THREE.Fog('#CFE2F0', 40, 140);
+  plate(0, -0.5, -20, 200, 1, 200, '#A8A49B'); plate(0, -0.4, -10, 26, 1, 22, '#55585F', 0.6);
+  plate(-2, 0.6, -10, 16, 0.4, 2, '#2B3036', 0.4); for (let x = -9; x < 6; x += 1.2) plate(x, 0.82, -10, 0.15, 0.05, 2, '#6E747E', 0.3);
+  for (let x = -8; x < 5; x += 3) plate(x, 1.3, -10, 1, 1, 1, '#C98B4E', 0.7);
+  plate(-11, 2, -10, 4, 4, 4, '#4F7F86', 0.5); plate(-11, 4.5, -10, 2, 1, 2, '#FF7A33', 0.5); plate(8, 1.5, -10, 3, 3, 3, '#5F7347', 0.5); plate(8, 1.5, -8.45, 1.6, 1.6, 0.1, '#FFC93C', 0.4);
+  for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) plate(5 + i * 0.9, 0.3 + j * 0.42, -3, 0.8, 0.4, 0.5, '#3FE0C5', 0.4);
+  plate(-4, 3.5, -19, 18, 7, 0.6, '#C9D3D9'); for (let x = -11; x < 4; x += 3) plate(x, 4.5, -18.6, 2, 2, 0.1, '#7FB8DA', 0.2);
+  P(soldier({ pose: 'idle', team: '#FFC93C', suit: '#4A5A6A' }), 2, 0, -6, Math.PI + 0.3);
+  cam.position.set(8, 7, 6); cam.lookAt(-1, 1, -10);
+}
+if (kind === 'hide') {           // abandoned house at night, flashlight
+  sky('#0C1426', '#1C2A44', '#2C3A52'); scene.fog = new THREE.Fog('#141E30', 10, 60);
+  scene.add(new THREE.HemisphereLight('#6A7AA8', '#2A2A2A', 1.6));
+  const moon = new THREE.DirectionalLight('#9FB4E0', 0.8); moon.position.set(10, 20, 10); moon.castShadow = true; scene.add(moon);
+  plate(0, -0.5, -10, 100, 1, 100, '#2E3A2A'); plate(0, 0.05, -10, 14, 0.1, 12, '#5A4232', 0.7);
+  plate(-7, 3, -10, 0.5, 6, 12, '#6E6A60'); plate(0, 3, -16, 14, 6, 0.5, '#6E6A60'); plate(7, 3, -13, 0.5, 6, 6, '#6E6A60');
+  plate(-3, 1, -14.5, 4, 2, 1.5, '#4A3A30'); plate(4, 0.6, -12, 2, 1.2, 3, '#3A3E44'); plate(-5, 2.5, -15.5, 1.2, 1.6, 0.1, '#C9A85A', 0.3);
+  const fl = new THREE.SpotLight('#FFE6B0', 400, 30, 0.45, 0.5, 1.5); fl.position.set(3, 2, -4); fl.target.position.set(-3, 0.8, -14); fl.castShadow = true; scene.add(fl, fl.target);
+  P(soldier({ pose: 'aim', team: '#3DA5FF', suit: '#3A3E44' }), 3, 0, -4.5, Math.PI + 0.5);
+  const hid = P(soldier({ pose: 'crouch', team: '#FF7A33' }), -3.2, 0, -12.8, 0.3);
+  cam.position.set(6, 4, 4); cam.lookAt(-1, 1, -11);
+}
+if (kind === 'storm') {          // survival: island under a dark storm
+  sky('#2A3140', '#56606E', '#7A828C'); scene.fog = new THREE.Fog('#5A626C', 20, 90); light('#C9D3E0', 1.4, [-10, 30, 10], 1.0);
+  plate(0, -1, -20, 300, 1, 300, '#2E5A6E', 0.3); plate(0, -0.5, -18, 30, 1.2, 24, '#B5A27A'); plate(-2, 0.3, -20, 18, 1, 16, '#5E8F43');
+  for (const [x, z] of [[-7, -22], [5, -25], [-1, -14]]) { plate(x, 2.5, z, 0.6, 5, 0.6, '#6E5034'); plate(x, 5.2, z, 3, 1.2, 3, '#3E6A2E'); }
+  plate(3, 1.6, -17, 4, 2.2, 3, '#8A6440'); plate(3, 3, -17, 4.6, 0.4, 3.6, '#55585F');
+  for (let i = 0; i < 25; i++) { const m = plate((R() - 0.5) * 60, 14 + R() * 6, -20 - R() * 40, 6 + R() * 8, 2 + R() * 2, 6 + R() * 8, '#3A414C', 1); }
+  P(soldier({ pose: 'run', team: '#FF7A33' }), 0, 0.8, -12, Math.PI - 0.4); P(soldier({ pose: 'run', team: '#FF7A33', suit: '#4A5A6A' }), -2.5, 0.8, -13, Math.PI - 0.2);
+  const bolt = plate(12, 10, -40, 0.4, 20, 0.4, '#E6F0FF'); bolt.material = new THREE.MeshBasicMaterial({ color: '#E6F0FF' }); bolt.rotation.z = 0.2;
+  cam.position.set(4, 5, 4); cam.lookAt(-1, 2, -18);
+}
+if (kind === 'race') {           // desert race track
+  sky('#3F86D8', '#B9D8F0', '#F2E6D2'); light('#FFF0D8', 2.8); scene.fog = new THREE.Fog('#E8DCC8', 40, 160);
+  plate(0, -0.5, -40, 300, 1, 300, '#D9B98A');
+  const track = new THREE.Mesh(new THREE.TorusGeometry(26, 3.5, 4, 80), new THREE.MeshStandardMaterial({ color: '#46484E', roughness: 0.7 }));
+  track.rotation.x = Math.PI / 2; track.scale.z = 0.05; track.position.set(0, 0.02, -32); track.receiveShadow = true; scene.add(track);
+  for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; plate(Math.cos(a) * 30, 0.3, -32 + Math.sin(a) * 30, 1, 0.6, 1, i % 2 ? '#C9452E' : '#E8E4D8', 0.5); }
+  for (const [x, z, h] of [[-40, -70, 8], [30, -80, 12], [55, -50, 6]]) plate(x, h / 2, z, 10, h, 10, '#C29A66');
+  P(jeep('#FF7A33'), -4, 0, -6, Math.PI / 2 + 0.3); P(jeep('#3DA5FF'), -9, 0, -3, Math.PI / 2 + 0.5);
+  cam.position.set(8, 5, 6); cam.lookAt(-6, 1, -10);
+}
+r.render(scene, cam);
+document.body.dataset.ready = 1;
+</script></body></html>

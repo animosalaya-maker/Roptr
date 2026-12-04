@@ -1,0 +1,21 @@
+/* Shared app UI: dark, sharp, grown-up. Used by the home page, worlds page and menus. */
+@import url(brand.css);
+:root{--a:#FF7A33;--b:#3DA5FF;--panel:#0B0E14C4;--panel2:#141925E8;--edge:#FFFFFF1F;--txt:#EDEAE3;--dim:#EDEAE3A6}
+html,body{margin:0;height:100%;overflow:hidden;font-family:var(--ar);color:var(--txt);background:#10162B;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+.p{background:var(--panel);border:1px solid var(--edge);border-radius:8px;backdrop-filter:blur(4px)}
+.num{font-family:"Cairo";font-weight:900}
+/* top bar */
+.topbar{position:fixed;top:0;left:0;right:0;height:50px;display:flex;align-items:center;gap:8px;padding:0 12px;z-index:5}
+.brand{display:flex;align-items:center;gap:6px;direction:ltr}
+.brand b{font-family:"Lilita";font-size:24px;font-weight:400;letter-spacing:.5px}
+.brand b span{color:var(--a)}
+.chip{display:flex;align-items:center;gap:7px;height:34px;padding:0 10px;font-size:13px;font-weight:700}
+.lvl{width:24px;height:24px;border-radius:6px;background:var(--gold);color:#10162B;display:flex;align-items:center;justify-content:center;font-size:13px}
+.xpbar{width:70px;height:5px;background:#0006;border-radius:3px;overflow:hidden}.xpbar i{display:block;height:100%;background:var(--gold)}
+.gem{direction:ltr}
+.grow{flex:1}
+.ibtn{width:34px;height:34px;display:flex;align-items:center;justify-content:center}
+.back{width:38px;height:38px;display:flex;align-items:center;justify-content:center}

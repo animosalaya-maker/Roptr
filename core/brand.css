@@ -1,0 +1,31 @@
+/* Roptır brand: fonts and colours shared by every screen. */
+@font-face{font-family:"Cairo";font-weight:700;src:url(../assets/fonts/cairo-arabic-700-normal.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:"Cairo";font-weight:900;src:url(../assets/fonts/cairo-arabic-900-normal.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:"Cairo";font-weight:700;src:url(../assets/fonts/cairo-latin-700-normal.woff2) format("woff2");unicode-range:U+0000-00FF}
+@font-face{font-family:"Cairo";font-weight:900;src:url(../assets/fonts/cairo-latin-900-normal.woff2) format("woff2");unicode-range:U+0000-00FF}
+@font-face{font-family:"Lilita";src:url(../assets/fonts/lilita-one-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF}
+@font-face{font-family:"Lilita";src:url(../assets/fonts/lilita-one-latin-ext-400-normal.woff2) format("woff2");unicode-range:U+0100-024F}
+
+:root{
+  /* base */
+  --night:#10162B;      /* main background */
+  --night-2:#1A2342;    /* panels */
+  --night-3:#26315A;    /* raised panels */
+  --line:#34416F;
+  --ink:#F4F1EA;        /* main text */
+  --muted:#9AA4C7;
+  /* brand */
+  --ember:#FF6A2B;      /* Roptır orange, the signature colour */
+  --ember-d:#C9461A;
+  --ember-l:#FFA35C;
+  /* gems + good things */
+  --gem:#3FE0C5;        /* mint gem */
+  --gem-d:#1A9C8A;
+  /* teams */
+  --team-a:#FF6A2B;     /* Ember team */
+  --team-b:#3BA7FF;     /* Frost team */
+  --gold:#FFC93C;       /* XP / level */
+  --danger:#FF4D5E;
+  --display:"Lilita","Cairo",system-ui,sans-serif;
+  --ar:"Cairo",system-ui,sans-serif;
+}
