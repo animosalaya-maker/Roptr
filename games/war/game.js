@@ -76,7 +76,7 @@ function setSky(kind, map) {
   fill.position.set(-s.dir[0], 20, -s.dir[2]);
   // ground / sea outside the play area so the world does not end in the void
   drop(outside);
-  const sea = map.id === 'dock' || map.id === 'resort', col = sea ? '#2F6F8F' : map.theme === 'winter' ? '#D8DAD6' : map.theme === 'desert' ? '#D2B485' : map.id === 'towers' || map.id === 'refinery' || map.theme ? '#77736B' : '#5E8A48';
+  const sea = map.id === 'dock' || map.id === 'resort', col = sea ? '#2F6F8F' : map.theme === 'winter' ? '#D8DAD6' : map.theme === 'desert' || map.id === 'souk' ? '#D2B485' : map.id === 'site' ? '#7A6048' : map.id === 'towers' || map.id === 'refinery' || map.theme ? '#77736B' : '#5E8A48';
   outside = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.MeshStandardMaterial({ color: col, roughness: sea ? 0.3 : 0.95 }));
   outside.rotation.x = -Math.PI / 2; outside.position.set(map.w.sx / 2, sea ? 2.9 : 3.92, map.w.sz / 2); outside.receiveShadow = true;
   scene.add(outside);
@@ -837,7 +837,7 @@ function drawMapImage() {
 function drawMinimap() {
   if (!mapImg) return;
   const S = mapCv.width, k = S / world.sx;
-  mctx.save(); mctx.fillStyle = map.id === 'dock' ? '#2F6F8F' : map.id === 'towers' ? '#5E5B55' : '#4A6E3A'; mctx.fillRect(0, 0, S, S);
+  mctx.save(); mctx.fillStyle = map.id === 'dock' ? '#2F6F8F' : map.id === 'towers' ? '#5E5B55' : map.id === 'souk' ? '#B59A6E' : map.id === 'site' ? '#6E5640' : '#4A6E3A'; mctx.fillRect(0, 0, S, S);
   // the map turns with the player, "forward" is up
   mctx.translate(S / 2, S / 2); mctx.rotate(player ? player.yaw - Math.PI : 0); mctx.scale(1.6, 1.6);
   const px = player ? player.pos.x : world.sx / 2, pz = player ? player.pos.z : world.sz / 2;
