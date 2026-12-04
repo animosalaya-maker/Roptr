@@ -31,12 +31,14 @@ input{flex:1;min-width:0;height:36px;border-radius:8px;border:1px solid var(--ed
 .empty{text-align:center;color:var(--dim);font-weight:700;font-size:13px;padding:40px 10px;line-height:1.8}
 .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);font-size:13px;font-weight:900;padding:6px 14px;background:#0B0E14E0;border:1px solid var(--edge);border-radius:8px;opacity:0;transition:opacity .2s}
 .toast.on{opacity:1}
+.tabs{display:flex;gap:4px;margin-inline-start:12px}.tabs button{height:32px;padding:0 12px;border-radius:8px;background:#FFFFFF10;font-weight:900;font-size:13px;color:var(--txt)}.tabs button.on{background:var(--a);color:#10162B}
+.rk{width:30px;text-align:center;font-weight:900;font-size:16px;color:var(--dim)}.rk.g{color:var(--gold)}.fr.me{outline:2px solid var(--a)}
 </style>
 </head>
 <body>
 <div class="topbar">
   <a class="back p" href="../"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M5 2l6 6-6 6" stroke="#EDEAE3" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-  <h1>الأصحاب</h1><div class="grow"></div>
+  <h1>الأصحاب</h1><div class="tabs"><button class="on" data-v="friends">أصحابي</button><button data-v="top">الأقوى</button></div><div class="grow"></div>
   <button class="bt s" id="refresh">تحديث</button>
 </div>
 <div class="wrap">
@@ -53,7 +55,8 @@ import { load, sync, api } from '../core/profile.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let tt; const toast = t => { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 2200); };
-const NAMES = { dock: 'الرصيف 9', towers: 'مدينة الأبراج', valley: 'وادي الحصن' };
+const NAMES = { dock: 'الرصيف 9', towers: 'مدينة الأبراج', valley: 'وادي الحصن', resort: 'منتجع اللؤلؤ', refinery: 'المصفاة', airfield: 'المطار' };
+const mapName = id => NAMES[id] || (/^g\d+$/.test(id || '') ? 'خريطة جديدة' : '');
 const me = await sync(load());
 $('code').textContent = me.code || '— —';
 async function list() {
@@ -62,7 +65,7 @@ async function list() {
     friends.sort((a, b) => b.online - a.online);
     $('list').innerHTML = friends.length ? friends.map(f => `
       <div class="fr"><div class="av"><svg width="18" height="18"><rect x="4" y="3" width="10" height="6" fill="#C99472"/><rect x="3" y="2" width="12" height="3" fill="#2B2E28"/><rect x="4" y="5" width="10" height="2" fill="#151515"/><rect x="4" y="10" width="10" height="8" fill="#55604A"/></svg><i class="${f.online ? 'on' : ''}"></i></div>
-      <div class="g"><b>${esc(f.name)} <span class="num" style="font-size:11px;color:var(--gold)">مستوى ${f.level}</span></b><small>${f.online ? (f.room ? `عم يلعب · ${NAMES[f.map] || ''} · ${f.players}/10` : 'أونلاين') : 'مش أونلاين'}</small></div>
+      <div class="g"><b>${esc(f.name)} <span class="num" style="font-size:11px;color:var(--gold)">مستوى ${f.level}</span></b><small>${f.online ? (f.room ? `عم يلعب · ${mapName(f.map)} · ${f.players}/10` : 'أونلاين') : 'مش أونلاين'}</small></div>
       ${f.room ? `<a class="bt" href="../games/war/?room=${f.room}">الحق</a>` : ''}<button class="bt s" data-rm="${f.code}">شيل</button></div>`).join('')
       : '<div class="empty">لسّا ما عندك أصحاب.<br>ابعت كودك لصاحبك، أو ضيف كوده من هون.</div>';
   } catch (e) { $('list').innerHTML = '<div class="empty">ما في اتصال بالسيرفر هلّق.</div>'; }
@@ -73,13 +76,24 @@ async function add(code) {
 }
 $('addbt').onclick = () => { const c = $('add').value.trim().toUpperCase(); if (c.length >= 4) add(c); };
 $('list').onclick = async e => { const b = e.target.closest('[data-rm]'); if (b) { await api('friends/' + b.dataset.rm, 'DELETE').catch(() => {}); list(); } };
-$('refresh').onclick = list;
+// the strongest players on the server
+let view = 'friends';
+async function top() {
+  try {
+    const { top } = await api('top');
+    $('list').innerHTML = top.length ? top.map((p, i) => `<div class="fr${p.me ? ' me' : ''}"><div class="rk${i < 3 ? ' g' : ''} num">${i + 1}</div>
+      <div class="g"><b>${esc(p.name)} <span class="num" style="font-size:11px;color:var(--gold)">مستوى ${p.level}</span></b><small>${p.wins} فوز · ${p.kills} إقصاء</small></div></div>`).join('')
+      : '<div class="empty">لسّا ما في لاعبين.</div>';
+  } catch (e) { $('list').innerHTML = '<div class="empty">ما في اتصال بالسيرفر هلّق.</div>'; }
+}
+document.querySelector('.tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; view = b.dataset.v; for (const x of document.querySelectorAll('.tabs button')) x.classList.toggle('on', x === b); view === 'top' ? top() : list(); };
+$('refresh').onclick = () => view === 'top' ? top() : list();
 $('share').onclick = async () => {
   const url = new URL('../?add=' + me.code, location.href).href;
   try { if (navigator.share) await navigator.share({ title: 'Roptır', text: 'ضيفني على روبتر', url }); else { await navigator.clipboard.writeText(url); toast('انسخ الرابط'); } } catch (e) {}
 };
 const pre = new URLSearchParams(location.search).get('add'); if (pre) add(pre.toUpperCase());
-list(); setInterval(list, 15000);
+list(); setInterval(() => view === 'top' ? top() : list(), 15000);
 document.fonts.ready.then(() => setTimeout(() => document.body.dataset.ready = 1, 300));
 </script>
 </body>

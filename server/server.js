@@ -69,6 +69,7 @@ const json = (res, code, body) => { res.writeHead(code, { 'Content-Type': 'appli
 const readBody = req => new Promise((ok, bad) => { let b = ''; req.on('data', c => { b += c; if (b.length > 65536) { bad(new Error('big')); req.destroy(); } }); req.on('end', () => { try { ok(b ? JSON.parse(b) : {}); } catch (e) { ok({}); } }); });
 const BAD = /(كلب|حمار|زفت|خرا|سكس|fuck|shit|sex|bitch)/i;
 const safeName = n => { const v = clean(n, 14); return BAD.test(v) ? 'لاعب' : v; };
+let topCache = null;
 const hits = new Map();   // simple per-address limit for new accounts
 async function api(req, res, url) {
   const token = (req.headers.authorization || '').replace(/^Bearer /, '');
@@ -78,6 +79,11 @@ async function api(req, res, url) {
     const b = await readBody(req), p = acc.mergeProfile({ level: 1, xp: 0, gems: 0, wardrobe: ['field', 'urban', 'dark'] }, b.profile || {});
     const a = await acc.createGuest(safeName(b.name), p);
     return json(res, 200, { token: a.token, code: a.code, name: a.name, profile: a.profile });
+  }
+  if (url.pathname === '/api/top' && req.method === 'GET') {
+    if (!topCache || Date.now() - topCache.t > 60000) topCache = { t: Date.now(), list: await acc.top(30) };
+    const me = token ? await acc.byToken(token) : null;
+    return json(res, 200, { top: topCache.list.map(r => ({ name: r.name, level: r.level || 1, wins: r.wins, kills: r.kills, me: !!me && r.id === me.id })) });
   }
   const me = await acc.byToken(token);
   if (!me) return json(res, 401, { error: 'login' });

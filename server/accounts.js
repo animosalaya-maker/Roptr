@@ -60,6 +60,13 @@ export async function deleteAccount(id) {
   }
   mem.accounts.delete(id); for (const k of [...mem.friends]) if (k.split(':').map(Number).includes(id)) mem.friends.delete(k);
 }
+// the strongest players (by level, then XP); names and levels only
+export async function top(n = 30) {
+  if (db) { const r = await db.query(`select id, name, (profile->>'level')::int as level, coalesce((profile->'stats'->>'wins')::int, 0) as wins, coalesce((profile->'stats'->>'kills')::int, 0) as kills
+      from accounts order by (profile->>'level')::int desc nulls last, (profile->>'xp')::int desc nulls last limit $1`, [n]); return r.rows; }
+  return [...mem.accounts.values()].map(a => ({ id: a.id, name: a.name, level: a.profile.level || 1, wins: a.profile.stats?.wins || 0, kills: a.profile.stats?.kills || 0, xp: a.profile.xp || 0 }))
+    .sort((a, b) => b.level - a.level || b.xp - a.xp).slice(0, n);
+}
 export async function addFriend(a, b) {
   if (a === b) return;
   if (db) return db.query('insert into friends values ($1,$2),($2,$1) on conflict do nothing', [a, b]);
