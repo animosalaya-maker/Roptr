@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Roptır · الخزانة</title>
+<meta name="theme-color" content="#10162B">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="stylesheet" href="../core/ui.css">
+<style>
+body{background:radial-gradient(ellipse at 60% 30%,#24324F 0,#0D1220 75%)}
+#stage{position:fixed;top:50px;bottom:0;left:0;width:38%;display:block}
+h1{margin:0;font-size:20px;font-weight:900}
+.tabs{position:fixed;top:60px;right:12px;width:120px;display:flex;flex-direction:column;gap:6px}
+.tabs button{height:44px;border-radius:8px;background:#FFFFFF0F;font-weight:900;font-size:14px;display:flex;align-items:center;gap:8px;padding:0 12px}
+.tabs button.on{background:var(--a);color:#10162B}
+.pane{position:fixed;top:60px;right:142px;left:calc(38% + 6px);bottom:12px;overflow-y:auto;padding:10px 12px;border-radius:10px}
+.pane h3{margin:2px 0 8px;font-size:14px;font-weight:900;display:flex;gap:8px;align-items:center}
+.pane h3 small{color:var(--dim);font-weight:700;font-size:11px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:7px;margin-bottom:14px}
+.it{border-radius:9px;background:#FFFFFF0C;border:2px solid transparent;padding:7px 6px 6px;text-align:center;position:relative;cursor:pointer}
+.it.on{border-color:var(--a)}
+.it .sw{height:42px;border-radius:7px;margin-bottom:5px;display:flex;overflow:hidden}
+.it .sw i{flex:1}
+.it b{display:block;font-size:12px;font-weight:900}
+.it small{font-size:10.5px;color:var(--dim);font-weight:700;display:flex;gap:3px;align-items:center;justify-content:center;direction:ltr}
+.it .lock{position:absolute;top:4px;left:5px;font-size:9.5px;font-weight:900;background:#0B0E14D0;border-radius:4px;padding:0 5px}
+.skins{display:flex;gap:7px;margin-bottom:14px;flex-wrap:wrap}
+.skins i{width:34px;height:34px;border-radius:8px;border:2px solid transparent;cursor:pointer}
+.skins i.on{border-color:var(--a)}
+.name{display:flex;gap:6px;margin-bottom:12px}
+.name input{flex:1;height:38px;border-radius:8px;border:1px solid var(--edge);background:#0B0E14;color:var(--txt);font:inherit;font-weight:700;padding:0 10px;user-select:text;-webkit-user-select:text}
+.bt{height:38px;border-radius:8px;font-weight:900;font-size:13px;padding:0 14px;background:var(--a);color:#10162B}
+.bt.g{background:#FFFFFF14;color:var(--txt)}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:12px}
+.stats div{background:#FFFFFF0C;border-radius:8px;padding:5px 8px;display:flex;flex-direction:column}
+.stats small{font-size:10.5px;color:var(--dim);font-weight:700}.stats b{font-size:18px;font-weight:900}
+.wp{display:grid;grid-template-columns:110px 1fr 150px;gap:10px;align-items:center;background:#FFFFFF0A;border-radius:10px;padding:6px 10px;margin-bottom:6px}
+.wp img{width:110px;height:64px;object-fit:contain}
+.wp b{font-size:15px;font-weight:900;display:block}.wp p{margin:2px 0 0;font-size:11.5px;color:var(--dim);font-weight:700}
+.wp.lk{opacity:.5}
+.bars div{display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:700;color:var(--dim)}
+.bars span{width:34px}.bars i{flex:1;height:5px;background:#FFFFFF14;border-radius:3px;overflow:hidden;display:block}.bars u{display:block;height:100%;background:var(--a)}
+.lv{font-size:11px;font-weight:900;background:var(--gold);color:#10162B;border-radius:5px;padding:1px 7px;margin-inline-start:6px}
+.toast{position:fixed;bottom:16px;left:19%;transform:translateX(-50%);font-size:13px;font-weight:900;padding:6px 14px;background:#0B0E14E0;border:1px solid var(--edge);border-radius:8px;opacity:0;transition:opacity .2s;white-space:nowrap}
+.toast.on{opacity:1}
+.buy{position:fixed;bottom:14px;left:19%;transform:translateX(-50%);display:flex;gap:6px}
+.rot{display:none}
+@media (orientation:portrait){.rot{display:flex;position:fixed;inset:0;z-index:50;background:#10162B;align-items:center;justify-content:center;font-size:16px;font-weight:900}}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <a class="back p" href="../"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M5 2l6 6-6 6" stroke="#EDEAE3" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+  <h1 id="title">الخزانة</h1>
+  <div class="grow"></div>
+  <div class="chip p"><span class="lvl num" id="lv">1</span><span id="nm"></span></div>
+  <div class="chip p gem"><svg width="16" height="16" viewBox="0 0 14 14"><path d="M7 1l5 4-5 8-5-8z" fill="#3FE0C5"/><path d="M7 1l2 4-2 8-2-8z" fill="#9FF3E4"/></svg><span class="num" id="gems">0</span></div>
+</div>
+<canvas id="stage"></canvas>
+<div class="tabs" id="tabs">
+  <button data-t="me">الشخصية</button>
+  <button data-t="kit">العدّة</button>
+  <button data-t="shop">المتجر</button>
+</div>
+<div class="pane p" id="pane"></div>
+<div class="buy" id="buy" hidden><button class="bt g" id="cancel">رجّع</button><button class="bt" id="confirm"></button></div>
+<div class="toast" id="toast"></div>
+<div class="rot">لفّ التلفون بالعرض</div>
+<script type="module">
+import * as THREE from '../lib/three.module.min.js';
+import { soldier, tool } from '../engine/parts.js';
+import { load, save, fmt } from '../core/profile.js';
+import { SUITS, HELMETS, SKINS } from '../core/catalog.js';
+import { WEAPONS, ORDER, INFO } from '../games/war/weapons.js';
+
+const $ = id => document.getElementById(id);
+const me = load();
+if (location.search.includes('demo')) Object.assign(me, { name: 'محمود', level: 6, gems: 1240 });
+me.wardrobe = me.wardrobe || ['field', 'urban', 'dark'];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function top() { $('gems').textContent = fmt(me.gems); $('lv').textContent = me.level; $('nm').textContent = me.name; }
+let tt = 0; function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 2000); }
+
+// ---------- 3D: your character turning slowly on a platform
+const cv = $('stage');
+const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true });
+r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping;
+const scene = new THREE.Scene();
+scene.add(new THREE.HemisphereLight('#DDEBFF', '#5A5446', 1.8));
+const key = new THREE.DirectionalLight('#FFF3E2', 2.6); key.position.set(-3, 6, 6); scene.add(key);
+const rim = new THREE.DirectionalLight('#7FB0FF', 1.6); rim.position.set(4, 3, -5); scene.add(rim);
+const plat = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.6, 0.3, 40), new THREE.MeshStandardMaterial({ color: '#2B3036', roughness: 0.5 }));
+plat.position.y = -0.15; scene.add(plat);
+const ring = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.04, 6, 60), new THREE.MeshBasicMaterial({ color: '#FF7A33' }));
+ring.rotation.x = Math.PI / 2; scene.add(ring);
+const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+let ch = null, held = null, preview = null, showTool = 'blaster';
+function dress() {
+  if (ch) scene.remove(ch);
+  const o = { ...me.outfit, ...(preview || {}) };
+  ch = soldier({ team: '#FF7A33', suit: o.suit, vest: o.vest, skin: o.skin, helmet: o.helmet, pose: 'idle' });
+  const ud = ch.userData; ud.armR.rotation.x = -0.9; ud.armL.rotation.x = -0.8; ud.armL.rotation.z = -0.4;
+  held = tool(showTool, '#FF7A33'); held.rotation.y = Math.PI; held.position.set(0.3, 1.35, 0.55); ch.add(held);
+  scene.add(ch);
+}
+function size() { const w = cv.clientWidth, h = cv.clientHeight; r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); cam.position.set(0, 1.45, 5.4); cam.lookAt(0, 1.0, 0); }
+addEventListener('resize', size); size();
+let drag = null, spin = 0.5;
+cv.addEventListener('pointerdown', e => drag = e.clientX); addEventListener('pointerup', () => drag = null);
+addEventListener('pointermove', e => { if (drag !== null) { spin += (e.clientX - drag) * 0.012; drag = e.clientX; } });
+function frame(t) { requestAnimationFrame(frame); if (ch) { if (drag === null) spin += 0.004; ch.rotation.y = spin; } r.render(scene, cam); }
+
+// ---------- weapon pictures for the armory
+const icons = {};
+{ const ir = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); ir.setSize(220, 128); ir.outputColorSpace = THREE.SRGBColorSpace;
+  const c = new THREE.PerspectiveCamera(30, 220 / 128, 0.1, 20); c.position.set(0, 0.2, 4.2); c.lookAt(0, 0, 0);
+  for (const k of ORDER) { const s = new THREE.Scene(); s.add(new THREE.HemisphereLight('#FFFFFF', '#666', 3.4)); const d = new THREE.DirectionalLight('#FFFFFF', 3.5); d.position.set(2, 4, 5); s.add(d);
+    const g = tool(k, '#FF7A33'); g.rotation.set(0.1, -Math.PI / 2, 0); const bb = new THREE.Box3().setFromObject(g), sz = bb.getSize(new THREE.Vector3()), ce = bb.getCenter(new THREE.Vector3());
+    g.position.sub(ce); const sc = 2.9 / Math.max(sz.x, sz.y * 2.2, sz.z); g.scale.setScalar(sc); g.position.multiplyScalar(sc); s.add(g); ir.render(s, c); icons[k] = ir.domElement.toDataURL(); }
+  ir.dispose(); }
+
+// ---------- panes
+const GEM = '<svg width="11" height="11" viewBox="0 0 14 14"><path d="M7 1l5 4-5 8-5-8z" fill="#3FE0C5"/></svg>';
+const sw = (a, b) => `<div class="sw"><i style="background:${a}"></i><i style="background:${b}"></i></div>`;
+let tab = new URLSearchParams(location.search).get('tab') || 'me', pending = null;
+const BAD = /(كلب|حمار|زفت|خرا|سكس|fuck|shit|sex|bitch)/i;
+function render() {
+  for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.t === tab);
+  $('title').textContent = { me: 'الشخصية', kit: 'العدّة', shop: 'المتجر' }[tab];
+  const P = $('pane');
+  if (tab === 'me') {
+    const s = me.stats || {};
+    P.innerHTML = `
+      <h3>اسمك باللعبة</h3>
+      <div class="name"><input id="nameIn" maxlength="14" value="${esc(me.name)}"><button class="bt" id="saveName">حفظ</button></div>
+      <div class="stats"><div><small>جولات</small><b class="num">${s.rounds || 0}</b></div><div><small>ربحت</small><b class="num">${s.wins || 0}</b></div><div><small>إقصاءات</small><b class="num">${s.kills || 0}</b></div><div><small>كسّرت</small><b class="num">${fmt(s.broke || 0)}</b></div><div><small>بنيت</small><b class="num">${fmt(s.built || 0)}</b></div></div>
+      <h3>لون البشرة</h3>
+      <div class="skins">${SKINS.map(c => `<i data-skin="${c}" class="${me.outfit.skin === c ? 'on' : ''}" style="background:${c}"></i>`).join('')}</div>
+      <h3>بدلاتك <small>بتشتري غيرها من المتجر</small></h3>
+      <div class="grid">${SUITS.filter(x => me.wardrobe.includes(x.id)).map(x => `<div class="it${me.outfit.suitId === x.id ? ' on' : ''}" data-suit="${x.id}">${sw(x.suit, x.vest)}<b>${x.name}</b></div>`).join('')}</div>
+      <h3>خوذاتك</h3>
+      <div class="grid">${HELMETS.filter(x => me.wardrobe.includes('h_' + x.id) || x.price === 0).map(x => `<div class="it${me.outfit.helmetId === x.id ? ' on' : ''}" data-helmet="${x.id}">${sw(x.color, x.color)}<b>${x.name}</b></div>`).join('')}</div>`;
+    $('saveName').onclick = () => {
+      const v = $('nameIn').value.trim().replace(/[^\p{L}\p{N}_ ]/gu, '').slice(0, 14);
+      if (v.length < 2) return toast('الاسم لازم يكون حرفين أو أكتر');
+      if (BAD.test(v)) return toast('اختار اسم تاني');
+      me.name = v; save(me); top(); toast('انحفظ الاسم');
+    };
+  }
+  if (tab === 'kit') {
+    P.innerHTML = `<h3>أدواتك <small>بتفتح أدوات جديدة كل ما يطلع مستواك</small></h3>` + ORDER.map(k => {
+      const W = WEAPONS[k], I = INFO[k], lk = W.lvl > me.level;
+      return `<div class="wp${lk ? ' lk' : ''}" data-w="${k}"><img src="${icons[k]}" alt=""><div><b>${W.name}${lk ? `<span class="lv">مستوى ${W.lvl}</span>` : ''}</b><p>${I.desc}</p></div>
+        <div class="bars">${Object.entries(I.bars).map(([n, v]) => `<div><span>${n}</span><i><u style="width:${v * 10}%"></u></i></div>`).join('')}</div></div>`;
+    }).join('');
+  }
+  if (tab === 'shop') {
+    const item = (x, kind) => { const id = kind === 'h' ? 'h_' + x.id : x.id, own = x.price === 0 || me.wardrobe.includes(id), lk = (x.lvl || 0) > me.level;
+      return `<div class="it${pending?.id === id ? ' on' : ''}" data-buy="${id}">${lk ? `<span class="lock">مستوى ${x.lvl}</span>` : ''}${kind === 'h' ? sw(x.color, x.color) : sw(x.suit, x.vest)}<b>${x.name}</b><small>${own ? 'عندك' : fmt(x.price) + ' ' + GEM}</small></div>`; };
+    P.innerHTML = `<h3>بدلات <small>شكل بس · ما بتقوّيك</small></h3><div class="grid">${SUITS.map(x => item(x, 's')).join('')}</div>
+      <h3>خوذ</h3><div class="grid">${HELMETS.map(x => item(x, 'h')).join('')}</div>
+      <h3 style="color:var(--dim)">الجواهر بتجمعها من اللعب ومن مهمّات اليوم</h3>`;
+  }
+}
+const find = id => id.startsWith('h_') ? { kind: 'h', x: HELMETS.find(h => 'h_' + h.id === id) } : { kind: 's', x: SUITS.find(s => s.id === id) };
+$('tabs').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; pending = null; preview = null; $('buy').hidden = true; dress(); render(); } };
+$('pane').onclick = e => {
+  const t = e.target.closest('[data-skin],[data-suit],[data-helmet],[data-buy],[data-w]'); if (!t) return;
+  if (t.dataset.skin) { me.outfit.skin = t.dataset.skin; save(me); }
+  if (t.dataset.suit) { const x = SUITS.find(s => s.id === t.dataset.suit); Object.assign(me.outfit, { suit: x.suit, vest: x.vest, suitId: x.id }); save(me); }
+  if (t.dataset.helmet) { const x = HELMETS.find(h => h.id === t.dataset.helmet); Object.assign(me.outfit, { helmet: x.color, helmetId: x.id }); save(me); }
+  if (t.dataset.w) { showTool = t.dataset.w; }
+  if (t.dataset.buy) {
+    const id = t.dataset.buy, { kind, x } = find(id);
+    preview = kind === 'h' ? { helmet: x.color } : { suit: x.suit, vest: x.vest };
+    const own = x.price === 0 || me.wardrobe.includes(id);
+    if (own) { pending = null; $('buy').hidden = true; toast('عندك ياها · لبسها من «الشخصية»'); }
+    else { pending = { id, kind, x }; $('confirm').innerHTML = `اشتري ب ${fmt(x.price)} ${GEM}`; $('buy').hidden = false; }
+  }
+  dress(); render();
+};
+$('cancel').onclick = () => { pending = null; preview = null; $('buy').hidden = true; dress(); render(); };
+$('confirm').onclick = () => {
+  const p = pending; if (!p) return;
+  if ((p.x.lvl || 0) > me.level) return toast(`بتفتح بمستوى ${p.x.lvl}`);
+  if (me.gems < p.x.price) return toast(`ناقصك ${fmt(p.x.price - me.gems)} جوهرة · العب كمان شوي`);
+  me.gems -= p.x.price; me.wardrobe.push(p.id);
+  if (p.kind === 'h') Object.assign(me.outfit, { helmet: p.x.color, helmetId: p.x.id }); else Object.assign(me.outfit, { suit: p.x.suit, vest: p.x.vest, suitId: p.x.id });
+  save(me); pending = null; preview = null; $('buy').hidden = true; top(); dress(); render(); toast('صارت إلك ولبستها');
+};
+top(); dress(); render(); frame();
+document.fonts.ready.then(() => setTimeout(() => document.body.dataset.ready = 1, 200));
+</script>
+</body>
+</html>

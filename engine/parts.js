@@ -76,7 +76,7 @@ export function box(parent, w, h, d, x, y, z, color, glow = false) {
 
 // Soldier-style player: normal proportions, helmet with goggles, vest with pouches.
 // The team shows as glowing strips on helmet, shoulders and armband.
-export function soldier({ team = '#FF7A33', suit = '#3B3F36', vest = '#2A2D2A', skin = '#C99472', pose = 'aim' } = {}) {
+export function soldier({ team = '#FF7A33', suit = '#3B3F36', vest = '#2A2D2A', skin = '#C99472', helmet = '#2B2E28', pose = 'aim' } = {}) {
   const g = new THREE.Group(), boot = '#1E1E1E', glove = '#232323';
   const leg = x => { const L = new THREE.Group(); L.position.set(x, 1.0, 0);
     box(L, 0.3, 0.98, 0.32, 0, -0.48, 0, suit); box(L, 0.32, 0.16, 0.34, 0, -0.42, 0.02, '#2E312B');
@@ -89,7 +89,7 @@ export function soldier({ team = '#FF7A33', suit = '#3B3F36', vest = '#2A2D2A', 
   box(g, 0.3, 0.3, 0.16, 0, 1.55, -0.3, '#30332D');                        // back pack
   const head = new THREE.Group(); head.position.set(0, 2.08, 0); g.add(head);
   box(head, 0.44, 0.48, 0.44, 0, 0, 0, skin);
-  box(head, 0.52, 0.24, 0.54, 0, 0.24, -0.01, '#2B2E28');                  // helmet
+  box(head, 0.52, 0.24, 0.54, 0, 0.24, -0.01, helmet);                  // helmet
   box(head, 0.56, 0.06, 0.58, 0, 0.13, 0, '#23261F');
   box(head, 0.06, 0.05, 0.4, 0, 0.37, 0, team, true);                     // helmet light strip
   box(head, 0.46, 0.12, 0.08, 0, 0.06, 0.24, '#151515');                   // goggles

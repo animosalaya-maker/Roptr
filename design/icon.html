@@ -5,7 +5,7 @@ body.mask #i{background:#10162B}</style></head>
 <body><div id="i"></div>
 <script type="module">
 // renders the app icon at the window size (used to make icon-192.png / icon-512.png)
-import { mark } from './logo.js';
+import { mark } from '../core/logo.js';
 const s = Math.min(innerWidth, innerHeight), m = location.search.includes('mask');
 if (m) document.body.classList.add('mask');
 document.getElementById('i').innerHTML = mark({ size: Math.round(s * (m ? 0.62 : 0.8)) });

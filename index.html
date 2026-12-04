@@ -61,22 +61,20 @@ a{color:inherit;text-decoration:none}
   <div class="chip p"><span class="lvl num" id="lv">1</span><div><div id="nm" style="line-height:1.1">ضيف</div><div class="xpbar"><i id="xp" style="width:0"></i></div></div></div>
   <div class="grow"></div>
   <div class="chip p gem"><svg width="16" height="16" viewBox="0 0 14 14"><path d="M7 1l5 4-5 8-5-8z" fill="#3FE0C5"/><path d="M7 1l2 4-2 8-2-8z" fill="#9FF3E4"/></svg><span class="num" id="gems">0</span></div>
-  <button class="ibtn p" aria-label="الإعدادات"><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="3" fill="none" stroke="#EDEAE3" stroke-width="2"/><path d="M9 1v3M9 14v3M1 9h3M14 9h3M3.3 3.3l2.1 2.1M12.6 12.6l2.1 2.1M3.3 14.7l2.1-2.1M12.6 5.4l2.1-2.1" stroke="#EDEAE3" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <a class="ibtn p" aria-label="الإعدادات" href="locker/?tab=me"><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="3" fill="none" stroke="#EDEAE3" stroke-width="2"/><path d="M9 1v3M9 14v3M1 9h3M14 9h3M3.3 3.3l2.1 2.1M12.6 12.6l2.1 2.1M3.3 14.7l2.1-2.1M12.6 5.4l2.1-2.1" stroke="#EDEAE3" stroke-width="2" stroke-linecap="round"/></svg></a>
 </div>
 
 <nav class="menu">
   <a class="mi p hot" href="worlds/"><svg width="20" height="20" viewBox="0 0 20 20"><rect x="2" y="2" width="7" height="7" rx="1" fill="#FF7A33"/><rect x="11" y="2" width="7" height="7" rx="1" fill="#EDEAE3"/><rect x="2" y="11" width="7" height="7" rx="1" fill="#EDEAE3"/><rect x="11" y="11" width="7" height="7" rx="1" fill="#EDEAE3"/></svg>العوالم<small>جديد</small></a>
-  <a class="mi p"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M3 7h14l-1.5 10h-11z" fill="#EDEAE3"/><path d="M7 7V5a3 3 0 0 1 6 0v2" stroke="#EDEAE3" stroke-width="2" fill="none"/></svg>المتجر</a>
-  <a class="mi p"><svg width="20" height="20" viewBox="0 0 20 20"><rect x="2" y="7" width="13" height="5" rx="1" fill="#EDEAE3"/><rect x="15" y="6" width="3" height="7" fill="#FF7A33"/><rect x="5" y="12" width="3" height="5" fill="#EDEAE3"/></svg>العدّة</a>
-  <a class="mi p"><svg width="20" height="20" viewBox="0 0 20 20"><rect x="6" y="1" width="8" height="7" rx="1" fill="#EDEAE3"/><rect x="4" y="9" width="12" height="9" rx="1" fill="#EDEAE3"/><rect x="6" y="3" width="8" height="2" fill="#FF7A33"/></svg>الشخصية</a>
+  <a class="mi p" href="locker/?tab=shop"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M3 7h14l-1.5 10h-11z" fill="#EDEAE3"/><path d="M7 7V5a3 3 0 0 1 6 0v2" stroke="#EDEAE3" stroke-width="2" fill="none"/></svg>المتجر</a>
+  <a class="mi p" href="locker/?tab=kit"><svg width="20" height="20" viewBox="0 0 20 20"><rect x="2" y="7" width="13" height="5" rx="1" fill="#EDEAE3"/><rect x="15" y="6" width="3" height="7" fill="#FF7A33"/><rect x="5" y="12" width="3" height="5" fill="#EDEAE3"/></svg>العدّة</a>
+  <a class="mi p" href="locker/?tab=me"><svg width="20" height="20" viewBox="0 0 20 20"><rect x="6" y="1" width="8" height="7" rx="1" fill="#EDEAE3"/><rect x="4" y="9" width="12" height="9" rx="1" fill="#EDEAE3"/><rect x="6" y="3" width="8" height="2" fill="#FF7A33"/></svg>الشخصية</a>
   <a class="mi p"><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="7" cy="6" r="3.2" fill="#EDEAE3"/><circle cx="14" cy="7" r="2.6" fill="#EDEAE3"/><path d="M1 17c0-4 3-6 6-6s6 2 6 6zM12 17c0-2-.5-3.5-1.5-4.6 3 0 7 1 7 4.6z" fill="#EDEAE3"/></svg>الأصحاب<small id="fcount">3 أونلاين</small></a>
 </nav>
 
 <div class="daily p">
-  <h4>مهمّات اليوم <span>2/3</span></h4>
-  <div class="task ok"><i></i>العب جولتين<b>+10</b></div>
-  <div class="task ok"><i></i>ابنِ 20 بلوك<b>+10</b></div>
-  <div class="task"><i></i>اربح جولة مع صاحب<b>+25</b></div>
+  <h4>مهمّات اليوم <span id="dn">0/3</span></h4>
+  <div id="tasks"></div>
 </div>
 
 <div class="play p">
@@ -92,8 +90,8 @@ a{color:inherit;text-decoration:none}
 <script type="module">
 import * as THREE from './lib/three.module.min.js';
 import { soldier, tool, box, World } from './engine/parts.js';
-import { load, save, xpForLevel, fmt } from './core/profile.js';
-import { mark } from './design/logo.js';
+import { load, save, xpForLevel, fmt, daily, TASKS } from './core/profile.js';
+import { mark } from './core/logo.js';
 
 const demo = location.search.includes('demo');
 const me = load();
@@ -103,6 +101,8 @@ document.getElementById('nm').textContent = me.name;
 document.getElementById('lv').textContent = me.level;
 document.getElementById('xp').style.width = Math.round(me.xp / xpForLevel(me.level) * 100) + '%';
 document.getElementById('gems').textContent = fmt(me.gems);
+{ const d = daily(me); document.getElementById('dn').textContent = d.done.length + '/' + TASKS.length;
+  document.getElementById('tasks').innerHTML = TASKS.map(t => `<div class="task${d.done.includes(t.id) || demo && t.id !== 'wins' ? ' ok' : ''}"><i></i>${t.text} <span class="num" style="opacity:.6;font-size:10px">${Math.min(d[t.id], t.need)}/${t.need}</span><b>+${t.gems}</b></div>`).join(''); }
 document.getElementById('online').textContent = fmt(demo ? 1284 : 0);
 
 // friends who are online (will come from the server; demo list for the mockup)

@@ -6,6 +6,7 @@ COPY core /usr/share/nginx/html/core
 COPY engine /usr/share/nginx/html/engine
 COPY games /usr/share/nginx/html/games
 COPY worlds /usr/share/nginx/html/worlds
+COPY locker /usr/share/nginx/html/locker
 COPY lib /usr/share/nginx/html/lib
 COPY icons /usr/share/nginx/html/icons
 COPY assets /usr/share/nginx/html/assets

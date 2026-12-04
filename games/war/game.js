@@ -6,7 +6,8 @@ import { soldier, tool } from '../../engine/parts.js';
 import { VoxelWorld, B, COLOR } from './voxel.js';
 import { MAPS, MAP_LIST } from './maps.js';
 import { sfx, unlock, setVolume } from './audio.js';
-import { load, save, addXp } from '../../core/profile.js';
+import { load, save, addXp, recordRound } from '../../core/profile.js';
+import { WEAPONS, ORDER } from './weapons.js';
 
 const Q = new URLSearchParams(location.search);
 const TEST = Q.has('test');
@@ -22,15 +23,6 @@ const CHAT = ['يلا عالنقطة!', 'غطّوني', 'في واحد فوق', 
 const ZONE_NAME = { dock: 'المستودع', towers: 'الساحة', valley: 'الجسر' };
 const THUMB = { dock: 'war-dock.png', towers: 'war-towers.png', valley: 'war-valley.png' };
 
-// ------------------------------------------------------------------ weapons
-const WEAPONS = {
-  blaster: { name: 'مُطلق الطاقة', mag: 24, reserve: 144, rate: 0.11, dmg: 18, head: 1.7, block: 1, spread: 0.014, reload: 1.4, range: 100, lvl: 1 },
-  hammer: { name: 'مطرقة البناء', build: true, blocks: 40, rate: 0.13, dmg: 40, lvl: 1 },
-  launcher: { name: 'القاذف', mag: 2, reserve: 8, rate: 0.9, proj: 'rocket', speed: 42, grav: 4, radius: 3.4, power: 7, dmg: 95, reload: 2.2, lvl: 1 },
-  charge: { name: 'عبوة الهدم', mag: 2, reserve: 2, rate: 0.7, proj: 'charge', speed: 16, grav: 22, radius: 4.6, power: 10, dmg: 120, fuse: 2.2, reload: 1, lvl: 3 },
-  longshot: { name: 'القنّاص', mag: 5, reserve: 25, rate: 0.95, dmg: 70, head: 2, block: 3, spread: 0.0008, reload: 2.1, range: 180, zoom: true, lvl: 5 },
-};
-const ORDER = ['blaster', 'hammer', 'launcher', 'charge', 'longshot'];
 
 // ------------------------------------------------------------------ renderer, scene, camera
 const canvas = $('c');
@@ -209,7 +201,7 @@ let nameIdx = 0;
 function makeUnit(team, isPlayer) {
   const nm = isPlayer ? profile.name : NAMES[(nameIdx++) % NAMES.length];
   const outfit = isPlayer ? profile.outfit : (() => { const s = SUITS[Math.floor(Math.random() * SUITS.length)]; return { suit: s[0], vest: s[1], skin: SKINS[Math.floor(Math.random() * SKINS.length)] }; })();
-  const model = soldier({ team: TEAM[team], suit: outfit.suit, vest: outfit.vest, skin: outfit.skin, pose: 'aim' });
+  const model = soldier({ team: TEAM[team], suit: outfit.suit, vest: outfit.vest, skin: outfit.skin, helmet: outfit.helmet, pose: 'aim' });
   model.scale.setScalar(SCALE);
   model.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
   const pivot = new THREE.Group(); pivot.position.set(0, 1.5, 0); model.add(pivot);
@@ -899,7 +891,8 @@ function endRound() {
   const xp = 100 + me.kills * 50 + Math.min(150, me.broke * 2) + me.built * 2 + (win ? 250 : 0);
   const gems = 5 + me.kills * 2 + (win ? 15 : 0);
   const lvl0 = profile.level;
-  if (!TEST) { profile.gems += gems; addXp(profile, xp); save(profile); }
+  let tasks = [];
+  if (!TEST) { profile.gems += gems; addXp(profile, xp); tasks = recordRound(profile, { win, kills: me.kills, broke: me.broke, built: me.built }); }
   rewards = { xp, gems, up: profile.level > lvl0 };
   const best = [...units].sort((a, b) => (b.kills * 3 + b.broke * 0.05) - (a.kills * 3 + a.broke * 0.05))[0];
   $('res').innerHTML = `
@@ -909,6 +902,7 @@ function endRound() {
     <div class="st"><div><small>إقصاءات</small><b class="num">${me.kills}</b></div><div><small>انطيّرت</small><b class="num">${me.deaths}</b></div>
     <div><small>مكعّبات كسّرتها</small><b class="num">${me.broke}</b></div><div><small>مكعّبات بنيتها</small><b class="num">${me.built}</b></div></div>
     <div class="rew"><div style="background:var(--gold)">+<span class="num">${xp}</span> خبرة</div><div style="background:var(--gem)">+<span class="num">${gems}</span> جوهرة</div></div>
+    ${tasks.map(t => `<div class="mvp" style="margin-top:8px;margin-bottom:0;background:#3FE0C522;border-color:#3FE0C566"><i style="background:var(--gem)">مهمّة</i>${t.text} · +${t.gems} جوهرة</div>`).join('')}
     ${rewards.up ? `<div class="mvp" style="margin-top:8px;margin-bottom:0"><i>مستوى جديد</i>صرت مستوى ${profile.level}${ORDER.filter(k => WEAPONS[k].lvl > lvl0 && WEAPONS[k].lvl <= profile.level).map(k => ' · فتحت ' + WEAPONS[k].name).join('')}</div>` : ''}`;
   votes = {}; myVote = null;
   for (const m of MAP_LIST) votes[m.id] = 0;
