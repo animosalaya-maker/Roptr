@@ -115,6 +115,12 @@ async function api(req, res, url) {
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   if (url.pathname.startsWith('/api/') && url.pathname !== '/api/stats') return api(req, res, url).catch(e => { console.error(e); json(res, 500, { error: 'server' }); });
+  // Android app link check: the app's signing fingerprints come from the ROPTR_ANDROID_SHA256 setting (comma separated)
+  if (url.pathname === '/.well-known/assetlinks.json') {
+    const fp = String(process.env.ROPTR_ANDROID_SHA256 || '').split(',').map(x => x.trim()).filter(Boolean);
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600' });
+    return res.end(JSON.stringify(fp.length ? [{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: 'business.alaya.roptr', sha256_cert_fingerprints: fp } }] : []));
+  }
   if (url.pathname === '/api/stats') {
     let online = 0; const list = [];
     for (const r of rooms.values()) { online += r.players.size; if (!r.priv) list.push({ code: r.code, map: r.map, mode: r.mode, players: r.players.size }); }
