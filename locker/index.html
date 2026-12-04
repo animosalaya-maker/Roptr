@@ -145,7 +145,7 @@ function render() {
       <h3>بدلاتك <small>بتشتري غيرها من المتجر</small></h3>
       <div class="grid">${SUITS.filter(x => me.wardrobe.includes(x.id)).map(x => `<div class="it${me.outfit.suitId === x.id ? ' on' : ''}" data-suit="${x.id}">${sw(x.suit, x.vest)}<b>${x.name}</b></div>`).join('')}</div>
       <h3>خوذاتك</h3>
-      <div class="grid">${HELMETS.filter(x => me.wardrobe.includes('h_' + x.id) || x.price === 0).map(x => `<div class="it${me.outfit.helmetId === x.id ? ' on' : ''}" data-helmet="${x.id}">${sw(x.color, x.color)}<b>${x.name}</b></div>`).join('')}</div>`
+      <div class="grid">${HELMETS.filter(x => me.wardrobe.includes('h_' + x.id) || x.price === 0).map(x => `<div class="it${me.outfit.helmetId === x.id ? ' on' : ''}" data-helmet="${x.id}">${sw(x.color, x.color)}<b>${x.name}</b></div>`).join('')}</div>
       <h3 style="margin-top:18px">خصوصيتك <small><a href="../privacy/" style="color:var(--a)">شو منحفظ عنك</a></small></h3>
       <div class="name"><button class="bt g" id="delAcc" style="flex:1">امسح حسابي وكل شي فيه</button></div>`;
     let delAsk = 0;
