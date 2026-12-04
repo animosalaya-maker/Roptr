@@ -4,10 +4,10 @@
 plugins { id 'com.android.application' }
 def host = project.findProperty('roptrHost')
 android {
-  namespace 'com.roptr.game'
+  namespace 'roptr.game'
   compileSdk 35
   defaultConfig {
-    applicationId 'com.roptr.game'
+    applicationId 'roptr.game'
     minSdk 21
     targetSdk 35
     versionCode 1
