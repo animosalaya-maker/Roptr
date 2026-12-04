@@ -530,10 +530,10 @@ function botThink(u, dt) {
     const e = nearestEnemy(u);
     if (e && e !== ai.target) { ai.react = 0.3 + Math.random() * 0.35; ai.aimErr.set((Math.random() - 0.5) * 0.12, (Math.random() - 0.5) * 0.08); }
     ai.target = e;
-    if (mode === 'core' && cores) { const c = cores[u.team === 'A' ? 'B' : 'A']; ai.coreAim = c.left > CORE_N - CORE_NEED && Math.hypot(c.x - u.pos.x, c.z - u.pos.z) < 22; } else ai.coreAim = false;
+    if (mode === 'core' && cores) { const c = cores[u.team === 'A' ? 'B' : 'A']; ai.coreAim = c.left > CORE_N - CORE_NEED && Math.hypot(c.x - u.pos.x, c.z - u.pos.z) < 30; } else ai.coreAim = false;
     // goal: the zone unless we already own it, then push toward the enemy side
     if (mode === 'core' && cores && (!ai.goal || ai.goalT-- <= 0 || u.pos.distanceTo(ai.goal) < 3)) {
-      ai.goalT = 30; ai.role ??= Math.random() < 0.3 ? 'def' : 'att';
+      ai.goalT = 30; ai.role ??= Math.random() < 0.25 ? 'def' : 'att';
       const c = cores[ai.role === 'def' ? u.team : (u.team === 'A' ? 'B' : 'A')], a = Math.random() * 6.28, rr = ai.role === 'def' ? 5 + Math.random() * 6 : 6 + Math.random() * 6;
       ai.goal = new THREE.Vector3(c.x + Math.cos(a) * rr, 0, c.z + Math.sin(a) * rr);
     }
@@ -1095,6 +1095,15 @@ function updateVehicles(dt) {
         thr = (input.keys.KeyW || input.keys.ArrowUp ? 1 : 0) - (input.keys.KeyS || input.keys.ArrowDown ? 1 : 0) + input.f;
         steer = (input.keys.KeyD || input.keys.ArrowRight ? 1 : 0) - (input.keys.KeyA || input.keys.ArrowLeft ? 1 : 0) + input.s;
         thr = Math.max(-1, Math.min(1, thr)); steer = Math.max(-1, Math.min(1, steer));
+      } else if (d?.bot && !d.isPlayer && d.ai.goal && v.kind === 'jeep') {
+        // bot driver: head for its goal, back up and turn when stuck
+        const want = Math.atan2(d.ai.goal.x - v.pos.x, d.ai.goal.z - v.pos.z), a = angDiff(v.yaw, want);
+        if (v.backT > 0) { v.backT -= dt; thr = -1; steer = a > 0 ? 1 : -1; }
+        else {
+          thr = Math.abs(a) > 1.4 ? 0.4 : 1; steer = Math.max(-1, Math.min(1, -a * 2));
+          v.slowT = Math.abs(v.speed) < 1.5 ? (v.slowT || 0) + dt : 0;
+          if (v.slowT > 1.2) { v.backT = 1.1; v.slowT = 0; }
+        }
       }
       if (v.kind === 'heli') {
         const lift = d?.isPlayer && !paused && state === 'play' ? ((input.jump || input.keys.Space ? 1 : 0) - (input.down || input.keys.KeyC || input.keys.ControlLeft ? 1 : 0)) : 0;
@@ -1433,6 +1442,9 @@ function step(dt) {
       // a teammate drives past: jump in the back and ride shotgun for a while
       if (!u.inVeh && !u.remote && !u.isPlayer && Math.random() < dt * 2) for (const v of vehicles) if (v.kind === 'jeep' && !v.dead && v.driver && !v.driver.bot && !v.pass && v.team === u.team && v.pos.distanceTo(u.pos) < 7) { u.pos.copy(v.pos); enterExit(u); u.rideT = 25 + Math.random() * 20; break; }
       if (u.inVeh && !isDriver(u) && !u.isPlayer && (u.rideT -= dt) <= 0) enterExit(u);
+      // a free team jeep close by and the goal far away: drive there
+      if (!u.inVeh && !u.remote && !u.isPlayer && u.ai.goal && Math.random() < dt * 0.25 && u.pos.distanceTo(u.ai.goal) > 40) for (const v of vehicles) if (v.kind === 'jeep' && !v.dead && !v.driver && v.team === u.team && v.pos.distanceTo(u.pos) < 9) { u.pos.copy(v.pos); enterExit(u); u.driveT = 25 + Math.random() * 20; break; }
+      if (isDriver(u) && !u.isPlayer && ((u.driveT -= dt) <= 0 || (u.ai.goal && Math.hypot(u.ai.goal.x - u.pos.x, u.ai.goal.z - u.pos.z) < 12) || (u.ai.target && u.ai.target.alive && u.ai.target.pos.distanceTo(u.pos) < 14))) enterExit(u);
       const c = botThink(u, dt); wish = c.wish; jump = c.jump; fireNow = c.fire; u.zoom = false;
     }
     else if (u.isPlayer && live && !paused) {

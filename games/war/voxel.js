@@ -13,7 +13,7 @@ export const COLOR = [
   '#FF7A33', '#3DA5FF', '#2F6F8F', '#CFC9BD', '#2B2E33', '#4E8A3A', '#6B4A30', '#E8B53A', '#3FE0C5',
 ];
 // hits a block takes before it breaks (0 = cannot break)
-export const HP = [0, 2, 2, 3, 4, 4, 3, 4, 4, 4, 7, 3, 2, 3, 1, 0, 2, 3, 2, 2, 3, 3, 3, 0, 3, 4, 1, 2, 3, 5];
+export const HP = [0, 2, 2, 3, 4, 4, 3, 4, 4, 4, 7, 3, 2, 3, 1, 0, 2, 3, 2, 2, 3, 3, 3, 0, 3, 4, 1, 2, 3, 4];
 const RGB = COLOR.map(c => new THREE.Color(c));
 
 // one shared texture: white with a soft bevel at the edges, multiplied by each block's colour
