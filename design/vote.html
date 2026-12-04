@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Roptır · نهاية الجولة (تصميم)</title>
+<link rel="stylesheet" href="brand.css">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;font-family:var(--ar);color:var(--ink);background:var(--night)}
+.bg{position:fixed;inset:-20px;background:url(shots/game.png) center/cover;filter:blur(10px) brightness(.45)}
+.wrap{position:fixed;inset:0;display:grid;grid-template-columns:300px 1fr;gap:12px;padding:12px;box-sizing:border-box}
+.panel{background:#10162BE6;border:2px solid var(--line);border-radius:20px;padding:12px 14px;box-sizing:border-box}
+.win{text-align:center;padding-top:4px}
+.win .t{font-size:13px;color:var(--muted);font-weight:700}
+.win h1{margin:0;font-size:26px;font-weight:900;color:var(--ember)}
+.sc{display:flex;justify-content:center;align-items:center;gap:10px;direction:ltr;margin:4px 0 8px}
+.sc b{font-family:"Lilita";font-size:34px;padding:0 12px;border-radius:12px;color:#10162B}
+.sc .a{background:var(--team-a)}.sc .b{background:var(--team-b)}
+.sc span{font-family:"Lilita";color:var(--muted);font-size:20px}
+.mvp{display:flex;align-items:center;gap:8px;background:#FFC93C22;border:1px solid #FFC93C66;border-radius:12px;padding:5px 9px;font-size:12px;font-weight:700;margin-bottom:8px}
+.mvp i{font-style:normal;background:var(--gold);color:#10162B;border-radius:7px;padding:1px 7px;font-weight:900}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.stats div{background:var(--night-2);border-radius:11px;padding:5px 9px;display:flex;flex-direction:column}
+.stats small{font-size:10.5px;color:var(--muted);font-weight:700}
+.stats b{font-family:"Lilita";font-size:20px;line-height:1.1}
+.rew{display:flex;gap:6px;margin-top:8px}
+.rew div{flex:1;border-radius:12px;padding:6px 9px;font-weight:900;font-size:13px;display:flex;align-items:center;gap:6px;color:#10162B}
+.rew .g{background:var(--gem)}.rew .x{background:var(--gold)}
+.lv{margin-top:8px;font-size:11px;font-weight:700;color:var(--muted)}
+.lv div{height:9px;border-radius:5px;background:#10162B;margin-top:3px;overflow:hidden;display:flex}
+.lv i{display:block;background:var(--gold);width:64%}.lv u{display:block;background:#FFE59A;width:12%}
+.vote h2{margin:0;font-size:19px;font-weight:900;display:flex;align-items:center;gap:10px}
+.vote h2 span{font-family:"Lilita";font-size:16px;background:var(--ember);color:#10162B;border-radius:9px;padding:0 9px}
+.vote p{margin:2px 0 10px;font-size:12px;color:var(--muted);font-weight:700}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.card{border-radius:16px;overflow:hidden;background:var(--night-2);border:3px solid var(--line);position:relative}
+.card.on{border-color:var(--ember);box-shadow:0 0 18px #FF6A2B66}
+.img{height:150px;background-size:220%;position:relative}
+.mode{position:absolute;top:6px;right:6px;font-size:10px;font-weight:900;background:#10162BD0;border-radius:7px;padding:1px 7px}
+.card h3{margin:6px 10px 0;font-size:15px;font-weight:900}
+.card .meta{margin:0 10px 8px;font-size:11px;color:var(--muted);font-weight:700}
+.votes{display:flex;gap:3px;margin:0 10px 10px}
+.votes i{width:16px;height:16px;border-radius:5px;background:#34416F}
+.votes i.a{background:var(--team-a)}.votes i.b{background:var(--team-b)}
+.cnt{position:absolute;bottom:10px;left:10px;font-family:"Lilita";font-size:20px}
+.rand{display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(45deg,#1A2342 0 14px,#202B52 14px 28px)}
+.rand b{font-family:"Lilita";font-size:70px;color:var(--muted)}
+.bar{display:flex;gap:8px;margin-top:10px}
+.bar div{height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;padding:0 14px}
+.again{background:var(--ember);color:#10162B;flex:1;box-shadow:0 4px 0 var(--ember-d)}
+.home{background:var(--night-3)}
+</style>
+</head>
+<body>
+<div class="bg"></div>
+<div class="wrap">
+  <div class="panel win">
+    <div class="t">انتهت الجولة · ميناء الصناديق</div>
+    <h1>فاز فريق الجمر!</h1>
+    <div class="sc"><b class="a">10</b><span>–</span><b class="b">7</b></div>
+    <div class="mvp"><i>نجم الجولة</i> سامر · 9 إصابات و 3 حيطان</div>
+    <div class="stats">
+      <div><small>إصاباتك</small><b>6</b></div>
+      <div><small>طيّروك</small><b>3</b></div>
+      <div><small>بلوكات كسرتها</small><b>142</b></div>
+      <div><small>بلوكات بنيتها</small><b>38</b></div>
+    </div>
+    <div class="rew">
+      <div class="g"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M7 1l5 4-5 8-5-8z" fill="#10162B"/></svg>+25 جوهرة</div>
+      <div class="x">+120 خبرة</div>
+    </div>
+    <div class="lv">مستوى 6 · 760/1000<div><i></i><u></u></div></div>
+  </div>
+  <div class="panel vote">
+    <h2>صوّت عالخريطة الجاية <span>0:12</span></h2>
+    <p>الخريطة اللي بتاخد أكتر أصوات هي اللي منلعب فيها.</p>
+    <div class="cards">
+      <div class="card on">
+        <div class="img" style="background-image:url(shots/game2-clean.png);background-position:45% 45%"><span class="mode">حرب فرق</span></div>
+        <h3>مدينة الأبراج</h3><div class="meta">عمارات عالية · هليكوبتر</div>
+        <div class="votes"><i class="a"></i><i class="a"></i><i class="b"></i><i class="b"></i><i class="a"></i></div><span class="cnt">5</span>
+      </div>
+      <div class="card">
+        <div class="img" style="background-image:url(shots/game-clean.png);background-position:48% 45%"><span class="mode">حرب فرق</span></div>
+        <h3>ميناء الصناديق</h3><div class="meta">قلعة طوب · جيب</div>
+        <div class="votes"><i class="b"></i><i class="a"></i><i class="b"></i></div><span class="cnt">3</span>
+      </div>
+      <div class="card">
+        <div class="img rand"><b>?</b><span class="mode">مفاجأة</span></div>
+        <h3>خريطة عشوائية</h3><div class="meta">أي خريطة من الـ 10</div>
+        <div class="votes"><i class="b"></i></div><span class="cnt">1</span>
+      </div>
+    </div>
+    <div class="bar"><div class="home">الصفحة الرئيسية</div><div class="home">العدّة</div><div class="again">ضلّ بالسيرفر</div></div>
+  </div>
+</div>
+<script>document.fonts.ready.then(() => setTimeout(() => document.body.dataset.ready = 1, 300));</script>
+</body>
+</html>

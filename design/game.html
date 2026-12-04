@@ -285,6 +285,7 @@ mc.fillStyle = '#FF6A2B'; mc.beginPath(); mc.arc(-6, -9, 1.8, 0, 7); mc.fill();
 mc.fillStyle = '#FFFFFF'; mc.beginPath(); mc.moveTo(0, -4); mc.lineTo(2.6, 3); mc.lineTo(-2.6, 3); mc.closePath(); mc.fill();
 mc.restore();
 
+if (location.search.includes('clean')) document.querySelector('.hud').style.display = 'none';
 document.fonts.ready.then(() => document.body.dataset.ready = 1);
 </script>
 </body>

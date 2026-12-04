@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Roptır · حرب المكعّبات (تصميم)</title>
+<link rel="stylesheet" href="brand.css">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#8ccfff;font-family:var(--ar);color:var(--ink)}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hud{position:fixed;inset:0;pointer-events:none}
+.pill{background:#10162BCC;border:2px solid #FFFFFF22;border-radius:14px;backdrop-filter:blur(4px)}
+/* score */
+.score{position:absolute;top:8px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;direction:ltr}
+.team{display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:12px;font-family:"Lilita";font-size:26px;line-height:1}
+.team.a{background:var(--team-a);color:#10162B}
+.team.b{background:var(--team-b);color:#10162B}
+.dots{display:flex;gap:3px}
+.dots i{width:9px;height:9px;border-radius:3px;background:#10162B}
+.dots i.off{background:#10162B44}
+.timer{font-family:"Lilita";font-size:22px;padding:4px 12px}
+.goal{position:absolute;top:50px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:700;color:#fff;text-shadow:0 1px 3px #000a;white-space:nowrap}
+/* minimap */
+.map{position:absolute;top:8px;left:10px;right:auto;width:96px;height:96px;border-radius:50%;overflow:hidden;border:3px solid #FFFFFF55;background:#4E8A3A}
+/* kill feed + buttons */
+.topr{position:absolute;top:8px;right:10px;display:flex;gap:6px}
+.btn{width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center}
+.feed{position:absolute;top:54px;right:10px;display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+.feed div{font-size:11px;font-weight:700;padding:3px 8px;border-radius:9px;background:#10162BB0;display:flex;gap:6px;align-items:center}
+.feed .a{color:var(--ember-l)} .feed .b{color:#8CCBFF}
+.toast{position:absolute;top:96px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:6px;font-weight:900;font-size:14px;color:#10162B;background:var(--gem);padding:3px 12px;border-radius:12px;box-shadow:0 3px 0 var(--gem-d)}
+/* crosshair */
+.cross{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%)}
+/* health */
+.health{position:absolute;bottom:70px;left:50%;transform:translateX(-50%);width:230px;display:flex;align-items:center;gap:6px;direction:ltr}
+.bar{flex:1;height:12px;border-radius:6px;background:#10162BAA;overflow:hidden;border:2px solid #FFFFFF33}
+.bar i{display:block;height:100%;width:78%;background:linear-gradient(#7CF0B0,#2FBF7A)}
+.health b{font-family:"Lilita";font-size:16px;text-shadow:0 1px 2px #000a}
+/* hotbar */
+.hot{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);display:flex;gap:6px;direction:ltr}
+.slot{width:54px;height:54px;border-radius:13px;background:#10162BB8;border:2px solid #FFFFFF26;position:relative;display:flex;align-items:center;justify-content:center}
+.slot img{width:46px;height:46px}
+.slot.on{border-color:var(--ember);box-shadow:0 0 0 2px #10162B,0 0 14px #FF6A2B99;background:#2A2240D8}
+.slot small{position:absolute;bottom:1px;right:4px;font-family:"Lilita";font-size:12px;text-shadow:0 1px 2px #000}
+.slot .k{position:absolute;top:2px;left:5px;font-family:"Lilita";font-size:10px;color:var(--muted)}
+/* joystick */
+.joy{position:absolute;left:34px;bottom:30px;width:112px;height:112px;border-radius:50%;background:#10162B55;border:3px solid #FFFFFF44}
+.joy i{position:absolute;left:30px;top:22px;width:50px;height:50px;border-radius:50%;background:#F4F1EAD0;box-shadow:0 3px 0 #0005}
+/* action buttons */
+.act{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-direction:column;font-weight:900;font-size:10px;color:#fff;border:3px solid #FFFFFF55;background:#10162B88}
+.fire{right:30px;bottom:44px;width:86px;height:86px;background:var(--ember);border-color:#FFD2B0;box-shadow:0 5px 0 var(--ember-d);color:#10162B}
+.jump{right:128px;bottom:18px;width:54px;height:54px}
+.build{right:128px;bottom:84px;width:54px;height:54px}
+.reload{right:52px;bottom:144px;width:46px;height:46px}
+.chatb{right:104px;bottom:150px;width:46px;height:46px}
+/* name tags */
+.tag{position:absolute;transform:translate(-50%,-100%);font-size:11px;font-weight:900;padding:1px 7px;border-radius:8px;white-space:nowrap}
+.tag.b{background:#3BA7FFE0;color:#10162B}
+.tag.a{background:#FF6A2BE0;color:#10162B}
+.say{position:absolute;transform:translate(-50%,-100%);background:#fff;color:#10162B;font-weight:900;font-size:12px;padding:3px 9px;border-radius:10px}
+.say:after{content:"";position:absolute;bottom:-6px;left:50%;margin-left:-6px;border:6px solid transparent;border-top-color:#fff;border-bottom:0}
+.hitnum{position:absolute;direction:ltr;font-family:"Lilita";font-size:18px;color:#FFE27A;text-shadow:0 2px 0 #10162B,0 0 6px #000}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud">
+  <div class="score">
+    <div class="team a"><span>3</span><div class="dots"><i></i><i></i><i></i><i class="off"></i><i></i></div></div>
+    <div class="timer pill">2:41</div>
+    <div class="team b"><div class="dots"><i></i><i class="off"></i><i></i><i></i><i class="off"></i></div><span>2</span></div>
+  </div>
+  <div class="goal">أوّل فريق بيوصل 10 بيربح · مدينة الأبراج</div>
+  <canvas class="map" id="map" width="192" height="192"></canvas>
+  <div class="topr">
+    <div class="btn pill"><svg width="18" height="18" viewBox="0 0 18 18"><rect x="3" y="2" width="4" height="14" rx="1.5" fill="#F4F1EA"/><rect x="11" y="2" width="4" height="14" rx="1.5" fill="#F4F1EA"/></svg></div>
+    <div class="btn pill"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M3 4h14v9H9l-4 3v-3H3z" fill="#F4F1EA"/></svg></div>
+  </div>
+  <div class="feed">
+    <div><span class="a">سامر</span><svg width="22" height="10"><rect x="0" y="3" width="14" height="5" rx="2" fill="#F4F1EA"/><rect x="14" y="1" width="6" height="8" rx="1" fill="#FF6A2B"/></svg><span class="b">نور_7</span></div>
+    <div><span class="b">نور_7</span><svg width="14" height="14"><rect x="2" y="2" width="10" height="10" rx="3" fill="#3FE0C5"/></svg><span class="a">جود</span></div>
+    <div><span class="a">أنت</span><svg width="22" height="10"><rect x="0" y="3" width="14" height="5" rx="2" fill="#F4F1EA"/><rect x="14" y="1" width="6" height="8" rx="1" fill="#FF6A2B"/></svg><span class="b">ريم</span></div>
+  </div>
+  <div class="toast" style="background:#FFC93C;box-shadow:0 3px 0 #C99A1C">وضع البناء · 24 بلوك</div><div hidden><svg width="14" height="14" viewBox="0 0 14 14"><path d="M7 1l5 4-5 8-5-8z" fill="#10162B"/></svg>+3 جواهر</div>
+  <svg class="cross" width="44" height="44" viewBox="0 0 44 44"><g stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M22 8v8M22 28v8M8 22h8M28 22h8"/></g><circle cx="22" cy="22" r="2" fill="#FF6A2B"/><g stroke="#FFE27A" stroke-width="3" stroke-linecap="round"><path d="M12 12l5 5M32 12l-5 5M12 32l5-5M32 32l-5-5"/></g></svg>
+  <div class="health"><svg width="18" height="16" viewBox="0 0 18 16"><path d="M9 15S1 10 1 5a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 5-8 10-8 10z" fill="#FF6A6A"/></svg><div class="bar"><i></i></div><b>78</b></div>
+  <div class="hot" id="hot"></div>
+  <div class="joy"><i></i></div>
+  <div class="act chatb"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M3 4h14v9H9l-4 3v-3H3z" fill="#F4F1EA"/></svg></div>
+  <div class="act reload"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M15 7a6 6 0 1 0 1 5" stroke="#F4F1EA" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M16 2v6h-6" fill="none" stroke="#F4F1EA" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  <div class="act build" id="buildbtn"></div>
+  <div class="act jump"><svg width="22" height="22" viewBox="0 0 22 22"><path d="M11 3l7 8h-4v7H8v-7H4z" fill="#F4F1EA"/></svg></div>
+  <div class="act fire"><svg width="34" height="34" viewBox="0 0 34 34"><circle cx="17" cy="17" r="11" fill="none" stroke="#10162B" stroke-width="3.5"/><circle cx="17" cy="17" r="3.5" fill="#10162B"/><path d="M17 1v8M17 25v8M1 17h8M25 17h8" stroke="#10162B" stroke-width="3.5" stroke-linecap="round"/></svg></div>
+  <div id="tags"></div>
+</div>
+<script type="module">
+import * as THREE from '../lib/three.module.min.js';
+import { Blocks, rng, character, weapon, jeep, heli, box } from './vox.js';
+
+const W = innerWidth, H = innerHeight, R = rng(11);
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(devicePixelRatio); renderer.setSize(W, H, false);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+// sky: a big sphere with a vertical gradient (warm near the ground, blue up high)
+{
+  const g = new THREE.SphereGeometry(400, 24, 12), col = [], top = new THREE.Color('#4FA8F0'), mid = new THREE.Color('#9FD6FF'), low = new THREE.Color('#FFE3C2');
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const t = p.getY(i) / 400; const c = t > 0.12 ? mid.clone().lerp(top, Math.min(1, (t - 0.12) / 0.5)) : low.clone().lerp(mid, Math.max(0, (t + 0.05) / 0.17)); col.push(c.r, c.g, c.b); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  scene.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false })));
+}
+scene.fog = new THREE.Fog('#CFE6FA', 45, 120);
+scene.add(new THREE.HemisphereLight('#DDEEFF', '#6B7A4A', 1.15));
+const sun = new THREE.DirectionalLight('#FFF1DC', 2.4);
+sun.position.set(-30, 50, 20); sun.target.position.set(0, 0, -20);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 140 });
+sun.shadow.bias = -0.0006;
+scene.add(sun, sun.target);
+
+
+// ---------- the map: "Tower Town" ----------
+const ground = new Blocks(rng(5));
+const ROAD = '#4A4F63', WALK = '#B9B3A6', GRASS = '#6DBE4A', LINE = '#F4F1EA';
+for (let x = -50; x <= 50; x++) for (let z = -80; z <= 14; z++) {
+  const roadX = Math.abs(x) <= 3, roadZ = Math.abs(z + 30) <= 3;
+  const walk = !roadX && !roadZ && (Math.abs(x) <= 5 || Math.abs(z + 30) <= 5);
+  let col = roadX || roadZ ? ROAD : walk ? WALK : GRASS;
+  if (roadX && x === 0 && (z & 3) < 2 && !roadZ) col = LINE;
+  ground.add(x, -0.5, z, col, roadX || roadZ ? 0.04 : 0.06);
+}
+scene.add(ground.mesh());
+
+const build = new Blocks(rng(9));
+const R2 = rng(33);
+// a city building: hollow box with window rows; cut(x,y,z) removes blocks (blast damage)
+function tower(x0, z0, w, d, h, wall, glass, cut = () => false) {
+  for (let y = 0; y < h; y++) for (let x = x0; x < x0 + w; x++) for (let z = z0; z < z0 + d; z++) {
+    const edge = x === x0 || x === x0 + w - 1 || z === z0 || z === z0 + d - 1; if (!edge && y !== h - 1 && y % 4 !== 0) continue;
+    if (cut(x, y, z)) continue;
+    const corner = (x === x0 || x === x0 + w - 1) && (z === z0 || z === z0 + d - 1);
+    const win = !corner && y % 4 >= 1 && y % 4 <= 2 && (x + z) % 3 !== 0 && edge;
+    build.add(x, y + 0.5, z, win ? glass : wall, win ? 0.03 : 0.06);
+  }
+}
+// left: tall tower with its corner blown off (chunks falling)
+const blown = (x, y, z) => Math.hypot(x - 1, y - 15, z + 22) < 4.6 + Math.sin(x * 2.3 + y) * 0.8;
+tower(-12, -30, 13, 9, 22, '#E7DCC6', '#5DB6E8', blown);
+for (let i = 0; i < 40; i++) {
+  const t = R2();
+  build.add(1.5 + (R2() - 0.3) * 4, 15 - t * 14 + (R2() - 0.5) * 2, -21 + (R2() - 0.2) * 3, R2() < 0.7 ? '#E7DCC6' : '#5DB6E8', 0.06, 0.4 + R2() * 0.5, [R2() * 3, R2() * 3, R2() * 3]);
+}
+for (let i = 0; i < 30; i++) build.add(1 + R2() * 4, 0.25, -20 + R2() * 3, '#E7DCC6', 0.06, 0.5, [0, R2() * 3, 0]);
+// right: orange brick building and a far grey block
+tower(7, -27, 10, 10, 12, '#C46A4E', '#5DB6E8');
+tower(8, -48, 14, 10, 28, '#8F97AB', '#79C6F0');
+tower(-24, -52, 12, 12, 18, '#6E7FA8', '#9FD8F5');
+tower(-26, -18, 9, 8, 8, '#D8A15A', '#5DB6E8');
+// the wall the player is building with the hammer (2 rows done, third row in progress)
+const WOOD = '#D29A56', WOOD2 = '#B98244';
+for (let x = -3; x <= 2; x++) for (let y = 0; y < 3; y++) { if (y === 2 && x > -1) continue; build.add(x, y + 0.5, -5, (x + y) % 2 ? WOOD : WOOD2, 0.05); }
+// street stuff: lamps, crates, a bus stop
+for (const z of [-24, -40]) { for (let y = 0; y < 4; y++) build.add(5, y + 0.5, z, '#2B3350', 0.02); build.add(4.5, 4.3, z, '#FFE9A8', 0.02, 0.6); }
+for (const [x, z, h] of [[-6, -14, 2], [-7, -14, 1], [6.5, -16, 1]]) for (let y = 0; y < h; y++) build.add(x, y + 0.5, z, '#C98B4E', 0.08);
+scene.add(build.mesh());
+
+// ghost block: where the next hammer block will go
+const ghost = new THREE.Mesh(new THREE.BoxGeometry(1.02, 1.02, 1.02), new THREE.MeshBasicMaterial({ color: '#3FE0C5', transparent: true, opacity: 0.35 }));
+ghost.position.set(-0.0, 2.5, -5); scene.add(ghost);
+const ghostEdge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.04, 1.04, 1.04)), new THREE.LineBasicMaterial({ color: '#E6FFFB' }));
+ghostEdge.position.copy(ghost.position); scene.add(ghostEdge);
+
+// ---------- players ----------
+const tags = [];
+function put(obj, x, y, z, ry = 0) { obj.position.set(x, y, z); obj.rotation.y = ry; scene.add(obj); return obj; }
+function holding(ch, wname, scale = 0.9) { const w = weapon(wname); w.scale.setScalar(scale); w.position.set(0.32, 1.3, 0.85); ch.add(w); return w; }
+const me = put(character({ team: '#FF6A2B' }), 0.4, 0, 0, Math.PI + 0.15);
+const hm = holding(me, 'hammer', 1.0); hm.rotation.x = -0.9; hm.position.y = 1.7;
+const ally = put(character({ team: '#FF6A2B', pose: 'aim', skin: '#C98A62' }), -4.6, 0, -6.2, Math.PI + 0.2);
+holding(ally, 'blaster', 0.85); tags.push({ o: ally, name: 'جود', cls: 'a', say: 'كمّل الحيط!' });
+const e1 = put(character({ team: '#3BA7FF', pose: 'aim', skin: '#F0C29C' }), 11, 12, -22, -0.4);
+holding(e1, 'zapper', 0.85); tags.push({ o: e1, name: 'ليث', cls: 'b' });
+const e2 = put(character({ team: '#3BA7FF', pose: 'run', skin: '#B97B55' }), 2, 0, -33, 0.1);
+holding(e2, 'paint', 0.85);
+const ej = put(jeep('#7D8FB0', '#3BA7FF'), 1.2, 0, -17, Math.PI - 0.25);
+const drv = put(character({ team: '#3BA7FF', skin: '#E2A57A' }), 1.45, 0.75, -16.0, Math.PI - 0.25); tags.push({ o: drv, name: 'ريم', cls: 'b' });
+const hp = put(heli('#FF6A2B'), -9, 12.5, -15, -2.2); tags.push({ o: hp, name: 'سامر', cls: 'a', dy: -3.6 });
+
+const streak = (from, to, color) => {
+  const a = new THREE.Vector3(...from), b = new THREE.Vector3(...to), len = a.distanceTo(b);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, len), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85 }));
+  m.position.copy(a).lerp(b, 0.5); m.lookAt(b); scene.add(m);
+};
+streak([10.6, 13.6, -21], [3, 3, -8], '#7CC4FF');
+streak([-4.2, 1.9, -7.5], [9.5, 12.8, -21], '#FFA35C');
+streak([-6.5, 13.5, -17], [7.5, 11, -23], '#FFA35C');
+// pop puffs on the tower corner
+const puffMat = new THREE.MeshLambertMaterial({ color: '#FFFFFF', emissive: '#FFE2C4', emissiveIntensity: 0.5 });
+for (let i = 0; i < 7; i++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.5 + R2() * 0.7, 0), puffMat); m.position.set(1.5 + (R2() - 0.5) * 3, 15 + (R2() - 0.5) * 3, -21 + R2()); scene.add(m); }
+
+// ---------- camera (over the right shoulder) ----------
+const cam = new THREE.PerspectiveCamera(64, W / H, 0.1, 500);
+cam.position.set(3.0, 5.0, 8.4); cam.lookAt(0.0, 4.2, -20);
+
+renderer.render(scene, cam);
+
+// name tags and speech bubbles follow the characters on screen
+const tl = document.getElementById('tags'), v = new THREE.Vector3();
+for (const t of tags) {
+  v.copy(t.o.position); v.y += 2.95 + (t.dy || 0); v.project(cam);
+  const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H;
+  tl.insertAdjacentHTML('beforeend', `<div class="tag ${t.cls}" style="left:${x}px;top:${y}px">${t.name}</div>`);
+  if (t.say) tl.insertAdjacentHTML('beforeend', `<div class="say" style="left:${x}px;top:${y - 22}px">${t.say}</div>`);
+  if (t.hit) tl.insertAdjacentHTML('beforeend', `<div class="hitnum" style="left:${x + 14}px;top:${y - 30}px">${t.hit}</div>`);
+}
+
+// ---------- weapon icons for the hotbar (rendered from the same 3D models) ----------
+function icon(name, size = 92) {
+  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  r.setSize(size, size); r.outputColorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Scene(); s.add(new THREE.HemisphereLight('#FFFFFF', '#556', 1.6));
+  const d = new THREE.DirectionalLight('#FFFFFF', 2); d.position.set(3, 5, 4); s.add(d);
+  const w = weapon(name); w.rotation.set(0.35, -2.2, 0); s.add(w);
+  const bb = new THREE.Box3().setFromObject(w), c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3()).length();
+  w.position.sub(c);
+  const k = new THREE.PerspectiveCamera(30, 1, 0.1, 50); k.position.set(0, 0, sz * 1.85); k.lookAt(0, 0, 0);
+  r.render(s, k); const url = r.domElement.toDataURL(); r.dispose(); return url;
+}
+const slots = [['blaster', '18', 1], ['hammer', '24', 2, true], ['paint', '6', 3], ['bubble', '×2', 4]];
+document.getElementById('hot').innerHTML = slots.map(([n, c, k, on]) => `<div class="slot${on ? ' on' : ''}"><span class="k">${k}</span><img src="${icon(n)}"><small>${c}</small></div>`).join('');
+document.getElementById('buildbtn').innerHTML = `<img src="${icon('hammer', 72)}" width="36" height="36">`;
+
+// minimap: top-down sketch of the same layout
+const mc = document.getElementById('map').getContext('2d');
+mc.fillStyle = '#5DAE3F'; mc.fillRect(0, 0, 192, 192);
+mc.save(); mc.translate(96, 120); mc.scale(2.0, 2.0);
+mc.fillStyle = '#4A4F63'; mc.fillRect(-3, -80, 6, 95); mc.fillRect(-50, -33, 100, 6);
+mc.fillStyle = '#E7DCC6'; mc.fillRect(-12, -30, 13, 9); mc.fillStyle = '#C46A4E'; mc.fillRect(7, -27, 10, 10); mc.fillStyle = '#D8A15A'; mc.fillRect(-26, -18, 9, 8);
+mc.fillStyle = '#3BA7FF'; for (const [x, z] of [[11, -22], [2, -33], [1.2, -17]]) { mc.beginPath(); mc.arc(x, z, 2, 0, 7); mc.fill(); }
+mc.fillStyle = '#FF6A2B'; for (const [x, z] of [[-4.6, -6.2], [-9, -15]]) { mc.beginPath(); mc.arc(x, z, 2, 0, 7); mc.fill(); }
+mc.fillStyle = '#FFFFFF'; mc.beginPath(); mc.moveTo(0, -4); mc.lineTo(2.6, 3); mc.lineTo(-2.6, 3); mc.closePath(); mc.fill();
+mc.restore();
+
+if (location.search.includes('clean')) document.querySelector('.hud').style.display = 'none';
+document.fonts.ready.then(() => document.body.dataset.ready = 1);
+</script>
+</body>
+</html>
