@@ -2,7 +2,7 @@
 // Everything here runs on the phone for now; when the game server is ready the server will own
 // positions, hits and scores, and this file will only draw and send input.
 import * as THREE from '../../lib/three.module.min.js';
-import { soldier, tool } from '../../engine/parts.js';
+import { soldier, tool, jeep } from '../../engine/parts.js';
 import { VoxelWorld, B, COLOR } from './voxel.js';
 import { MAPS, MAP_LIST } from './maps.js';
 import { sfx, unlock, setVolume } from './audio.js';
@@ -459,6 +459,7 @@ function explode(p, by, k) {
     damage(u, dmg, u === by ? null : by, k);
     u.vel.add(c.clone().sub(p).normalize().multiplyScalar(9 * f)); u.vel.y += 5 * f; u.onGround = false;
   }
+  for (const v of vehicles) if (!v.dead && vehMine(v) && v.pos.distanceTo(p) < W.radius * 1.8) { v.hp -= W.dmg * 1.6 * (1 - v.pos.distanceTo(p) / (W.radius * 1.8)); v.lastHit = by; }
   sfx.boom(near(p)); shake(p, 1);
 }
 
@@ -596,6 +597,7 @@ function look(dx, dy, k) {
 addEventListener('keydown', e => {
   unlock(); input.keys[e.code] = true;
   if (e.code === 'KeyR' && player) startReload(player);
+  if (e.code === 'KeyE' && player && state === 'play') enterExit(player);
   if (e.code.startsWith('Digit') && player) selectWeapon(player, +e.code.slice(5) - 1);
   if (e.code === 'KeyC' || e.code === 'ControlLeft') input.crouch = !input.crouch;
   if (e.code === 'KeyT' || e.code === 'Enter') toggleChat();
@@ -643,7 +645,7 @@ for (const b of document.querySelectorAll('[data-act]')) {
   const a = b.dataset.act;
   const on = e => { e.preventDefault(); unlock(); b.classList.add('down');
     if (a === 'fire') input.fire = true; if (a === 'jump') input.jump = true;
-    if (a === 'crouch') input.crouch = !input.crouch; if (a === 'reload' && player) startReload(player); if (a === 'chat') toggleChat();
+    if (a === 'crouch') input.crouch = !input.crouch; if (a === 'reload' && player) startReload(player); if (a === 'chat') toggleChat(); if (a === 'veh') enterExit(player);
     // the fire button also aims: dragging it turns the camera
     if (a === 'fire') { const t = e.changedTouches?.[0]; if (t) { b._id = t.identifier; b._p = { x: t.clientX, y: t.clientY }; } } };
   const off = e => { b.classList.remove('down'); if (a === 'fire') input.fire = false; if (a === 'jump') input.jump = false; };
@@ -654,7 +656,7 @@ for (const b of document.querySelectorAll('[data-act]')) {
 
 // ------------------------------------------------------------------ HUD
 const feedEl = $('feed');
-const ICON = { blaster: '◀', longshot: '◀◀', launcher: '✸', charge: '✹', hammer: '▣', fall: '↓', crush: '▼' };
+const ICON = { blaster: '◀', longshot: '◀◀', launcher: '✸', charge: '✹', hammer: '▣', fall: '↓', crush: '▼', jeep: '▬' };
 function feed(by, u, how) {
   const d = document.createElement('div');
   const cls = cl;
@@ -812,7 +814,7 @@ function updateCamera(dt) {
   const zoom = u.zoom, h = u.crouch ? CROUCH_H : HEIGHT;
   const pivot = new THREE.Vector3(u.pos.x, u.pos.y + h - 0.15 + u.camLift, u.pos.z);
   const dir = aimDir(u), right = new THREE.Vector3(Math.cos(u.yaw), 0, -Math.sin(u.yaw)).negate();
-  const back = zoom ? 1.4 : 3.4, side = zoom ? 0.55 : 0.85;
+  const back = u.inVeh ? 6.5 : zoom ? 1.4 : 3.4, side = zoom ? 0.55 : 0.85;
   const shoulder = pivot.clone().addScaledVector(right, side);
   let want = shoulder.clone().addScaledVector(dir, -back).add(new THREE.Vector3(0, 0.25, 0));
   // keep the camera out of walls
@@ -873,6 +875,122 @@ function updateZone(dt) {
 }
 
 
+
+// ------------------------------------------------------------------ jeeps: one per team, drive into walls to break them
+let vehicles = [];
+const VR = 1.25, VH = 1.7;
+function makeVehicles() {
+  for (const v of vehicles) scene.remove(v.mesh);
+  vehicles = [];
+  for (const team of ['A', 'B']) {
+    const mesh = jeep(tc(team)); mesh.scale.setScalar(0.85); mesh.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    scene.add(mesh);
+    const v = { id: 'v' + team, team, mesh, pos: new THREE.Vector3(), yaw: 0, speed: 0, vy: 0, hp: 300, driver: null, dead: 0, net: null };
+    placeVehicle(v); vehicles.push(v);
+  }
+}
+function placeVehicle(v) {
+  const s = map.spawns[v.team], cx = s.reduce((a, b) => a + b[0], 0) / s.length, cz = s.reduce((a, b) => a + b[1], 0) / s.length;
+  // in front of the base, on the first free spot
+  const dir = cz < world.sz / 2 ? 1 : -1;
+  let x = cx, z = cz + 14 * dir;
+  search: for (let r = 0; r < 14; r++) for (const dx of [0, r, -r]) for (const dz of [0, r, -r]) {
+    const tx = cx + dx, tz = cz + 14 * dir + dz, ty = findStand(tx, tz);
+    if (ty < 12 && !vcollide(tx, ty, tz)) { x = tx; z = tz; break search; }
+  }
+  v.pos.set(x, findStand(x, z), z); v.yaw = v.team === 'A' ? 0 : Math.PI; v.speed = 0; v.vy = 0; v.hp = 300; v.dead = 0; v.mesh.visible = true;
+}
+const vehMine = v => v.driver ? !v.driver.remote : isHost;
+function vcollide(x, y, z) {
+  for (let yy = Math.floor(y + 0.05); yy <= Math.floor(y + VH); yy++) for (let zz = Math.floor(z - VR); zz <= Math.floor(z + VR); zz++) for (let xx = Math.floor(x - VR); xx <= Math.floor(x + VR); xx++)
+    if (world.blocks(xx, yy, zz)) return { x: xx, y: yy, z: zz };
+  return null;
+}
+function nearVehicle(u) { return vehicles.find(v => !v.dead && !v.driver && v.pos.distanceTo(u.pos) < 3.4); }
+function enterExit(u) {
+  if (!u || !u.alive) return;
+  if (u.inVeh) { const v = u.inVeh; v.driver = null; u.inVeh = null; u.pos.set(v.pos.x + Math.cos(v.yaw) * 2, v.pos.y + 0.5, v.pos.z - Math.sin(v.yaw) * 2); u.crouch = false; vehSend(v); sfx.ui(); return; }
+  const v = nearVehicle(u); if (!v) return;
+  if (v.team !== u.team) { toast('هاي سيارة الفريق التاني'); return; }
+  v.driver = u; u.inVeh = v; vehSend(v); sfx.ui();
+}
+function driveVehicle(v, thr, steer, dt) {
+  v.speed += thr * (thr * v.speed < 0 ? 30 : 16) * dt;
+  v.speed *= 1 - Math.min(1, (thr ? 0.4 : 1.6) * dt);
+  v.speed = Math.max(-7, Math.min(17, v.speed));
+  v.yaw -= steer * dt * 1.9 * Math.sign(v.speed) * Math.min(1, Math.abs(v.speed) / 4);
+  const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), d = v.speed * dt;
+  const nx = v.pos.x + fx * d, nz = v.pos.z + fz * d;
+  let hit = vcollide(nx, v.pos.y, nz);
+  if (!hit) v.pos.set(nx, v.pos.y, nz);
+  else if (!vcollide(nx, Math.floor(v.pos.y) + 1.001, nz) && v.vy <= 0.1) v.pos.set(nx, Math.floor(v.pos.y) + 1.001, nz);
+  else {
+    // ram: break what is in front if going fast, otherwise just stop
+    if (Math.abs(v.speed) > 7) {
+      const broken = [];
+      for (let yy = Math.floor(v.pos.y); yy <= Math.floor(v.pos.y + VH); yy++) for (let k = -1; k <= 1; k++) {
+        const bx = Math.floor(nx + fx * 0.8 + Math.cos(v.yaw) * k), bz = Math.floor(nz + fz * 0.8 - Math.sin(v.yaw) * k);
+        const b0 = world.get(bx, yy, bz), r = world.hit(bx, yy, bz, 3);
+        if (b0) { nsend({ t: 'blk', x: bx, y: yy, z: bz, a: 3 }); spawnDebris(bx + 0.5, yy + 0.5, bz + 0.5, COLOR[b0], r ? 4 : 1, 6, 0.4, 1.4); }
+        if (r) broken.push({ x: bx, y: yy, z: bz, v: r });
+      }
+      if (broken.length) { afterBreak(broken, v.driver); if (v.driver) v.driver.broke += broken.length; sfx.crumble(near(v.pos)); shake(v.pos, 0.5); }
+      v.hp -= 6;
+    }
+    v.speed *= -0.25;
+  }
+  v.vy -= 26 * dt;
+  if (!vcollide(v.pos.x, v.pos.y + v.vy * dt, v.pos.z)) v.pos.y += v.vy * dt; else { if (v.vy < 0) v.pos.y = Math.floor(v.pos.y + v.vy * dt) + 1; v.vy = 0; }
+  if (v.pos.y < -8) v.hp = 0;
+  // run people over
+  if (Math.abs(v.speed) > 6) for (const u of units) {
+    if (!u.alive || u.inVeh || u.team === v.team) continue;
+    if (Math.hypot(u.pos.x - v.pos.x, u.pos.z - v.pos.z) < VR + 0.5 && Math.abs(u.pos.y - v.pos.y) < 1.6) damage(u, Math.abs(v.speed) * 6, v.driver, 'jeep');
+  }
+}
+function updateVehicles(dt) {
+  for (const v of vehicles) {
+    if (v.dead > 0) { v.dead -= dt; if (v.dead <= 0 && vehMine(v)) { placeVehicle(v); vehSend(v); } continue; }
+    if (vehMine(v)) {
+      let thr = 0, steer = 0;
+      const d = v.driver;
+      if (d?.isPlayer && !paused && state === 'play') {
+        thr = (input.keys.KeyW || input.keys.ArrowUp ? 1 : 0) - (input.keys.KeyS || input.keys.ArrowDown ? 1 : 0) + input.f;
+        steer = (input.keys.KeyD || input.keys.ArrowRight ? 1 : 0) - (input.keys.KeyA || input.keys.ArrowLeft ? 1 : 0) + input.s;
+        thr = Math.max(-1, Math.min(1, thr)); steer = Math.max(-1, Math.min(1, steer));
+      }
+      driveVehicle(v, thr, steer, dt);
+      if (v.hp <= 0) wreck(v, true);
+    } else if (v.net) {
+      const k = Math.min(1, dt * 10); v.pos.lerp(v.net.p, k); v.yaw = lerpAngle(v.yaw, v.net.yaw, k);
+    }
+    v.mesh.position.copy(v.pos); v.mesh.rotation.y = v.yaw + Math.PI;
+    v.mesh.rotation.z = Math.sin(performance.now() / 90) * Math.min(0.02, Math.abs(v.speed) * 0.002);
+    // driver sits in the seat
+    const d = v.driver;
+    if (d) { d.pos.set(v.pos.x + Math.cos(v.yaw) * 0.42, v.pos.y + 0.45, v.pos.z - Math.sin(v.yaw) * 0.42); d.vel.set(0, 0, 0); d.crouch = true; d.onGround = true; if (!d.alive) { v.driver = null; d.inVeh = null; } }
+  }
+}
+function wreck(v, mine) {
+  const d = v.driver; v.driver = null; if (d) d.inVeh = null;
+  v.dead = 15; v.mesh.visible = false;
+  const p = v.pos.clone().add(new THREE.Vector3(0, 1, 0));
+  spawnDebris(p.x, p.y, p.z, '#4A5038', 18, 8, 0.5, 2); spawnDebris(p.x, p.y, p.z, '#1A1A1A', 8, 7, 0.45, 2);
+  if (mine) { boom(p, v.lastHit || null, 'launcher'); vehSend(v); } else { flash(p, '#FFE2A8', 2.5, 0.2); smoke(p, 8, 1.4); sfx.boom(near(p)); }
+}
+function vehSend(v) { nsend({ t: 'veh', id: v.id, p: v3(v.pos), yaw: +v.yaw.toFixed(3), hp: Math.max(0, v.hp | 0), d: v.driver?.id || null, dead: v.dead > 0 ? 1 : 0 }); }
+function vehRecv(m) {
+  const v = vehicles.find(x => x.id === m.id); if (!v) return;
+  if (vehMine(v) && !(m.d && m.d !== v.driver?.id)) { if (!(m.dead && !v.dead)) return; }
+  const d = m.d ? byId(m.d) : null;
+  if (v.driver && v.driver !== d) v.driver.inVeh = null;
+  v.driver = d; if (d) d.inVeh = v;
+  if (!v.net) v.net = { p: new THREE.Vector3(...m.p), yaw: m.yaw };
+  v.net.p.set(...m.p); v.net.yaw = m.yaw; v.hp = m.hp;
+  if (m.dead && v.dead <= 0) wreck(v, false);
+  if (!m.dead && v.dead > 0) { v.dead = 0; v.mesh.visible = true; v.pos.set(...m.p); }
+}
+
 // ------------------------------------------------------------------ online
 const v3 = v => [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)];
 const nsend = m => { if (net && net.readyState === 1) net.send(JSON.stringify(m)); };
@@ -900,7 +1018,7 @@ function goOffline() {
   for (const u of [...units]) if (u.remote) { if (u.id.startsWith('b')) { u.remote = false; u.bot = true; if (!u.alive) u.respawn = 1; } else removeUnit(u); }
   fillBots(); showRoom();
 }
-function removeUnit(u) { scene.remove(u.root); u.tag?.remove(); units = units.filter(v => v !== u); }
+function removeUnit(u) { if (u.inVeh) { u.inVeh.driver = null; u.inVeh = null; } scene.remove(u.root); u.tag?.remove(); units = units.filter(v => v !== u); }
 // keep 5 on each side: real players first, bots fill the rest (host only)
 function fillBots() {
   for (const t of ['A', 'B']) {
@@ -941,6 +1059,7 @@ function netTick(dt) {
   if (!net || state === 'loading') return;
   if ((netT -= dt) > 0) return; netT = 0.08;
   nsend({ t: 'st', s: pack(player) });
+  for (const v of vehicles) if (vehMine(v) && (v.driver || isHost)) vehSend(v);
   if (isHost) {
     nameT -= 0.08;
     const bots = units.filter(u => u.bot && !u.isPlayer);
@@ -977,6 +1096,7 @@ function onNet(m) {
     case 'blk': { const v0 = world.get(m.x, m.y, m.z), v = world.hit(m.x, m.y, m.z, m.a);
       if (v) { spawnDebris(m.x + 0.5, m.y + 0.5, m.z + 0.5, COLOR[v0], 4, 4, 0.35, 1.2); afterBreak([{ x: m.x, y: m.y, z: m.z, v }], null); } break; }
     case 'exp': { const p = new THREE.Vector3(...m.p); for (let i = projs.length - 1; i >= 0; i--) if (projs[i].ghost && projs[i].u.id === m.by && projs[i].m.position.distanceTo(p) < 8) { scene.remove(projs[i].m); projs.splice(i, 1); } explode(p, byId(m.by), m.k); break; }
+    case 'veh': vehRecv(m); break;
     case 'put': world.set(m.x, m.y, m.z, B.BUILT); sfx.place(); break;
     case 'hit': { const u = byId(m.id); if (u && !u.remote) damage(u, m.d, byId(m.by) || null, m.how, m.head); break; }
     case 'kill': { const u = byId(m.id); if (u && u.alive) eliminate(u, byId(m.by) || null, m.how, true); else if (u) { const b = byId(m.by); if (b && b !== u) b.kills++; feed(b, u, m.how); } break; }
@@ -1016,6 +1136,7 @@ async function loadMap(id, edits = []) {
   player = makeUnit(myTeam, true);
   for (const [pid, pp] of peers) makeUnit(pp.team, false, { id: pid, name: pp.name, outfit: pp.outfit, remote: true });
   if (isHost) fillBots();
+  makeVehicles();
   for (const u of units) if (!u.remote) { spawn(u); u.respawn = 0; }
   score = { A: 0, B: 0 }; clock = ROUND_TIME; zoneOwner = null; zonePrev = null; zoneT = 0; camInit = false; lastHud = '';
   showRoom();
@@ -1117,12 +1238,13 @@ function step(dt) {
       jump = input.jump || input.keys.Space; fireNow = input.fire; u.crouch = input.crouch;
       u.zoom = input.zoom || (touch && WEAPONS[weapon(u)].zoom && input.fire === false && false);
     }
-    moveUnit(u, wish, jump, dt);
-    if (fireNow && live) fire(u);
+    if (!u.inVeh) moveUnit(u, wish, jump, dt);
+    if (fireNow && live && !u.inVeh) fire(u);
     animate(u, dt);
   }
   // who can the player's team see (for name tags / minimap)
   if (live && Math.random() < 0.25) for (const e of units) if (e.alive && e.team !== ME()) for (const a of units) if (a.alive && a.team === ME() && a.pos.distanceTo(e.pos) < 60 && visible(a, e)) { e.seenT = 1.2; break; }
+  updateVehicles(dt);
   updateProjs(dt); updateFalling(dt); updateDebris(dt); updateFx(dt);
   world.update(TEST ? 64 : 6);
   netTick(dt);
@@ -1146,6 +1268,12 @@ function frame(now) {
   sun.target.position.set(c.x, 4, c.z); sun.position.copy(sun.target.position).addScaledVector(sun.userData.dir, 120);
   if (skyMesh) skyMesh.position.copy(camera.position);
   updateGhost(); updateTags(); hud();
+  { // get in / out of a jeep
+    const can = player && player.alive && state === 'play' && (player.inVeh || nearVehicle(player)?.team === player.team);
+    $('vehb').style.display = can ? '' : 'none'; $('vehb').classList.toggle('in', !!player?.inVeh);
+    if (can && !touch) $('hint').textContent = player.inVeh ? 'E لتنزل · W/S سرعة · A/D لفّ · دعوس عالحيط لتكسرو' : 'كبّس E لتركب السيارة';
+    else if (!can && $('hint').textContent.startsWith('كبّس E') || !can && $('hint').textContent.startsWith('E لتنزل')) refreshAmmo();
+  }
   if ((mapImgT -= dt) <= 0) { mapImgT = 2.5; drawMapImage(); }
   drawMinimap();
   if (hitT > 0 && (hitT -= dt) <= 0) $('hit').classList.remove('on');
@@ -1178,4 +1306,4 @@ if (TEST) {
 }
 requestAnimationFrame(frame);
 setTimeout(() => document.body.dataset.ready = 1, TEST ? 600 : 300);
-window.__game = { get units() { return units; }, get score() { return score; }, get world() { return world; }, step, endRound };
+window.__game = { get units() { return units; }, get vehicles() { return vehicles; }, get player() { return player; }, enterExit, input, get score() { return score; }, get world() { return world; }, step, endRound };
