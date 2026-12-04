@@ -1225,6 +1225,7 @@ async function loadMap(id, edits = []) {
   $('mapname').textContent = map.name; refreshHot(); hud();
   $('loading').hidden = true;
   if (TEST) { state = 'play'; return; }
+  if (!profile.settings.tut) await tutorial();
   state = 'count'; $('countdown').hidden = false;
   for (let i = 3; i > 0; i--) { $('cnum').textContent = i; sfx.ui(); await new Promise(r => setTimeout(r, 800)); }
   $('cnum').textContent = 'يلا!'; await new Promise(r => setTimeout(r, 500));
@@ -1232,6 +1233,19 @@ async function loadMap(id, edits = []) {
   const q = inbox; inbox = []; for (const m of q) onNet(m);
 }
 
+// first round ever: a short card with the goal and the controls for this device
+function tutorial() {
+  const T = touch ? [
+    ['تمشّى', 'الجويستك عاليسار'], ['تطلّع حواليك', 'اسحب بإصبعك عاليمين'], ['طخّ', 'الزر البرتقالي الكبير'],
+    ['ابني', 'المطرقة: صوّب وكبّس بتحط مكعّب'], ['كسّر', 'كل شي بينكسر · القاذف بيفتح الحيطان'], ['سيارة وهليكوبتر', 'قرّب منها وكبّس زر الركوب'],
+  ] : [
+    ['تمشّى', 'W A S D · Space لتنط'], ['صوّب وطخّ', 'الماوس · الكبسة الشمال'], ['بدّل الأداة', 'الأرقام 1 لـ 5 أو العجلة'],
+    ['ابني', 'المطرقة: صوّب وكبّس بتحط مكعّب'], ['كسّر', 'كل شي بينكسر · القاذف بيفتح الحيطان'], ['سيارة وهليكوبتر', 'قرّب منها وكبّس E'],
+  ];
+  $('tips').innerHTML = T.map(([a, b]) => `<div><b>${a}</b>${b}</div>`).join('');
+  $('tut').hidden = false; state = 'count';
+  return new Promise(ok => { $('tutok').onclick = () => { sfx.ui(); $('tut').hidden = true; profile.settings.tut = 1; save(profile); ok(); }; });
+}
 let voteT = 0, votes = {}, myVote = null, rewards = null, endOpts = null;
 // three maps to choose from (the host picks them so everyone sees the same three)
 function voteOptions() {

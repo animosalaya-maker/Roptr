@@ -84,6 +84,7 @@ html,body{background:#000;touch-action:none;overscroll-behavior:none}
 @keyframes ld{to{width:90%}}
 .count{font-size:80px;font-weight:900;color:#fff;text-shadow:0 4px 20px #000}
 .dead{background:transparent;backdrop-filter:none;pointer-events:none;align-items:flex-start;padding-top:120px}
+.tut{max-width:520px}.tips{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0 4px;text-align:start}.tips div{background:#FFFFFF0C;border-radius:8px;padding:7px 9px;font-size:12px;font-weight:700;line-height:1.5}.tips b{display:block;color:var(--a);font-size:13px}
 .dead .box{background:#0B0E14D8}
 .dead b{color:var(--b)}
 .chatmenu{position:absolute;right:58px;bottom:150px;display:grid;grid-template-columns:1fr 1fr;gap:4px;width:250px;pointer-events:auto}
@@ -164,6 +165,7 @@ html,body{background:#000;touch-action:none;overscroll-behavior:none}
 </div>
 
 <div class="ov load" id="loading"><b id="loadtxt">عم نبني الماب...</b><div class="bar2"><i></i></div></div>
+<div class="ov" id="tut" hidden><div class="box tut"><h2>كيف بتلعب</h2><p>فريقك برتقالي. خلّيكم عالنقطة ليجمع فريقك نقاط، أول فريق بيوصل 30 بيربح.</p><div class="tips" id="tips"></div><button class="bt pri" id="tutok">فهمت · يلا</button></div></div>
 <div class="ov" id="countdown" hidden style="background:transparent;backdrop-filter:none;pointer-events:none"><div class="count num" id="cnum">3</div></div>
 <div class="ov dead" id="dead" hidden><div class="box"><h2>طيّرك <b id="killer"></b></h2><p>بترجع بعد <span class="num" id="rsp">4</span> ثواني</p></div></div>
 <div class="ov" id="paused" hidden><div class="box">
