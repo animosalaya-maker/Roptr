@@ -88,7 +88,7 @@ document.getElementById('feat').innerHTML = `
   <div class="im" style="background-image:url(${T + top.img})"><span class="tg n">${top.tag}</span>${demo ? `<span class="fr"><i></i>${top.friend} هون</span>` : ''}</div>
   <div class="in"><b>${top.name}</b>${meta(top)}<p>${top.desc}</p>
   <div class="btns"><button class="pl" onclick="location.href='../games/war/'"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 1l10 6-10 6z" fill="#10162B"/></svg>العب</button><button class="jn" onclick="location.href=\'../games/war/?private\'">مع صحابي</button></div>
-  <div class="servers">${top.servers.map(s => `<span>${s}</span>`).join('')}</div></div>`;
+  <div class="servers">${demo ? top.servers.map(s => `<span>${s}</span>`).join('') : '<span>…</span>'}</div></div>`;
 document.getElementById('grid').innerHTML = worlds.slice(1).concat([{ name: 'ابنِ عالمك', make: 1 }]).map(w => w.make ? `
   <div class="card" style="grid-column:4;grid-row:1 / span 2;border-style:dashed;align-items:center;justify-content:center;gap:4px;text-align:center">
     <svg width="34" height="34" viewBox="0 0 34 34"><rect x="3" y="3" width="28" height="28" rx="5" fill="none" stroke="#FF7A33" stroke-width="2.5" stroke-dasharray="5 4"/><path d="M17 10v14M10 17h14" stroke="#FF7A33" stroke-width="3" stroke-linecap="round"/></svg>
@@ -96,8 +96,8 @@ document.getElementById('grid').innerHTML = worlds.slice(1).concat([{ name: 'ا�
   <div class="card" style="${demo ? '' : 'opacity:.72'}"><div class="im" style="background-image:url(${T + w.img})">${!demo ? '<span class="tg">قريباً</span>' : w.tag ? `<span class="tg${w.n ? ' n' : ''}">${w.tag}</span>` : ''}${demo && w.friend ? `<span class="fr"><i></i>${w.friend}</span>` : ''}</div>
   <div class="in"><b>${w.name}</b>${meta(w)}</div></div>`).join('');
 if (!demo) fetch('../api/stats').then(r => r.json()).then(s => { const e = document.querySelector('.feat .on .num'); if (e) e.textContent = fmt(s.online);
-  const names = { dock: 'الرصيف 9', towers: 'مدينة الأبراج', valley: 'وادي الحصن' };
-  document.querySelector('.feat .servers').innerHTML = s.rooms.slice(0, 3).map(r => `<span>${names[r.map] || r.map} · ${r.players}/10</span>`).join('') || '<span>ما في غرف هلّق · كبّس العب وافتح وحدة</span>'; }).catch(() => {});
+  const names = { dock: 'الرصيف 9', towers: 'مدينة الأبراج', valley: 'وادي الحصن', resort: 'منتجع اللؤلؤ', refinery: 'المصفاة', airfield: 'المطار' };
+  document.querySelector('.feat .servers').innerHTML = s.rooms.filter(r => r.players < 10).slice(0, 3).map(r => `<a href="../games/war/?room=${encodeURIComponent(r.code)}" style="color:inherit;text-decoration:none"><span>${names[r.map] || 'خريطة جديدة'}${r.mode === 'core' ? ' · هدم' : ''} · ${r.players}/10 ›</span></a>`).join('') || '<span>ما في غرف هلّق · كبّس العب وافتح وحدة</span>'; }).catch(() => {});
 document.fonts.ready.then(() => setTimeout(() => document.body.dataset.ready = 1, 200));
 </script>
 </body>

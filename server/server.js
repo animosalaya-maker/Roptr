@@ -117,7 +117,7 @@ const server = http.createServer((req, res) => {
   if (url.pathname.startsWith('/api/') && url.pathname !== '/api/stats') return api(req, res, url).catch(e => { console.error(e); json(res, 500, { error: 'server' }); });
   if (url.pathname === '/api/stats') {
     let online = 0; const list = [];
-    for (const r of rooms.values()) { online += r.players.size; if (!r.priv) list.push({ map: r.map, players: r.players.size }); }
+    for (const r of rooms.values()) { online += r.players.size; if (!r.priv) list.push({ code: r.code, map: r.map, mode: r.mode, players: r.players.size }); }
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     return res.end(JSON.stringify({ online, rooms: list }));
   }

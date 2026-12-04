@@ -651,8 +651,15 @@ document.addEventListener('pointerlockchange', () => { if (!document.pointerLock
 const joy = $('joy'), knob = $('knob');
 let joyId = null, joyC = { x: 0, y: 0 }, lookId = null, lookP = { x: 0, y: 0 };
 const joyHome = () => { const r = joy.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+// phones: first touch goes full screen and holds landscape (when the browser allows it)
+let fsTried = false;
+function goFull() {
+  if (fsTried || matchMedia('(display-mode: standalone)').matches) return; fsTried = true;
+  const el = document.documentElement;
+  try { const p = el.requestFullscreen?.({ navigationUI: 'hide' }); p?.then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {}); } catch (e) {}
+}
 addEventListener('touchstart', e => {
-  unlock();
+  unlock(); goFull();
   for (const t of e.changedTouches) {
     const el = t.target.closest?.('[data-act],.slot,button,.chatmenu,.vc,input');
     if (el) continue;
