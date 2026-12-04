@@ -968,7 +968,7 @@ function updateCores(dt) {
   if ((coreT -= dt) > 0) return; coreT = 0.4;
   for (const t of ['A', 'B']) {
     const n = coreLeft(t); cores[t].left = n;
-    if (corePrev[t] !== undefined && n < corePrev[t] && t === ME() && performance.now() - coreWarn > 10000) { coreWarn = performance.now(); toast('نواتكم عم تنضرب! ارجعوا احموها'); }
+    if (corePrev[t] !== undefined && n < corePrev[t] && t === ME() && performance.now() - coreWarn > 10000) { coreWarn = performance.now(); toast('نواتكم عم تنضرب! ارجعوا احموها'); sfx.alarm(); }
     corePrev[t] = n;
     if (isHost) score[t === 'A' ? 'B' : 'A'] = Math.min(WIN_SCORE, Math.round((CORE_N - n) / CORE_NEED * WIN_SCORE));
   }

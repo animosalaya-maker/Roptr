@@ -38,5 +38,6 @@ export const sfx = {
   ui() { tone('triangle', 700, 900, 0.06, 0.12); },
   win() { [523, 659, 784, 1046].forEach((f, i) => tone('triangle', f, f, 0.25, 0.18, i * 0.12)); },
   lose() { [392, 330, 262].forEach((f, i) => tone('triangle', f, f, 0.3, 0.16, i * 0.15)); },
+  alarm() { [880, 660, 880, 660].forEach((f, i) => tone('square', f, f, 0.12, 0.09, i * 0.16)); },
   jump() { tone('sine', 300, 500, 0.1, 0.08); },
 };
