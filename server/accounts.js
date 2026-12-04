@@ -107,5 +107,6 @@ export function mergeProfile(old, inc) {
   if (Object.keys(n.upgrades).some(k => n.upgrades[k] > num(up0[k], 0)) && g1 >= g0) n.upgrades = { ...up0 };
   n.stats = typeof inc.stats === 'object' ? inc.stats : old.stats;
   n.daily = typeof inc.daily === 'object' ? inc.daily : old.daily;
+  n.badges = Array.isArray(inc.badges) ? inc.badges.filter(x => typeof x === 'string' && x.length < 20).slice(0, 40) : old.badges;
   return n;
 }

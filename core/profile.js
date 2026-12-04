@@ -46,7 +46,7 @@ export async function api(path, method = 'GET', body) {
   return r.json();
 }
 function adopt(p, r) {
-  const s = r.profile; Object.assign(p, { name: r.name, code: r.code, level: s.level, xp: s.xp, gems: s.gems, wardrobe: s.wardrobe || p.wardrobe, upgrades: s.upgrades || p.upgrades || {}, stats: s.stats || p.stats });
+  const s = r.profile; Object.assign(p, { name: r.name, code: r.code, level: s.level, xp: s.xp, gems: s.gems, wardrobe: s.wardrobe || p.wardrobe, upgrades: s.upgrades || p.upgrades || {}, stats: s.stats || p.stats, badges: s.badges || p.badges || [] });
   if (s.outfit) p.outfit = { ...p.outfit, ...s.outfit };
   try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) {}
 }
@@ -88,5 +88,18 @@ export function recordRound(p, r) {
   const d = daily(p); d.rounds++; d.built += r.built; if (r.win) d.wins++;
   const fresh = [];
   for (const t of TASKS) if (!d.done.includes(t.id) && d[t.id] >= t.need) { d.done.push(t.id); p.gems += t.gems; fresh.push(t); }
+  p.badges = p.badges || [];
+  for (const b of BADGES) if (!p.badges.includes(b.id) && (p.stats[b.stat] || 0) >= b.need) { p.badges.push(b.id); p.gems += b.gems; fresh.push({ text: 'وسام: ' + b.name, gems: b.gems, badge: true }); }
   save(p); return fresh;
 }
+
+// ---- badges: unlock once from the lifetime totals, each one gives gems once
+const TIERS = [['برونزي', 20], ['فضّي', 60], ['ذهبي', 150]];
+const LINES = [
+  { stat: 'rounds', name: 'المحارب', what: 'جولة', need: [10, 50, 200] },
+  { stat: 'wins', name: 'الربّيح', what: 'ربح', need: [5, 25, 100] },
+  { stat: 'kills', name: 'القنّاص', what: 'إقصاء', need: [25, 250, 1000] },
+  { stat: 'broke', name: 'الهدّام', what: 'مكعّب', need: [500, 5000, 25000] },
+  { stat: 'built', name: 'البنّاء', what: 'مكعّب', need: [200, 2000, 10000] },
+];
+export const BADGES = LINES.flatMap(l => l.need.map((n, i) => ({ id: l.stat + (i + 1), stat: l.stat, tier: i, need: n, gems: TIERS[i][1], name: `${l.name} ${TIERS[i][0]}`, text: `${fmt(n)} ${l.what}` })));

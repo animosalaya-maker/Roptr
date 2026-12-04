@@ -1401,7 +1401,7 @@ function endRound() {
     <div class="st"><div><small>إقصاءات</small><b class="num">${me.kills}</b></div><div><small>انطيّرت</small><b class="num">${me.deaths}</b></div>
     <div><small>مكعّبات كسّرتها</small><b class="num">${me.broke}</b></div><div><small>مكعّبات بنيتها</small><b class="num">${me.built}</b></div></div>
     <div class="rew"><div style="background:var(--gold)">+<span class="num">${xp}</span> خبرة</div><div style="background:var(--gem)">+<span class="num">${gems}</span> جوهرة</div></div>
-    ${tasks.map(t => `<div class="mvp" style="margin-top:8px;margin-bottom:0;background:#3FE0C522;border-color:#3FE0C566"><i style="background:var(--gem)">مهمّة</i>${t.text} · +${t.gems} جوهرة</div>`).join('')}
+    ${tasks.map(t => `<div class="mvp" style="margin-top:8px;margin-bottom:0;background:#3FE0C522;border-color:#3FE0C566"><i style="background:${t.badge ? 'var(--gold)' : 'var(--gem)'}">${t.badge ? 'وسام' : 'مهمّة'}</i>${t.text} · +${t.gems} جوهرة</div>`).join('')}
     ${rewards.up ? `<div class="mvp" style="margin-top:8px;margin-bottom:0"><i>مستوى جديد</i>صرت مستوى ${profile.level}${ORDER.filter(k => WEAPONS[k].lvl > lvl0 && WEAPONS[k].lvl <= profile.level).map(k => ' · فتحت ' + WEAPONS[k].name).join('')}</div>` : ''}`;
   votes = {}; myVote = null;
   for (const m of OPTS) votes[m.opt] = 0;
