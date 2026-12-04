@@ -30,6 +30,8 @@ export function save(p) { try { localStorage.setItem(KEY, JSON.stringify(p)); } 
 // ---- account on the server: the phone keeps only a secret token; progress is copied up after
 // every change and comes back on any phone that has the token.
 const TOKEN = 'roptr.token.v1', API = new URL('../api/', import.meta.url);
+// moving the account to another phone: the secret token works as a recovery code
+export function useToken(t) { try { localStorage.setItem(TOKEN, t.trim()); } catch (e) {} }
 export const token = () => { try { return localStorage.getItem(TOKEN); } catch (e) { return null; } };
 let pushT = 0;
 function push(p) {

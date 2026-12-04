@@ -2,7 +2,7 @@
 // Everything here runs on the phone for now; when the game server is ready the server will own
 // positions, hits and scores, and this file will only draw and send input.
 import * as THREE from '../../lib/three.module.min.js';
-import { soldier, tool, jeep } from '../../engine/parts.js';
+import { soldier, tool, jeep, heli } from '../../engine/parts.js';
 import { VoxelWorld, B, COLOR } from './voxel.js';
 import { MAPS, MAP_LIST } from './maps.js';
 import { sfx, unlock, setVolume } from './audio.js';
@@ -599,7 +599,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyR' && player) startReload(player);
   if (e.code === 'KeyE' && player && state === 'play') enterExit(player);
   if (e.code.startsWith('Digit') && player) selectWeapon(player, +e.code.slice(5) - 1);
-  if (e.code === 'KeyC' || e.code === 'ControlLeft') input.crouch = !input.crouch;
+  if ((e.code === 'KeyC' || e.code === 'ControlLeft') && !player?.inVeh && !e.repeat) input.crouch = !input.crouch;
   if (e.code === 'KeyT' || e.code === 'Enter') toggleChat();
   if (e.code === 'Escape' && state === 'play') setPause(!paused);
 });
@@ -645,10 +645,10 @@ for (const b of document.querySelectorAll('[data-act]')) {
   const a = b.dataset.act;
   const on = e => { e.preventDefault(); unlock(); b.classList.add('down');
     if (a === 'fire') input.fire = true; if (a === 'jump') input.jump = true;
-    if (a === 'crouch') input.crouch = !input.crouch; if (a === 'reload' && player) startReload(player); if (a === 'chat') toggleChat(); if (a === 'veh') enterExit(player);
+    if (a === 'crouch') { input.down = true; if (!player?.inVeh) input.crouch = !input.crouch; } if (a === 'reload' && player) startReload(player); if (a === 'chat') toggleChat(); if (a === 'veh') enterExit(player);
     // the fire button also aims: dragging it turns the camera
     if (a === 'fire') { const t = e.changedTouches?.[0]; if (t) { b._id = t.identifier; b._p = { x: t.clientX, y: t.clientY }; } } };
-  const off = e => { b.classList.remove('down'); if (a === 'fire') input.fire = false; if (a === 'jump') input.jump = false; };
+  const off = e => { b.classList.remove('down'); if (a === 'fire') input.fire = false; if (a === 'jump') input.jump = false; if (a === 'crouch') input.down = false; };
   b.addEventListener('touchstart', on, { passive: false }); b.addEventListener('touchend', off); b.addEventListener('touchcancel', off);
   b.addEventListener('mousedown', on); b.addEventListener('mouseup', off); b.addEventListener('mouseleave', off);
   if (a === 'fire') b.addEventListener('touchmove', e => { for (const t of e.changedTouches) if (t.identifier === b._id) { look(t.clientX - b._p.x, t.clientY - b._p.y, 0.0052); b._p = { x: t.clientX, y: t.clientY }; } }, { passive: true });
@@ -814,7 +814,7 @@ function updateCamera(dt) {
   const zoom = u.zoom, h = u.crouch ? CROUCH_H : HEIGHT;
   const pivot = new THREE.Vector3(u.pos.x, u.pos.y + h - 0.15 + u.camLift, u.pos.z);
   const dir = aimDir(u), right = new THREE.Vector3(Math.cos(u.yaw), 0, -Math.sin(u.yaw)).negate();
-  const back = u.inVeh ? 6.5 : zoom ? 1.4 : 3.4, side = zoom ? 0.55 : 0.85;
+  const back = u.inVeh ? (u.inVeh.kind === 'heli' ? 10 : 6.5) : zoom ? 1.4 : 3.4, side = zoom ? 0.55 : 0.85;
   const shoulder = pivot.clone().addScaledVector(right, side);
   let want = shoulder.clone().addScaledVector(dir, -back).add(new THREE.Vector3(0, 0.25, 0));
   // keep the camera out of walls
@@ -882,10 +882,11 @@ const VR = 1.25, VH = 1.7;
 function makeVehicles() {
   for (const v of vehicles) scene.remove(v.mesh);
   vehicles = [];
-  for (const team of ['A', 'B']) {
-    const mesh = jeep(tc(team)); mesh.scale.setScalar(0.85); mesh.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  for (const team of ['A', 'B']) for (const kind of ['jeep', 'heli']) {
+    const mesh = kind === 'jeep' ? jeep(tc(team)) : heli(tc(team)); mesh.scale.setScalar(kind === 'jeep' ? 0.85 : 0.8); mesh.traverse(o => { if (o.isMesh) o.castShadow = true; });
     scene.add(mesh);
-    const v = { id: 'v' + team, team, mesh, pos: new THREE.Vector3(), yaw: 0, speed: 0, vy: 0, hp: 300, driver: null, dead: 0, net: null };
+    const v = { id: (kind === 'jeep' ? 'v' : 'h') + team, kind, team, mesh, rotor: kind === 'heli' ? mesh.children.find(c => c.isGroup) : null,
+      pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, speed: 0, vy: 0, hp: kind === 'jeep' ? 300 : 400, driver: null, dead: 0, net: null, cool: 0 };
     placeVehicle(v); vehicles.push(v);
   }
 }
@@ -893,23 +894,24 @@ function placeVehicle(v) {
   const s = map.spawns[v.team], cx = s.reduce((a, b) => a + b[0], 0) / s.length, cz = s.reduce((a, b) => a + b[1], 0) / s.length;
   // in front of the base, on the first free spot
   const dir = cz < world.sz / 2 ? 1 : -1;
-  let x = cx, z = cz + 14 * dir;
-  search: for (let r = 0; r < 14; r++) for (const dx of [0, r, -r]) for (const dz of [0, r, -r]) {
-    const tx = cx + dx, tz = cz + 14 * dir + dz, ty = findStand(tx, tz);
-    if (ty < 12 && !vcollide(tx, ty, tz)) { x = tx; z = tz; break search; }
+  const far = v.kind === 'heli' ? 22 : 14, off = v.kind === 'heli' ? (v.team === 'A' ? -14 : 14) : 0, R0 = v.kind === 'heli' ? 2.2 : VR;
+  let x = cx + off, z = cz + far * dir;
+  search: for (let r = 0; r < 20; r++) for (const dx of [0, r, -r]) for (const dz of [0, r, -r]) {
+    const tx = cx + off + dx, tz = cz + far * dir + dz, ty = findStand(tx, tz);
+    if (ty < 14 && !vcollide(tx, ty, tz, R0, v.kind === 'heli' ? 3.2 : VH)) { x = tx; z = tz; break search; }
   }
-  v.pos.set(x, findStand(x, z), z); v.yaw = v.team === 'A' ? 0 : Math.PI; v.speed = 0; v.vy = 0; v.hp = 300; v.dead = 0; v.mesh.visible = true;
+  v.pos.set(x, findStand(x, z), z); v.yaw = v.team === 'A' ? 0 : Math.PI; v.speed = 0; v.vy = 0; v.vel.set(0, 0, 0); v.hp = v.kind === 'jeep' ? 300 : 400; v.dead = 0; v.mesh.visible = true;
 }
 const vehMine = v => v.driver ? !v.driver.remote : isHost;
-function vcollide(x, y, z) {
-  for (let yy = Math.floor(y + 0.05); yy <= Math.floor(y + VH); yy++) for (let zz = Math.floor(z - VR); zz <= Math.floor(z + VR); zz++) for (let xx = Math.floor(x - VR); xx <= Math.floor(x + VR); xx++)
+function vcollide(x, y, z, R = VR, H = VH) {
+  for (let yy = Math.floor(y + 0.05); yy <= Math.floor(y + H); yy++) for (let zz = Math.floor(z - R); zz <= Math.floor(z + R); zz++) for (let xx = Math.floor(x - R); xx <= Math.floor(x + R); xx++)
     if (world.blocks(xx, yy, zz)) return { x: xx, y: yy, z: zz };
   return null;
 }
-function nearVehicle(u) { return vehicles.find(v => !v.dead && !v.driver && v.pos.distanceTo(u.pos) < 3.4); }
+function nearVehicle(u) { return vehicles.find(v => !v.dead && !v.driver && v.pos.distanceTo(u.pos) < (v.kind === 'heli' ? 4.2 : 3.4)); }
 function enterExit(u) {
   if (!u || !u.alive) return;
-  if (u.inVeh) { const v = u.inVeh; v.driver = null; u.inVeh = null; u.pos.set(v.pos.x + Math.cos(v.yaw) * 2, v.pos.y + 0.5, v.pos.z - Math.sin(v.yaw) * 2); u.crouch = false; vehSend(v); sfx.ui(); return; }
+  if (u.inVeh) { const v = u.inVeh; v.driver = null; u.inVeh = null; u.pos.set(v.pos.x + Math.cos(v.yaw) * 2.6, findStand(v.pos.x + Math.cos(v.yaw) * 2.6, v.pos.z - Math.sin(v.yaw) * 2.6), v.pos.z - Math.sin(v.yaw) * 2.6); if (v.kind === 'heli' && v.pos.y - u.pos.y > 4) u.prot = 0; u.crouch = false; vehSend(v); sfx.ui(); return; }
   const v = nearVehicle(u); if (!v) return;
   if (v.team !== u.team) { toast('هاي سيارة الفريق التاني'); return; }
   v.driver = u; u.inVeh = v; vehSend(v); sfx.ui();
@@ -948,6 +950,37 @@ function driveVehicle(v, thr, steer, dt) {
     if (Math.hypot(u.pos.x - v.pos.x, u.pos.z - v.pos.z) < VR + 0.5 && Math.abs(u.pos.y - v.pos.y) < 1.6) damage(u, Math.abs(v.speed) * 6, v.driver, 'jeep');
   }
 }
+
+// helicopter: joystick flies, jump = up, crouch = down, fire = rockets from the nose
+const HR = 1.7, HH = 2.6;
+function flyVehicle(v, thr, steer, lift, dt) {
+  const piloted = !!v.driver;
+  v.yaw -= steer * dt * 1.7;
+  const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw);
+  v.vel.x += fx * thr * 16 * dt; v.vel.z += fz * thr * 16 * dt;
+  v.vel.y += (piloted ? lift * 14 + 0.0 : -18) * dt;
+  if (piloted && !lift) v.vel.y *= 1 - Math.min(1, dt * 2.5);          // hover
+  v.vel.x *= 1 - Math.min(1, dt * 0.9); v.vel.z *= 1 - Math.min(1, dt * 0.9);
+  const hs = Math.hypot(v.vel.x, v.vel.z); if (hs > 20) { v.vel.x *= 20 / hs; v.vel.z *= 20 / hs; }
+  v.vel.y = Math.max(-16, Math.min(8, v.vel.y));
+  if (v.pos.y > world.sy + 14 && v.vel.y > 0) v.vel.y = 0;
+  for (const ax of ['x', 'y', 'z']) {
+    const n = v.pos.clone(); n[ax] += v.vel[ax] * dt;
+    if (n.x < 2 || n.z < 2 || n.x > world.sx - 2 || n.z > world.sz - 2) { v.vel[ax] = 0; continue; }
+    if (vcollide(n.x, n.y, n.z, HR, HH)) { const sp = Math.abs(v.vel[ax]); if (sp > 9) { v.hp -= sp * 4; shake(v.pos, 0.6); sfx.crumble(near(v.pos)); } v.vel[ax] *= ax === 'y' ? 0 : -0.3; }
+    else v.pos[ax] = n[ax];
+  }
+  if (v.rotor) v.rotor.rotation.y += dt * (piloted ? 28 : 4);
+  v.mesh.rotation.x = 0;
+  v.tilt = (v.tilt || 0) + ((thr * 0.18) - (v.tilt || 0)) * Math.min(1, dt * 4);
+  v.cool -= dt;
+}
+function heliFire(v, u) {
+  if (v.cool > 0) return; v.cool = 0.9;
+  const d = (u.isPlayer && !TEST) ? camera.getWorldDirection(new THREE.Vector3()) : aimDir(u);
+  const from = v.pos.clone().add(new THREE.Vector3(Math.sin(v.yaw) * 2.6, 0.9, Math.cos(v.yaw) * 2.6));
+  launch(u, 'launcher', from, d); nsend({ t: 'proj', id: u.id, k: 'launcher', p: v3(from), d: v3(d) }); sfx.launcher(near(from));
+}
 function updateVehicles(dt) {
   for (const v of vehicles) {
     if (v.dead > 0) { v.dead -= dt; if (v.dead <= 0 && vehMine(v)) { placeVehicle(v); vehSend(v); } continue; }
@@ -959,23 +992,28 @@ function updateVehicles(dt) {
         steer = (input.keys.KeyD || input.keys.ArrowRight ? 1 : 0) - (input.keys.KeyA || input.keys.ArrowLeft ? 1 : 0) + input.s;
         thr = Math.max(-1, Math.min(1, thr)); steer = Math.max(-1, Math.min(1, steer));
       }
-      driveVehicle(v, thr, steer, dt);
+      if (v.kind === 'heli') {
+        const lift = d?.isPlayer && !paused && state === 'play' ? ((input.jump || input.keys.Space ? 1 : 0) - (input.down || input.keys.KeyC || input.keys.ControlLeft ? 1 : 0)) : 0;
+        flyVehicle(v, thr, steer, lift, dt);
+        if (d?.isPlayer && input.fire && state === 'play' && !paused) heliFire(v, d);
+      } else driveVehicle(v, thr, steer, dt);
       if (v.hp <= 0) wreck(v, true);
     } else if (v.net) {
       const k = Math.min(1, dt * 10); v.pos.lerp(v.net.p, k); v.yaw = lerpAngle(v.yaw, v.net.yaw, k);
     }
     v.mesh.position.copy(v.pos); v.mesh.rotation.y = v.yaw + Math.PI;
-    v.mesh.rotation.z = Math.sin(performance.now() / 90) * Math.min(0.02, Math.abs(v.speed) * 0.002);
+    if (v.kind === 'heli') { v.mesh.rotation.x = -(v.tilt || 0); if (v.rotor && !vehMine(v)) v.rotor.rotation.y += dt * (v.driver ? 28 : 4); }
+    else v.mesh.rotation.z = Math.sin(performance.now() / 90) * Math.min(0.02, Math.abs(v.speed) * 0.002);
     // driver sits in the seat
     const d = v.driver;
-    if (d) { d.pos.set(v.pos.x + Math.cos(v.yaw) * 0.42, v.pos.y + 0.45, v.pos.z - Math.sin(v.yaw) * 0.42); d.vel.set(0, 0, 0); d.crouch = true; d.onGround = true; if (!d.alive) { v.driver = null; d.inVeh = null; } }
+    if (d) { if (v.kind === 'heli') d.pos.set(v.pos.x + Math.sin(v.yaw) * 1.3, v.pos.y + 0.75, v.pos.z + Math.cos(v.yaw) * 1.3); else d.pos.set(v.pos.x + Math.cos(v.yaw) * 0.42, v.pos.y + 0.45, v.pos.z - Math.sin(v.yaw) * 0.42); d.vel.set(0, 0, 0); d.crouch = true; d.onGround = true; if (!d.alive) { v.driver = null; d.inVeh = null; } }
   }
 }
 function wreck(v, mine) {
   const d = v.driver; v.driver = null; if (d) d.inVeh = null;
-  v.dead = 15; v.mesh.visible = false;
+  v.dead = v.kind === 'heli' ? 30 : 15; v.mesh.visible = false;
   const p = v.pos.clone().add(new THREE.Vector3(0, 1, 0));
-  spawnDebris(p.x, p.y, p.z, '#4A5038', 18, 8, 0.5, 2); spawnDebris(p.x, p.y, p.z, '#1A1A1A', 8, 7, 0.45, 2);
+  spawnDebris(p.x, p.y, p.z, v.kind === 'heli' ? '#3E4436' : '#4A5038', 18, 8, 0.5, 2); spawnDebris(p.x, p.y, p.z, '#1A1A1A', 8, 7, 0.45, 2);
   if (mine) { boom(p, v.lastHit || null, 'launcher'); vehSend(v); } else { flash(p, '#FFE2A8', 2.5, 0.2); smoke(p, 8, 1.4); sfx.boom(near(p)); }
 }
 function vehSend(v) { nsend({ t: 'veh', id: v.id, p: v3(v.pos), yaw: +v.yaw.toFixed(3), hp: Math.max(0, v.hp | 0), d: v.driver?.id || null, dead: v.dead > 0 ? 1 : 0 }); }
@@ -1271,8 +1309,8 @@ function frame(now) {
   { // get in / out of a jeep
     const can = player && player.alive && state === 'play' && (player.inVeh || nearVehicle(player)?.team === player.team);
     $('vehb').style.display = can ? '' : 'none'; $('vehb').classList.toggle('in', !!player?.inVeh);
-    if (can && !touch) $('hint').textContent = player.inVeh ? 'E لتنزل · W/S سرعة · A/D لفّ · دعوس عالحيط لتكسرو' : 'كبّس E لتركب السيارة';
-    else if (!can && $('hint').textContent.startsWith('كبّس E') || !can && $('hint').textContent.startsWith('E لتنزل')) refreshAmmo();
+    if (can && !touch) $('hint').textContent = player.inVeh ? (player.inVeh.kind === 'heli' ? 'E لتنزل · W/S قدّام وورا · A/D لفّ · Space لفوق · C لتحت · كبسة الماوس صواريخ' : 'E لتنزل · W/S سرعة · A/D لفّ · دعوس عالحيط لتكسرو') : (nearVehicle(player)?.kind === 'heli' ? 'كبّس E لتركب الهليكوبتر' : 'كبّس E لتركب السيارة');
+    else if (!can && /^(كبّس E|E لتنزل)/.test($('hint').textContent)) refreshAmmo();
   }
   if ((mapImgT -= dt) <= 0) { mapImgT = 2.5; drawMapImage(); }
   drawMinimap();

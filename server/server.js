@@ -140,6 +140,10 @@ wss.on('connection', ws => {
     }
     const r = p.room; if (!r || !RELAY.has(m.t)) return;
     if (HOST_ONLY.has(m.t) && r.host !== p.id) return;
+    // sanity checks on what decides fights: damage per hit and hits per second are capped
+    if (m.t === 'hit') { const now = Date.now(); if (now - (p.hitT || 0) > 1000) { p.hitT = now; p.hitN = 0; } if (++p.hitN > 25 || !(m.d > 0) || m.d > 140) return; }
+    if (m.t === 'blk' && !(m.a > 0 && m.a <= 3)) return;
+    if (m.t === 'exp' && !['launcher', 'charge'].includes(m.k)) return;
     if (m.t === 'chat' && !CHAT_OK.includes(m.text)) return;           // ready-made messages only
     if (m.t === 'map') { if (!MAPS.includes(m.id)) return; r.map = m.id; r.edits = []; }
     if (LOGGED.has(m.t) && r.edits.length < MAX_EDITS) r.edits.push(m);

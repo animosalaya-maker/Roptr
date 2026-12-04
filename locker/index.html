@@ -71,7 +71,7 @@ h1{margin:0;font-size:20px;font-weight:900}
 <script type="module">
 import * as THREE from '../lib/three.module.min.js';
 import { soldier, tool } from '../engine/parts.js';
-import { load, save, fmt, sync } from '../core/profile.js';
+import { load, save, fmt, sync, token, useToken } from '../core/profile.js';
 import { SUITS, HELMETS, SKINS } from '../core/catalog.js';
 import { WEAPONS, ORDER, INFO } from '../games/war/weapons.js';
 
@@ -136,12 +136,24 @@ function render() {
       <h3>اسمك باللعبة</h3>
       <div class="name"><input id="nameIn" maxlength="14" value="${esc(me.name)}"><button class="bt" id="saveName">حفظ</button></div>
       <div class="stats"><div><small>جولات</small><b class="num">${s.rounds || 0}</b></div><div><small>ربحت</small><b class="num">${s.wins || 0}</b></div><div><small>إقصاءات</small><b class="num">${s.kills || 0}</b></div><div><small>كسّرت</small><b class="num">${fmt(s.broke || 0)}</b></div><div><small>بنيت</small><b class="num">${fmt(s.built || 0)}</b></div></div>
+      <h3>حسابك <small>احفظ هالرمز بمكان آمن · فيه بترجّع حسابك على أي تلفون · لا تعطيه لحدا</small></h3>
+      <div class="name"><input id="rec" readonly value="${token() ? '••••••••••••' : 'ما في حساب لسّا'}"><button class="bt g" id="showRec">${token() ? 'فرجيني' : ''}</button><button class="bt g" id="copyRec">انسخ</button></div>
+      <div class="name"><input id="useRec" placeholder="عندك رمز من تلفون تاني؟ حطّو هون"><button class="bt" id="loadRec">رجّع حسابي</button></div>
       <h3>لون البشرة</h3>
       <div class="skins">${SKINS.map(c => `<i data-skin="${c}" class="${me.outfit.skin === c ? 'on' : ''}" style="background:${c}"></i>`).join('')}</div>
       <h3>بدلاتك <small>بتشتري غيرها من المتجر</small></h3>
       <div class="grid">${SUITS.filter(x => me.wardrobe.includes(x.id)).map(x => `<div class="it${me.outfit.suitId === x.id ? ' on' : ''}" data-suit="${x.id}">${sw(x.suit, x.vest)}<b>${x.name}</b></div>`).join('')}</div>
       <h3>خوذاتك</h3>
       <div class="grid">${HELMETS.filter(x => me.wardrobe.includes('h_' + x.id) || x.price === 0).map(x => `<div class="it${me.outfit.helmetId === x.id ? ' on' : ''}" data-helmet="${x.id}">${sw(x.color, x.color)}<b>${x.name}</b></div>`).join('')}</div>`;
+    $('showRec').onclick = () => { if (token()) $('rec').value = token(); };
+    $('copyRec').onclick = async () => { if (!token()) return; try { await navigator.clipboard.writeText(token()); toast('انسخ الرمز'); } catch (e) { $('rec').value = token(); } };
+    $('loadRec').onclick = async () => {
+      const v = $('useRec').value.trim(); if (v.length < 20) return toast('الرمز مش صحيح');
+      const old = token(); useToken(v);
+      await sync(me);
+      if (!token()) { if (old) useToken(old); return toast('ما لقينا هالحساب'); }
+      toast('رجع حسابك: ' + me.name); top(); dress(); render();
+    };
     $('saveName').onclick = () => {
       const v = $('nameIn').value.trim().replace(/[^\p{L}\p{N}_ ]/gu, '').slice(0, 14);
       if (v.length < 2) return toast('الاسم لازم يكون حرفين أو أكتر');
