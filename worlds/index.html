@@ -82,7 +82,7 @@ const worlds = [
 const cats = ['الكل', 'حرب', 'عقبات', 'مدينة', 'تايكون', 'غميضة', 'نجاة', 'سباق', 'من بناء اللاعبين', 'مع صحابي'];
 document.getElementById('tabs').innerHTML = cats.map((c, i) => `<span class="${i ? '' : 'on'}">${c}</span>`).join('');
 const n = v => fmt(demo ? v : 0);
-const meta = w => `<div class="meta"><span class="on"><i class="dot"></i><span class="num">${n(w.on)}</span></span><span class="like"><svg width="11" height="11" viewBox="0 0 11 11"><path d="M1 5h2v5H1zM4 10h4.5l1.5-4.5V5H7V2L6 1 4 5z" fill="#EDEAE3A6"/></svg>${w.like}%</span><span>${w.cat}</span></div>`;
+const meta = w => `<div class="meta"><span class="on"><i class="dot"></i><span class="num">${n(w.on)}</span></span>${demo ? `<span class="like"><svg width="11" height="11" viewBox="0 0 11 11"><path d="M1 5h2v5H1zM4 10h4.5l1.5-4.5V5H7V2L6 1 4 5z" fill="#EDEAE3A6"/></svg>${w.like}%</span>` : ''}<span>${w.cat}</span></div>`;
 const top = worlds[0];
 document.getElementById('feat').innerHTML = `
   <div class="im" style="background-image:url(${T + top.img})"><span class="tg n">${top.tag}</span>${demo ? `<span class="fr"><i></i>${top.friend} هون</span>` : ''}</div>
@@ -93,7 +93,7 @@ document.getElementById('grid').innerHTML = worlds.slice(1).concat([{ name: 'ا�
   <div class="card" style="grid-column:4;grid-row:1 / span 2;border-style:dashed;align-items:center;justify-content:center;gap:4px;text-align:center">
     <svg width="34" height="34" viewBox="0 0 34 34"><rect x="3" y="3" width="28" height="28" rx="5" fill="none" stroke="#FF7A33" stroke-width="2.5" stroke-dasharray="5 4"/><path d="M17 10v14M10 17h14" stroke="#FF7A33" stroke-width="3" stroke-linecap="round"/></svg>
     <b>ابنِ عالمك</b><div class="meta" style="justify-content:center">قريباً · أداة البناء</div></div>` : `
-  <div class="card"><div class="im" style="background-image:url(${T + w.img})">${w.tag ? `<span class="tg${w.n ? ' n' : ''}">${w.tag}</span>` : ''}${demo && w.friend ? `<span class="fr"><i></i>${w.friend}</span>` : ''}</div>
+  <div class="card" style="${demo ? '' : 'opacity:.72'}"><div class="im" style="background-image:url(${T + w.img})">${!demo ? '<span class="tg">قريباً</span>' : w.tag ? `<span class="tg${w.n ? ' n' : ''}">${w.tag}</span>` : ''}${demo && w.friend ? `<span class="fr"><i></i>${w.friend}</span>` : ''}</div>
   <div class="in"><b>${w.name}</b>${meta(w)}</div></div>`).join('');
 if (!demo) fetch('../api/stats').then(r => r.json()).then(s => { const e = document.querySelector('.feat .on .num'); if (e) e.textContent = fmt(s.online);
   const names = { dock: 'الرصيف 9', towers: 'مدينة الأبراج', valley: 'وادي الحصن' };

@@ -4,7 +4,8 @@
 import * as THREE from '../../lib/three.module.min.js';
 import { soldier, tool, jeep, heli } from '../../engine/parts.js';
 import { VoxelWorld, B, COLOR } from './voxel.js';
-import { MAPS, MAP_LIST } from './maps.js';
+import { MAPS, MAP_LIST, getMap } from './maps.js';
+const validMap = id => MAP_LIST.some(m => m.id === id);
 import { sfx, unlock, setVolume } from './audio.js';
 import { load, save, addXp, recordRound, token as accToken } from '../../core/profile.js';
 import { WEAPONS, ORDER } from './weapons.js';
@@ -23,6 +24,7 @@ const NAMES = ['سامر', 'ليث', 'ماهر', 'نور', 'جود', 'رامي',
 const SKINS = ['#C99472', '#A8775A', '#D9A882', '#B88462', '#8C5E44', '#E0B794'];
 const SUITS = [['#55604A', '#34402F'], ['#4A4F57', '#2E3238'], ['#6B5E48', '#3E3629'], ['#3F4A52', '#283036'], ['#5A5148', '#3A342E']];
 const CHAT = ['يلا عالنقطة!', 'غطّوني', 'في واحد فوق', 'ابنوا حيط هون', 'انتبهوا ورا', 'تمام', 'شكراً', 'لعبة حلوة'];
+const GENBG = { city: 'linear-gradient(160deg,#6FA8DC,#B9B4AA 60%,#46484E)', industry: 'linear-gradient(160deg,#3B4A6B,#B4532F 60%,#2B2E33)', desert: 'linear-gradient(160deg,#7FB0D8,#E6CFA0 55%,#B07A44)', winter: 'linear-gradient(160deg,#9CC3E6,#F2F2EE 55%,#6E747E)' };
 const ZONE_NAME = { dock: 'المستودع', towers: 'الساحة', valley: 'الجسر', resort: 'المسبح', refinery: 'المضخّات', airfield: 'برج المراقبة' };
 const THUMB = { dock: 'war-dock.png', towers: 'war-towers.png', valley: 'war-valley.png', resort: 'war-resort.png', refinery: 'war-refinery.png', airfield: 'war-airfield.png' };
 
@@ -66,13 +68,13 @@ function setSky(kind, map) {
   g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
   skyMesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
   skyMesh.renderOrder = -1; scene.add(skyMesh);
-  scene.fog = new THREE.Fog(s.fog, 70, 210);
+  scene.fog = new THREE.Fog(s.fog, 70, profile.settings?.quality === 'low' ? 150 : 210);
   hemi.color.set(s.hemi[0]); hemi.groundColor.set(s.hemi[1]); hemi.intensity = s.hemi[2];
   sun.color.set(s.sun); sun.intensity = s.si; sun.userData.dir = new THREE.Vector3(...s.dir).normalize();
   fill.position.set(-s.dir[0], 20, -s.dir[2]);
   // ground / sea outside the play area so the world does not end in the void
   if (outside) scene.remove(outside);
-  const sea = map.id === 'dock' || map.id === 'resort', col = sea ? '#2F6F8F' : map.id === 'towers' || map.id === 'refinery' ? '#77736B' : '#5E8A48';
+  const sea = map.id === 'dock' || map.id === 'resort', col = sea ? '#2F6F8F' : map.theme === 'winter' ? '#D8DAD6' : map.theme === 'desert' ? '#D2B485' : map.id === 'towers' || map.id === 'refinery' || map.theme ? '#77736B' : '#5E8A48';
   outside = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.MeshStandardMaterial({ color: col, roughness: sea ? 0.3 : 0.95 }));
   outside.rotation.x = -Math.PI / 2; outside.position.set(map.w.sx / 2, sea ? 2.9 : 3.92, map.w.sz / 2); outside.receiveShadow = true;
   scene.add(outside);
@@ -96,7 +98,7 @@ if (TEST) profile.level = Math.max(profile.level, 6);
 setVolume(profile.settings?.sound ?? 0.8);
 let world = null, map = null, units = [], player = null, zone = null;
 let state = 'loading', clock = ROUND_TIME, score = { A: 0, B: 0 }, zoneT = 0, zoneOwner = null, paused = false;
-let mapId = Q.get('map') in MAPS ? Q.get('map') : 'dock';
+let mapId = validMap(Q.get('map')) ? Q.get('map') : 'dock';
 // online: net = open connection to the game server; the host's device runs the bots and the score
 let net = null, myId = 'me', myTeam = 'A', isHost = true, roomCode = null, inbox = [], botSeq = 0;
 const peers = new Map();   // other real players in the room: id -> {name, team, outfit}
@@ -484,11 +486,19 @@ function eliminate(u, by, how, fromNet = false) {
   spawnDebris(c.x, c.y, c.z, tc(u.team), 16, 6, 0.32, 1.4); spawnDebris(c.x, c.y, c.z, '#2B2E28', 6, 5, 0.3, 1.2);
   flash(c, tc(u.team), 0.9, 0.2); sfx.poof(near(c));
   const enemyTeam = u.team === 'A' ? 'B' : 'A';
-  if (by && by !== u) by.kills++;
+  if (by && by !== u) { by.kills++; by.streak = (by.streak || 0) + 1; if (by.isPlayer && !TEST) streakFx(by.streak); }
+  u.streak = 0;
   if (isHost) { if (by && by !== u) score[by.team]++; else score[enemyTeam]++; }
   feed(by, u, how);
   if (u.isPlayer) { $('dead').hidden = TEST; $('killer').textContent = by ? by.name : 'السقطة'; deadCam = c.clone(); }
   checkWin();
+}
+let streakT = 0;
+function streakFx(n) {
+  const t = { 2: 'إقصاء مزدوج!', 3: 'ثلاثة ورا بعض!', 5: 'ما حدا قادر يوقفك!', 8: 'أسطورة الساحة!' }[n];
+  if (!t) return;
+  const e = $('streak'); e.textContent = t; e.classList.add('on'); clearTimeout(streakT); streakT = setTimeout(() => e.classList.remove('on'), 1800);
+  sfx.win();
 }
 function checkWin() { if (isHost && state === 'play' && (score.A >= WIN_SCORE || score.B >= WIN_SCORE)) endRound(); }
 
@@ -692,7 +702,7 @@ function hud() {
   if (key === lastHud) return; lastHud = key;
   $('sa').textContent = score[ME()]; $('sb').textContent = score[OTHER()]; $('clock').textContent = s;
   pips($('pa'), score[ME()]); pips($('pb'), score[OTHER()]);
-  const zn = ZONE_NAME[map.id];
+  const zn = ZONE_NAME[map.id] || 'الساحة';
   $('obj').innerHTML = zoneOwner === ME() ? `<b>${zn}</b> إلكم · كل ${ZONE_EVERY} ثواني نقطة` : zoneOwner ? `الأزرق ماسكين <b style="color:var(--b)">${zn}</b> · رجّعوه` : `احتلّوا <b>${zn}</b> · ${WIN_SCORE} نقطة بتربح`;
   if (player) {
     const hp = Math.max(0, player.hp | 0); $('hpn').textContent = hp; $('hpbar').style.width = hp + '%'; $('hpbar').classList.toggle('low', hp < 35);
@@ -700,6 +710,8 @@ function hud() {
 }
 function refreshAmmo() {
   if (!player) return;
+  const v = player.inVeh;
+  if (v) { $('mag').textContent = Math.max(0, v.hp | 0); $('resv').textContent = ' / ' + (v.kind === 'jeep' ? 300 : 400); $('wname').textContent = v.kind === 'heli' ? 'هليكوبتر · صواريخ' : 'جيب'; return; }
   const k = weapon(player), W = WEAPONS[k], a = player.ammo[k];
   $('mag').textContent = a.mag; $('resv').textContent = W.build ? ' مكعّب' : ' / ' + a.res;
   $('wname').innerHTML = player.reloadT > 0 ? '<span class="rl">عم يعبّي...</span>' : W.name;
@@ -867,7 +879,7 @@ function updateZone(dt) {
   const inA = units.filter(u => u.alive && u.team === 'A' && Math.hypot(u.pos.x - zone.x, u.pos.z - zone.z) < zone.r).length;
   const inB = units.filter(u => u.alive && u.team === 'B' && Math.hypot(u.pos.x - zone.x, u.pos.z - zone.z) < zone.r).length;
   if (isHost) { if (inA && !inB) zoneOwner = 'A'; else if (inB && !inA) zoneOwner = 'B'; }
-  if (zonePrev !== zoneOwner) { zonePrev = zoneOwner; zoneT = 0; if (player) toast(zoneOwner === ME() ? `فريقك أخد ${ZONE_NAME[map.id]}!` : `الأزرق أخدوا ${ZONE_NAME[map.id]}`); }
+  if (zonePrev !== zoneOwner) { zonePrev = zoneOwner; zoneT = 0; if (player) toast(zoneOwner === ME() ? `فريقك أخد ${ZONE_NAME[map.id] || 'الساحة'}!` : `الأزرق أخدوا ${ZONE_NAME[map.id] || 'الساحة'}`); }
   if (isHost && zoneOwner && !(inA && inB)) { zoneT += dt; if (zoneT >= ZONE_EVERY) { zoneT = 0; score[zoneOwner]++; checkWin(); } }
   const c = zoneOwner ? tc(zoneOwner) : '#FFFFFF';
   zoneMesh.userData.ring.material.color.set(c); zoneMesh.userData.wall.material.color.set(c);
@@ -1141,7 +1153,7 @@ function onNet(m) {
     case 'chat': { const u = byId(m.id || from); if (u) chatLine(u, m.text, true); break; }
     case 'end': if (!isHost && state === 'play') { score.A = m.sc[0]; score.B = m.sc[1]; endOpts = Array.isArray(m.opts) ? m.opts : null; endRound(); } break;
     case 'vote': if (state === 'end') { if (m.prev && votes[m.prev] > 0) votes[m.prev]--; if (m.m in votes) votes[m.m]++; showVotes(); } break;
-    case 'map': if (!isHost && MAPS[m.id]) { $('endov').hidden = true; loadMap(m.id, []); } break;
+    case 'map': if (!isHost && validMap(m.id)) { $('endov').hidden = true; loadMap(m.id, []); } break;
   }
 }
 // room code + invite button (pause menu and end screen)
@@ -1166,7 +1178,7 @@ async function loadMap(id, edits = []) {
   for (const f of falling) scene.remove(f.mesh); falling.length = 0;
   for (const p of projs) scene.remove(p.m); projs.length = 0; debris.length = 0;
   units = []; nameIdx = Math.floor(Math.random() * NAMES.length);
-  mapId = id; map = MAPS[id](); world = map.w;
+  mapId = id; map = getMap(id); world = map.w;
   replay(edits);
   world.buildAll(); world.update(1e9);
   scene.add(world.group);
@@ -1190,7 +1202,10 @@ async function loadMap(id, edits = []) {
 
 let voteT = 0, votes = {}, myVote = null, rewards = null, endOpts = null;
 // three maps to choose from (the host picks them so everyone sees the same three)
-function voteOptions() { const l = MAP_LIST.filter(m => m.id !== mapId).sort(() => Math.random() - 0.5).slice(0, 3); return l.map(m => m.id); }
+function voteOptions() {
+  const mix = l => l.filter(m => m.id !== mapId).sort(() => Math.random() - 0.5);
+  return [...mix(MAP_LIST.filter(m => !m.gen)).slice(0, 2), ...mix(MAP_LIST.filter(m => m.gen)).slice(0, 1)].map(m => m.id);
+}
 function endRound() {
   state = 'end'; input.fire = false;
   if (document.pointerLockElement) document.exitPointerLock();
@@ -1218,7 +1233,7 @@ function endRound() {
     ${rewards.up ? `<div class="mvp" style="margin-top:8px;margin-bottom:0"><i>مستوى جديد</i>صرت مستوى ${profile.level}${ORDER.filter(k => WEAPONS[k].lvl > lvl0 && WEAPONS[k].lvl <= profile.level).map(k => ' · فتحت ' + WEAPONS[k].name).join('')}</div>` : ''}`;
   votes = {}; myVote = null;
   for (const m of OPTS) votes[m.id] = 0;
-  $('cards').innerHTML = OPTS.map(m => `<div class="vc" data-id="${m.id}"><div class="im" style="background-image:url(../../assets/thumbs/${THUMB[m.id]})"></div><h3>${m.name}</h3><div class="m">${m.desc}</div><div class="n num" data-n="${m.id}">0</div></div>`).join('');
+  $('cards').innerHTML = OPTS.map(m => `<div class="vc" data-id="${m.id}"><div class="im" style="${THUMB[m.id] ? `background-image:url(../../assets/thumbs/${THUMB[m.id]})` : `background:${GENBG[m.theme]}`}">${m.gen ? '<span style="position:absolute;top:6px;right:6px;font-size:10px;font-weight:900;background:#0B0E14C8;border-radius:5px;padding:1px 6px">جديدة</span>' : ''}</div><h3>${m.name}</h3><div class="m">${m.desc}</div><div class="n num" data-n="${m.id}">0</div></div>`).join('');
   for (const c of $('cards').children) c.addEventListener('click', () => { if (myVote) votes[myVote]--; nsend({ t: 'vote', m: c.dataset.id, prev: myVote }); myVote = c.dataset.id; votes[myVote]++; sfx.ui(); showVotes(); });
   // bots vote over the next seconds
   units.filter(u => u.bot && !u.isPlayer && isHost).forEach((u, i) => setTimeout(() => { if (state === 'end') { const m = OPTS[Math.floor(Math.random() * OPTS.length)].id; votes[m]++; nsend({ t: 'vote', m }); showVotes(); } }, 600 + i * 700 + Math.random() * 800));
@@ -1245,6 +1260,16 @@ function setPause(on) {
   if (on && document.pointerLockElement) document.exitPointerLock();
   if (!on && !touch) canvas.requestPointerLock?.();
 }
+function setQuality(q) {
+  profile.settings.quality = q; save(profile);
+  for (const b of document.querySelectorAll('.bt.q')) b.classList.toggle('on', b.dataset.q === q);
+  const low = q === 'low';
+  renderer.shadowMap.enabled = !low; sun.castShadow = !low;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, low ? 1 : TEST ? 2 : 1.75)); resize();
+  scene.traverse(o => { if (o.material) o.material.needsUpdate = true; });
+  if (scene.fog) scene.fog.far = low ? 150 : 210;
+}
+for (const b of document.querySelectorAll('.bt.q')) b.onclick = () => setQuality(b.dataset.q);
 $('sens').value = sens; $('sens').oninput = e => { sens = +e.target.value; profile.settings.sensitivity = sens; save(profile); };
 $('vol').value = profile.settings?.sound ?? 0.8; $('vol').oninput = e => { setVolume(+e.target.value); profile.settings.sound = +e.target.value; save(profile); };
 
@@ -1316,7 +1341,8 @@ function frame(now) {
   drawMinimap();
   if (hitT > 0 && (hitT -= dt) <= 0) $('hit').classList.remove('on');
   if (toastT > 0 && (toastT -= dt) <= 0) $('toast').classList.remove('on');
-  if (player?.reloadT > 0 || $('wname').querySelector('.rl')) refreshAmmo();
+  if (player?.reloadT > 0 || player?.inVeh || $('wname').querySelector('.rl') || player?._wasIn) refreshAmmo();
+  if (player) player._wasIn = !!player.inVeh;
   renderer.render(scene, camera);
   // weak phone: lower the resolution a little
   frames++; fpsT += dt;
@@ -1328,6 +1354,7 @@ function frame(now) {
 // ------------------------------------------------------------------ start
 makeIcons();
 const hello = await connect();
+queueMicrotask(() => setQuality(profile.settings?.quality || (devicePixelRatio > 2.5 && touch ? 'low' : 'high')));
 if (hello) {
   myId = hello.id; myTeam = hello.team; isHost = hello.host === myId; roomCode = hello.room; mapId = hello.map;
   for (const pp of hello.players) peers.set(pp.id, pp);

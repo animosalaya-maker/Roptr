@@ -60,6 +60,7 @@ a{color:inherit;text-decoration:none}
   <div class="brand"><span id="mark"></span><b>Rop<span>t</span><i class="di">i</i>r</b></div>
   <div class="chip p"><span class="lvl num" id="lv">1</span><div><div id="nm" style="line-height:1.1">ضيف</div><div class="xpbar"><i id="xp" style="width:0"></i></div></div></div>
   <div class="grow"></div>
+  <button class="chip p" id="install" hidden style="color:var(--gem)">ثبّت التطبيق</button>
   <div class="chip p gem"><svg width="16" height="16" viewBox="0 0 14 14"><path d="M7 1l5 4-5 8-5-8z" fill="#3FE0C5"/><path d="M7 1l2 4-2 8-2-8z" fill="#9FF3E4"/></svg><span class="num" id="gems">0</span></div>
   <a class="ibtn p" aria-label="الإعدادات" href="locker/?tab=me"><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="3" fill="none" stroke="#EDEAE3" stroke-width="2"/><path d="M9 1v3M9 14v3M1 9h3M14 9h3M3.3 3.3l2.1 2.1M12.6 12.6l2.1 2.1M3.3 14.7l2.1-2.1M12.6 5.4l2.1-2.1" stroke="#EDEAE3" stroke-width="2" stroke-linecap="round"/></svg></a>
 </div>
@@ -181,6 +182,10 @@ document.getElementById('playbtn').onclick = () => { location.href = 'games/war/
 document.getElementById('friendsbtn').onclick = () => { location.href = 'games/war/?private'; };
 // live player count from the game server
 if (!demo) fetch('api/stats').then(r => r.json()).then(s => { document.getElementById('online').textContent = fmt(s.online); }).catch(() => {});
+// install as an app (Android / desktop Chrome offer this; iPhone uses Share > Add to Home Screen)
+let installEvt = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; document.getElementById('install').hidden = false; });
+document.getElementById('install').onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; document.getElementById('install').hidden = true; };
 if ('serviceWorker' in navigator && !demo) navigator.serviceWorker.register('sw.js').catch(() => {});
 document.fonts.ready.then(() => document.body.dataset.ready = 1);
 </script>
