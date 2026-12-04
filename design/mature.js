@@ -1,6 +1,13 @@
 // Roptır grown-up look: textured voxel blocks (concrete, rusty metal, dirt...), soldier-style
 // characters with team light strips, dark sci-fi tools. Still blocky, still no blood.
 import * as THREE from '../lib/three.module.min.js';
+import { RoundedBoxGeometry } from '../lib/addons/RoundedBoxGeometry.js';
+
+// two looks: 'voxel' (pixel-textured blocks) and 'parts' (smooth plastic parts with soft rounded edges)
+export const STYLE = { parts: false };
+export function useParts() { STYLE.parts = true; }
+const PART_COLOR = { concrete: '#B9B4AA', concrete2: '#9C978E', brick: '#A3523B', metal: '#B4532F', metal2: '#4F7F86', metal3: '#5F7347',
+  steel: '#6E747E', dirt: '#9C7E57', grass: '#5E9A45', asphalt: '#3F4147', wood: '#8A6440', sandbag: '#BBA77A', rubble: '#A29C92', roof: '#55585F' };
 
 export function rng(seed = 7) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
@@ -38,11 +45,14 @@ export const tex = k => TEX[k] || (TEX[k] = makeTex(k));
 // blocks grouped by texture; each group becomes one InstancedMesh
 export class World {
   constructor(seed = 3) { this.g = {}; this.R = rng(seed); }
-  add(kind, x, y, z, s = 1, rot = null, shade = 0.12) { (this.g[kind] ||= []).push([x, y, z, s, rot, shade]); }
+  add(kind, x, y, z, s = 1, rot = null, shade = 0.12) { if (STYLE.parts && y === -0.5) return; (this.g[kind] ||= []).push([x, y, z, s, rot, STYLE.parts ? Math.min(shade, 0.06) : shade]); }
   build(scene) {
     const o = new THREE.Object3D(), c = new THREE.Color();
     for (const [kind, list] of Object.entries(this.g)) {
-      const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ map: tex(kind), roughness: kind === 'steel' ? 0.55 : 0.95, metalness: kind === 'steel' ? 0.3 : 0 }), list.length);
+      const geo = STYLE.parts ? new RoundedBoxGeometry(1, 1, 1, 2, 0.07) : new THREE.BoxGeometry(1, 1, 1);
+      const mt = STYLE.parts ? new THREE.MeshStandardMaterial({ color: PART_COLOR[kind], roughness: kind === 'steel' ? 0.35 : 0.55, metalness: kind === 'steel' ? 0.4 : 0 })
+                             : new THREE.MeshStandardMaterial({ map: tex(kind), roughness: kind === 'steel' ? 0.55 : 0.95, metalness: kind === 'steel' ? 0.3 : 0 });
+      const m = new THREE.InstancedMesh(geo, mt, list.length);
       list.forEach(([x, y, z, s, rot, sh], i) => {
         o.position.set(x, y, z); o.scale.setScalar(s); rot ? o.rotation.set(...rot) : o.rotation.set(0, 0, 0); o.updateMatrix(); m.setMatrixAt(i, o.matrix);
         const k = 1 - this.R() * sh; c.setRGB(k, k, k); m.setColorAt(i, c);
@@ -56,10 +66,11 @@ export class World {
 const mats = {};
 function mat(color, glow = false) {
   const key = color + glow;
-  return mats[key] ||= glow ? new THREE.MeshBasicMaterial({ color }) : new THREE.MeshStandardMaterial({ color, roughness: 0.85 });
+  return mats[key] ||= glow ? new THREE.MeshBasicMaterial({ color }) : new THREE.MeshStandardMaterial({ color, roughness: STYLE.parts ? 0.5 : 0.85 });
 }
 export function box(parent, w, h, d, x, y, z, color, glow = false) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, glow));
+  const geo = STYLE.parts && !glow ? new RoundedBoxGeometry(w, h, d, 2, Math.min(w, h, d) * 0.2) : new THREE.BoxGeometry(w, h, d);
+  const m = new THREE.Mesh(geo, mat(color, glow));
   m.position.set(x, y, z); m.castShadow = !glow; m.receiveShadow = true; parent.add(m); return m;
 }
 
