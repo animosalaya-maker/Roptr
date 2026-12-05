@@ -51,12 +51,17 @@ function adopt(p, r) {
   try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) {}
 }
 // make sure this phone has an account, then take the server's copy. Works offline (keeps local).
-export async function sync(p) {
+export async function sync(p, pull = false) {
   try {
     if (!token()) {
       const r = await api('guest', 'POST', { name: p.name, profile: p });
       localStorage.setItem(TOKEN, r.token); adopt(p, r);
-    } else adopt(p, await api('me'));
+    } else {
+      // rounds played while the server could not be reached are sent up first, so they are not lost
+      const r = await api('me');
+      if (!pull && (p.stats?.rounds || 0) > (r.profile.stats?.rounds || 0)) adopt(p, await api('me', 'PUT', { name: p.name, profile: p }));
+      else adopt(p, r);
+    }
   } catch (e) { if (e.status === 401) { try { localStorage.removeItem(TOKEN); } catch (er) {} } }
   return p;
 }

@@ -226,7 +226,7 @@ function makeUnit(team, isPlayer, opt = {}) {
   const lvl = isPlayer ? profile.level : 1 + Math.floor(Math.random() * 9);
   const kit = ORDER.filter(k => WEAPONS[k].lvl <= lvl);
   const u = {
-    id: opt.id || (isPlayer ? myId : 'b' + (botSeq++)), remote: !!opt.remote, outfit, net: null,
+    id: opt.id || (isPlayer ? myId : 'b' + myId + '_' + (botSeq++)), remote: !!opt.remote, outfit, net: null,
     team, name: nm, isPlayer, bot: (!isPlayer && !opt.remote) || (isPlayer && TEST), root, model, pivot, tools, muzzle, kit,
     pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, pitch: 0, hp: 100, alive: false, respawn: 0.5 + Math.random(),
     onGround: false, crouch: false, wi: 0, ammo: {}, cool: 0, reloadT: 0, prot: 0, kills: 0, deaths: 0, broke: 0, built: 0, zoneT: 0,

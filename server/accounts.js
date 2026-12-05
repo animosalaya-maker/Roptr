@@ -1,6 +1,8 @@
 // Player accounts (guest for now: the phone keeps a secret token, the server keeps the progress)
 // and friends. Uses PostgreSQL when DATABASE_URL is set (on the server), memory otherwise (local tests).
 import crypto from 'node:crypto';
+import { SUITS, HELMETS } from '../core/catalog.js';
+import { UPG_COST } from '../games/war/weapons.js';
 
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const newCode = () => Array.from(crypto.randomBytes(6), b => CODE_CHARS[b % CODE_CHARS.length]).join('');
@@ -84,29 +86,46 @@ export async function friendsOf(id) {
 
 // what a phone may change in its own profile: looks, name, settings, and progress that grows
 // at a believable pace (stops someone from simply typing in a million gems)
+// prices come from the game's own lists, so the server always charges what the shop shows
+const PRICE = new Map([...SUITS.map(x => [x.id, x.price]), ...HELMETS.map(x => ['h_' + x.id, x.price])]);
+const STATS = { rounds: 5, wins: 5, kills: 300, broke: 20000, built: 8000 };              // the most one save may add
+const BADGE_NEED = { rounds: [10, 50, 200], wins: [5, 25, 100], kills: [25, 250, 1000], broke: [500, 5000, 25000], built: [200, 2000, 10000] }, BADGE_GEMS = [20, 60, 150];
 export function mergeProfile(old, inc) {
   const n = { ...old };
-  const num = (v, d) => Number.isFinite(+v) ? +v : d;
-  n.settings = typeof inc.settings === 'object' ? inc.settings : old.settings;
-  n.outfit = typeof inc.outfit === 'object' ? inc.outfit : old.outfit;
-  // progress can only grow at the pace of real rounds: at most one level-up and one gem reward a minute
-  const now = Date.now(), slow = t => now - num(t, 0) > 60000;
-  n.level = Math.max(num(old.level, 1), Math.min(num(inc.level, 1), num(old.level, 1) + (slow(old._lvT) ? 2 : 0)));
-  n._lvT = n.level > num(old.level, 1) ? now : num(old._lvT, 0);
-  n.xp = Math.max(0, num(inc.xp, 0));
-  const g0 = num(old.gems, 0), g1 = num(inc.gems, g0);
-  n.gems = Math.max(0, Math.min(g1, g0 + (slow(old._gT) ? 400 : 0)));   // can spend any amount, earn at most 400 a minute
-  n._gT = n.gems > g0 ? now : num(old._gT, 0);
+  const num = (v, d) => Number.isFinite(+v) ? +v : d, int = (v, d) => Math.max(0, Math.floor(num(v, d)));
+  n.settings = inc.settings && typeof inc.settings === 'object' ? inc.settings : old.settings;
+  n.outfit = inc.outfit && typeof inc.outfit === 'object' ? inc.outfit : old.outfit;
+  // progress can only grow at the pace of real rounds: at most two level-ups and one gem reward a minute
+  const now = Date.now(), slow = t => now - num(t, 0) > 60000, lv0 = int(old.level, 1) || 1;
+  n.level = Math.max(lv0, Math.min(int(inc.level, 1), lv0 + (slow(old._lvT) ? 2 : 0)));
+  n._lvT = n.level > lv0 ? now : num(old._lvT, 0);
+  n.xp = Math.min(int(inc.xp, 0), 400 + n.level * 100);
+  // totals: whole numbers that never go down and grow by at most a few rounds' worth per save
+  const s0 = old.stats && typeof old.stats === 'object' ? old.stats : {}, s1 = inc.stats && typeof inc.stats === 'object' ? inc.stats : s0;
+  n.stats = {};
+  for (const k in STATS) { const a = int(s0[k], 0); n.stats[k] = Math.max(a, Math.min(int(s1[k], a), a + STATS[k])); }
+  // badges: only ones the totals really earned; each new one may add its gems on top of the normal limit
+  const had = new Set(Array.isArray(old.badges) ? old.badges : []);
+  n.badges = [...had];
+  let bonus = 0;
+  for (const id of Array.isArray(inc.badges) ? inc.badges : []) {
+    const m = /^([a-z]+)([123])$/.exec(String(id)); if (!m || had.has(id) || !BADGE_NEED[m[1]]) continue;
+    if (n.stats[m[1]] >= BADGE_NEED[m[1]][m[2] - 1]) { had.add(id); n.badges.push(id); bonus += BADGE_GEMS[m[2] - 1]; }
+  }
+  // what was bought in this save: new outfit items and upgrade steps, at the shop's prices
   const known = new Set(old.wardrobe || []);
-  n.wardrobe = Array.isArray(inc.wardrobe) ? inc.wardrobe.filter(x => typeof x === 'string').slice(0, 200) : [...known];
-  if (n.wardrobe.length > known.size && g1 >= g0) n.wardrobe = [...known];   // new items must be paid for
-  // weapon upgrades: 0..3 each, and going up costs gems (so the gem count must drop with it)
+  let wardrobe = Array.isArray(inc.wardrobe) ? [...new Set(inc.wardrobe.filter(x => typeof x === 'string' && PRICE.has(x)))].slice(0, 200) : [...known];
+  for (const x of known) if (!wardrobe.includes(x)) wardrobe.push(x);
   const up0 = old.upgrades || {}, up1 = inc.upgrades && typeof inc.upgrades === 'object' ? inc.upgrades : up0;
-  n.upgrades = {};
-  for (const k of ['blaster', 'hammer', 'launcher', 'charge', 'longshot']) n.upgrades[k] = Math.max(num(up0[k], 0), Math.min(3, Math.max(0, num(up1[k], 0) | 0)));
-  if (Object.keys(n.upgrades).some(k => n.upgrades[k] > num(up0[k], 0)) && g1 >= g0) n.upgrades = { ...up0 };
-  n.stats = typeof inc.stats === 'object' ? inc.stats : old.stats;
-  n.daily = typeof inc.daily === 'object' ? inc.daily : old.daily;
-  n.badges = Array.isArray(inc.badges) ? inc.badges.filter(x => typeof x === 'string' && x.length < 20).slice(0, 40) : old.badges;
+  let upgrades = {};
+  for (const k of ['blaster', 'hammer', 'launcher', 'charge', 'longshot']) upgrades[k] = Math.max(int(up0[k], 0), Math.min(3, int(up1[k], 0)));
+  let cost = wardrobe.filter(x => !known.has(x)).reduce((a, x) => a + PRICE.get(x), 0);
+  for (const k in upgrades) for (let l = int(up0[k], 0); l < upgrades[k]; l++) cost += UPG_COST[l];
+  const g0 = int(old.gems, 0), earn = (slow(old._gT) ? 400 : 0) + bonus;
+  let g1 = Math.min(int(inc.gems, g0), g0 + earn);
+  if (cost > 0 && g1 > g0 + earn - cost) { wardrobe = [...known]; upgrades = { ...up0 }; g1 = Math.min(g1, g0 + earn); }   // not paid for: keep the old items
+  n.wardrobe = wardrobe; n.upgrades = upgrades; n.gems = g1;
+  n._gT = n.gems > g0 ? now : num(old._gT, 0);
+  n.daily = inc.daily && typeof inc.daily === 'object' ? inc.daily : old.daily;
   return n;
 }

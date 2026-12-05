@@ -15,7 +15,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = +process.env.PORT || 8080;
 const PUBLIC = ['privacy', 'friends', 'index.html', 'manifest.webmanifest', 'sw.js', 'core', 'engine', 'games', 'worlds', 'locker', 'lib', 'icons', 'assets'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8' };
-const MAX_PLAYERS = 10, MAPS = ['dock', 'towers', 'valley', 'resort', 'refinery', 'airfield'], MAX_EDITS = 30000;
+// the hand-built map ids are read from the game's own map file, so a new map never gets forgotten here
+const MAPS = (/export const MAPS = \{([^}]*)\}/.exec(fs.readFileSync(path.join(ROOT, 'games/war/maps.js'), 'utf8'))?.[1] || 'dock').split(',').map(x => x.trim()).filter(Boolean);
+const MAX_PLAYERS = 10, MAX_EDITS = 30000;
 
 // ---------------------------------------------------------------- rooms
 const rooms = new Map();   // code -> room
@@ -38,7 +40,7 @@ function teamFor(r) { let a = 0, b = 0; for (const p of r.players.values()) p.te
 const clean = (s, n) => String(s || '').replace(/[^\p{L}\p{N}_ ]/gu, '').trim().slice(0, n) || 'لاعب';
 const color = c => /^#[0-9a-fA-F]{6}$/.test(c) ? c : '#555555';
 // messages a player may pass to the room (anything else is dropped)
-const RELAY = new Set(['st', 'fx', 'blk', 'exp', 'put', 'proj', 'hit', 'kill', 'chat', 'bots', 'score', 'end', 'map', 'vote', 'spawn']);
+const RELAY = new Set(['st', 'veh', 'fx', 'blk', 'exp', 'put', 'proj', 'hit', 'kill', 'chat', 'bots', 'score', 'end', 'map', 'vote', 'spawn']);
 const HOST_ONLY = new Set(['bots', 'score', 'end', 'map']);
 const LOGGED = new Set(['blk', 'exp', 'put']);
 const CHAT_OK = ['يلا عالنقطة!', 'غطّوني', 'في واحد فوق', 'ابنوا حيط هون', 'انتبهوا ورا', 'تمام', 'شكراً', 'لعبة حلوة'];

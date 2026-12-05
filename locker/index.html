@@ -169,7 +169,7 @@ function render() {
     $('loadRec').onclick = async () => {
       const v = $('useRec').value.trim(); if (v.length < 20) return toast('الرمز مش صحيح');
       const old = token(); useToken(v);
-      await sync(me);
+      await sync(me, true);
       if (!token()) { if (old) useToken(old); return toast('ما لقينا هالحساب'); }
       toast('رجع حسابك: ' + me.name); top(); dress(); render();
     };
