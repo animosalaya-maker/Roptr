@@ -678,7 +678,7 @@ const THEMES = [
   { id: 'ruins', name: 'أطلال', ground: B.DIRT, road: B.CONC2, walls: [B.CONC, B.BRICK, B.SAND, B.CONC2], sky: 'dusk', trees: 'none' },
 ];
 const PLACES = ['الياسمين', 'الزيتون', 'النخيل', 'السنديان', 'الصنوبر', 'الصخر', 'الريح', 'الشمس', 'القمر', 'المنارة', 'الجسر', 'القلعة', 'الوادي', 'التلّة', 'النهر', 'البحيرة', 'الحصن', 'السهل', 'الغيم', 'الفجر'];
-const DESC = { city: 'شوارع · بنايات · ساحة', industry: 'مخازن · رافعات · حديد', desert: 'رمل · نخل · بيوت طين', winter: 'تلج · صنوبر · ثكنات', forest: 'شجر كثيف · كبائن · بحيرة', ruins: 'بنايات مهدّمة · ركام · ممرّات' };
+const DESC = { city: 'شوارع · بنايات · ساحة', industry: 'مخازن · رافعات · حديد', desert: 'رمل · نخل · بيوت طين', winter: 'تلج · صنوبر · ثكنات', forest: 'شجر · كبائن · بحيرة', ruins: 'ركام · بنايات مهدّمة' };
 const SIZES = [144, 160, 176];
 export function genInfo(n) {
   const t = THEMES[n % THEMES.length], k = Math.floor(n / THEMES.length), S = SIZES[Math.floor(n / THEMES.length) % SIZES.length];

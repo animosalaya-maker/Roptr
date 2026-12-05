@@ -102,8 +102,9 @@ let world = null, map = null, units = [], player = null, zone = null;
 let state = 'loading', clock = ROUND_TIME, score = { A: 0, B: 0 }, zoneT = 0, zoneOwner = null, paused = false;
 let mapId = validMap(Q.get('map')) ? Q.get('map') : 'dock';
 // game mode: 'zone' (hold the middle) or 'core' (break the other team's power core)
-let mode = Q.get('mode') === 'core' ? 'core' : 'zone';
-const MODE_NAME = { zone: 'احتلال', core: 'هدم' };
+const asMode = v => v === 'core' || v === 'tdm' ? v : 'zone';
+let mode = asMode(Q.get('mode'));
+const MODE_NAME = { zone: 'احتلال', core: 'هدم', tdm: 'اشتباك' };
 // online: net = open connection to the game server; the host's device runs the bots and the score
 let net = null, myId = 'me', myTeam = 'A', isHost = true, roomCode = null, inbox = [], botSeq = 0;
 const peers = new Map();   // other real players in the room: id -> {name, team, outfit}
@@ -495,7 +496,7 @@ function eliminate(u, by, how, fromNet = false) {
   const enemyTeam = u.team === 'A' ? 'B' : 'A';
   if (by && by !== u) { by.kills++; by.streak = (by.streak || 0) + 1; if (by.isPlayer && !TEST) streakFx(by.streak); }
   u.streak = 0;
-  if (isHost && mode === 'zone') { if (by && by !== u) score[by.team]++; else score[enemyTeam]++; }
+  if (isHost && mode !== 'core') { if (by && by !== u) score[by.team]++; else score[enemyTeam]++; }
   feed(by, u, how);
   if (u.isPlayer) { $('dead').hidden = TEST; $('killer').textContent = by ? by.name : 'السقطة'; deadCam = c.clone(); }
   checkWin();
@@ -750,6 +751,7 @@ function hud() {
   pips($('pa'), score[ME()]); pips($('pb'), score[OTHER()]);
   const zn = ZONE_NAME[map.id] || 'الساحة';
   if (mode === 'core' && cores) { const pct = t => Math.max(0, Math.round((cores[t].left - (CORE_N - CORE_NEED)) / CORE_NEED * 100)); $('obj').innerHTML = `هدم · كسّروا نواة الأزرق <b style="color:var(--b)">${pct(OTHER())}%</b> · نواتكم <b>${pct(ME())}%</b>`; }
+  else if (mode === 'tdm') $('obj').innerHTML = `اشتباك · أول فريق بيوصل <b>${WIN_SCORE}</b> إقصاء بيربح`;
   else $('obj').innerHTML = zoneOwner === ME() ? `<b>${zn}</b> إلكم · كل ${ZONE_EVERY} ثواني نقطة` : zoneOwner ? `الأزرق ماسكين <b style="color:var(--b)">${zn}</b> · رجّعوه` : `احتلّوا <b>${zn}</b> · ${WIN_SCORE} نقطة بتربح`;
   if (player) {
     const hp = Math.max(0, player.hp | 0); $('hpn').textContent = hp; $('hpbar').style.width = hp + '%'; $('hpbar').classList.toggle('low', hp < 35);
@@ -845,7 +847,7 @@ function drawMinimap() {
   mctx.drawImage(mapImg, 0, 0, S, S);
   mctx.strokeStyle = zoneOwner ? tc(zoneOwner) : '#FFFFFF'; mctx.lineWidth = 2.5; mctx.setLineDash([5, 4]);
   if (mode === 'core' && cores) { mctx.setLineDash([]); for (const t of ['A', 'B']) { const c = cores[t]; mctx.fillStyle = tc(t); mctx.fillRect((c.x - 2) * k, (c.z - 2) * k, 5 * k, 5 * k); mctx.strokeStyle = '#3FE0C5'; mctx.strokeRect((c.x - 2) * k, (c.z - 2) * k, 5 * k, 5 * k); } }
-  else { mctx.beginPath(); mctx.arc(zone.x * k, zone.z * k, zone.r * k, 0, 7); mctx.stroke(); } mctx.setLineDash([]);
+  else if (mode === 'zone') { mctx.beginPath(); mctx.arc(zone.x * k, zone.z * k, zone.r * k, 0, 7); mctx.stroke(); } mctx.setLineDash([]);
   for (const u of units) {
     if (!u.alive || u.isPlayer) continue;
     if (u.team !== ME() && !(u.seenT > 0)) continue;
@@ -1291,7 +1293,7 @@ function onNet(m) {
     case 'end': if (!isHost && state === 'play') { score.A = m.sc[0]; score.B = m.sc[1]; endOpts = Array.isArray(m.opts) ? m.opts : null; endRound(); } break;
     case 'vote': if (state === 'end') { if (m.prev && votes[m.prev] > 0) votes[m.prev]--; if (m.m in votes) votes[m.m]++; showVotes(); } break;
     case 'kicked': kicked = true; toast('طلعناك من الغرفة بسبب تبليغات'); setTimeout(() => { location.href = '../../'; }, 2500); break;
-    case 'map': if (!isHost && validMap(m.id)) { mode = m.mode === 'core' ? 'core' : 'zone'; $('endov').hidden = true; loadMap(m.id, []); } break;
+    case 'map': if (!isHost && validMap(m.id)) { mode = asMode(m.mode); $('endov').hidden = true; loadMap(m.id, []); } break;
   }
 }
 // room code + invite button (pause menu and end screen)
@@ -1352,6 +1354,7 @@ async function loadMap(id, edits = []) {
   $('cnum').textContent = 'يلا!'; await new Promise(r => setTimeout(r, 500));
   $('countdown').hidden = true; state = 'play';
   if (mode === 'core') toast('هدم · كسّروا نواة الأزرق واحموا نواتكم');
+  if (mode === 'tdm') toast('اشتباك · أول فريق بيوصل ' + WIN_SCORE + ' إقصاء بيربح');
   const q = inbox; inbox = []; for (const m of q) onNet(m);
 }
 
@@ -1364,7 +1367,7 @@ function tutorial() {
     ['تمشّى', 'W A S D · Space لتنط'], ['صوّب وطخّ', 'الماوس · الكبسة الشمال'], ['بدّل الأداة', 'الأرقام 1 لـ 5 أو العجلة'],
     ['ابني', 'المطرقة: صوّب وكبّس بتحط مكعّب'], ['كسّر', 'كل شي بينكسر · القاذف بيفتح الحيطان'], ['سيارة وهليكوبتر', 'قرّب منها وكبّس E'],
   ];
-  $('tutgoal').textContent = mode === 'core' ? 'فريقك برتقالي. كسّروا النواة الخضرا تبع الأزرق قبل ما يكسّروا نواتكم.' : 'فريقك برتقالي. خلّيكم عالنقطة ليجمع فريقك نقاط، أول فريق بيوصل 30 بيربح.';
+  $('tutgoal').textContent = mode === 'tdm' ? 'فريقك برتقالي. كل إقصاء نقطة لفريقك، وأول فريق بيوصل 30 بيربح.' : mode === 'core' ? 'فريقك برتقالي. كسّروا النواة الخضرا تبع الأزرق قبل ما يكسّروا نواتكم.' : 'فريقك برتقالي. خلّيكم عالنقطة ليجمع فريقك نقاط، أول فريق بيوصل 30 بيربح.';
   $('tips').innerHTML = T.map(([a, b]) => `<div><b>${a}</b>${b}</div>`).join('');
   $('tut').hidden = false; state = 'count';
   return new Promise(ok => { $('tutok').onclick = () => { sfx.ui(); $('tut').hidden = true; profile.settings.tut = 1; save(profile); ok(); }; });
@@ -1375,10 +1378,11 @@ function voteOptions() {
   const mix = l => l.filter(m => m.id !== mapId).sort(() => Math.random() - 0.5);
   const ids = [...mix(MAP_LIST.filter(m => !m.gen)).slice(0, 2), ...mix(MAP_LIST.filter(m => m.gen)).slice(0, 1)].map(m => m.id);
   const k = Math.floor(Math.random() * 3); ids[k] += '~core';   // one of the three is a demolition round
+  if (Math.random() < 0.5) ids[(k + 1 + Math.floor(Math.random() * 2)) % 3] += '~tdm';   // and often one is a clash
   return ids;
 }
 const optMap = o => MAP_LIST.find(m => m.id === String(o).split('~')[0]);
-const optMode = o => String(o).endsWith('~core') ? 'core' : 'zone';
+const optMode = o => asMode(String(o).split('~')[1]);
 function endRound() {
   state = 'end'; input.fire = false;
   if (document.pointerLockElement) document.exitPointerLock();
@@ -1406,7 +1410,7 @@ function endRound() {
     ${rewards.up ? `<div class="mvp" style="margin-top:8px;margin-bottom:0"><i>مستوى جديد</i>صرت مستوى ${profile.level}${ORDER.filter(k => WEAPONS[k].lvl > lvl0 && WEAPONS[k].lvl <= profile.level).map(k => ' · فتحت ' + WEAPONS[k].name).join('')}</div>` : ''}`;
   votes = {}; myVote = null;
   for (const m of OPTS) votes[m.opt] = 0;
-  $('cards').innerHTML = OPTS.map(m => `<div class="vc" data-id="${m.opt}"><div class="im" style="${THUMB[m.id] ? `background-image:url(../../assets/thumbs/${THUMB[m.id]})` : `background:${GENBG[m.theme]}`}">${m.gen ? '<span style="position:absolute;top:6px;right:6px;font-size:10px;font-weight:900;background:#0B0E14C8;border-radius:5px;padding:1px 6px">جديدة</span>' : ''}</div><span style="position:absolute;top:6px;left:6px;font-size:10px;font-weight:900;background:${m.mode === 'core' ? '#3FE0C5' : '#0B0E14C8'};color:${m.mode === 'core' ? '#0B0E14' : '#EDEAE3'};border-radius:5px;padding:1px 6px">${MODE_NAME[m.mode]}</span><h3>${m.name}</h3><div class="m">${m.desc}</div><div class="n num" data-n="${m.opt}">0</div></div>`).join('');
+  $('cards').innerHTML = OPTS.map(m => `<div class="vc" data-id="${m.opt}"><div class="im" style="${THUMB[m.id] ? `background-image:url(../../assets/thumbs/${THUMB[m.id]})` : `background:${GENBG[m.theme]}`}">${m.gen ? '<span style="position:absolute;top:6px;right:6px;font-size:10px;font-weight:900;background:#0B0E14C8;border-radius:5px;padding:1px 6px">جديدة</span>' : ''}</div><span style="position:absolute;top:6px;left:6px;font-size:10px;font-weight:900;background:${{ core: '#3FE0C5', tdm: '#E8B53A' }[m.mode] || '#0B0E14C8'};color:${m.mode === 'zone' ? '#EDEAE3' : '#0B0E14'};border-radius:5px;padding:1px 6px">${MODE_NAME[m.mode]}</span><h3>${m.name}</h3><div class="m">${m.desc}</div><div class="n num" data-n="${m.opt}">0</div></div>`).join('');
   for (const c of $('cards').children) c.addEventListener('click', () => { if (myVote) votes[myVote]--; nsend({ t: 'vote', m: c.dataset.id, prev: myVote }); myVote = c.dataset.id; votes[myVote]++; sfx.ui(); showVotes(); });
   // bots vote over the next seconds
   units.filter(u => u.bot && !u.isPlayer && isHost).forEach((u, i) => setTimeout(() => { if (state === 'end') { const m = OPTS[Math.floor(Math.random() * OPTS.length)].opt; votes[m]++; nsend({ t: 'vote', m }); showVotes(); } }, 600 + i * 700 + Math.random() * 800));
@@ -1452,7 +1456,7 @@ $('vol').value = profile.settings?.sound ?? 0.8; $('vol').oninput = e => { setVo
 function step(dt) {
   if (state === 'play') {
     clock = Math.max(0, clock - dt); if (clock <= 0 && isHost) endRound();
-    if (mode === 'core') updateCores(dt); else updateZone(dt);
+    if (mode === 'core') updateCores(dt); else if (mode === 'zone') updateZone(dt);
   }
   if (state === 'end') { voteT -= dt; $('vt').textContent = Math.max(0, Math.ceil(voteT)); if (voteT <= 0 && !TEST) nextMap(); }
   const live = state === 'play';
@@ -1540,7 +1544,7 @@ makeIcons();
 const hello = await connect();
 queueMicrotask(() => setQuality(profile.settings?.quality || (devicePixelRatio > 2.5 && touch ? 'low' : 'high')));
 if (hello) {
-  myId = hello.id; myTeam = hello.team; isHost = hello.host === myId; roomCode = hello.room; mapId = hello.map; mode = hello.mode === 'core' ? 'core' : 'zone';
+  myId = hello.id; myTeam = hello.team; isHost = hello.host === myId; roomCode = hello.room; mapId = hello.map; mode = asMode(hello.mode);
   for (const pp of hello.players) peers.set(pp.id, pp);
 }
 await loadMap(mapId, hello ? hello.edits : []);

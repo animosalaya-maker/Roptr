@@ -174,7 +174,7 @@ wss.on('connection', (ws, req) => {
     if (m.t === 'blk' && !(m.a > 0 && m.a <= 3)) return;
     if (m.t === 'exp' && !['launcher', 'charge'].includes(m.k)) return;
     if (m.t === 'chat' && !CHAT_OK.includes(m.text)) return;           // ready-made messages only
-    if (m.t === 'map') { if (!MAPS.includes(m.id) && !/^g\d{1,3}$/.test(m.id)) return; r.map = m.id; r.mode = m.mode === 'core' ? 'core' : 'zone'; r.edits = []; }
+    if (m.t === 'map') { if (!MAPS.includes(m.id) && !/^g\d{1,3}$/.test(m.id)) return; r.map = m.id; r.mode = m.mode === 'core' || m.mode === 'tdm' ? m.mode : 'zone'; r.edits = []; }
     if (LOGGED.has(m.t) && r.edits.length < MAX_EDITS) r.edits.push(m);
     m.from = p.id;
     toRoom(r, m, ws);

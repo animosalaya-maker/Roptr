@@ -17,7 +17,7 @@
 
 • 5 ضد 5 مع لاعبين حقيقيين، والآليين بيكمّلوا الفرق.
 • كل حيط وكل بناية بينكسروا، وبتبني سواتر بالمطرقة.
-• وضعين: «احتلال» امسكوا النقطة بالنص، و«هدم» كسّروا نواة الفريق التاني.
+• 3 أوضاع: «احتلال» امسكوا النقطة بالنص، «هدم» كسّروا نواة الفريق التاني، و«اشتباك» أول فريق بيوصل 30 إقصاء.
 • 112 خريطة: ميناء، مصفاة، مطار، منتجع، سوق، محطة قطار، مزرعة، ورشة بناء، مقلع، ملعب، وأحياء وغابات وأطلال وصحرا وتلج.
 • جيب بمقعد لرفيقك، وهليكوبتر بصواريخ.
 • أدوات كرتونية بتنفتح مع المستوى وبتتطوّرها بالجواهر اللي بتجمعها من اللعب.
@@ -36,7 +36,7 @@
 Roptır is an online team battle game in a block world where everything can be destroyed.
 • 5 vs 5 with real players; bots fill the teams.
 • Break any wall or building, and build cover with your hammer.
-• Two modes: Capture (hold the middle) and Demolition (break the other team's core).
+• Three modes: Capture (hold the middle), Demolition (break the other team's core) and Clash (first team to 30 eliminations).
 • 112 maps: docks, refinery, airfield, resort, market, rail station, farm, building site, quarry, stadium, plus towns, forests, ruins, desert and snow.
 • A jeep with a seat for your friend, and a helicopter with rockets.
 • Cartoon tools that unlock as you level up and upgrade with gems you earn by playing.
