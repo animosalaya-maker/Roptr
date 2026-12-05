@@ -1205,7 +1205,19 @@ function goOffline() {
   toast('انقطع الاتصال · كمّل مع الآليين');
   isHost = true; peers.clear();
   for (const u of [...units]) if (u.remote) { if (u.id.startsWith('b')) { u.remote = false; u.bot = true; if (!u.alive) u.respawn = 1; } else removeUnit(u); }
-  fillBots(); showRoom();
+  fillBots(); showRoom(); if (roomCode) watchBack(roomCode);
+}
+// after a drop, check every few seconds; once the server answers again offer the way back into the same room
+function watchBack(code) {
+  const iv = setInterval(() => {
+    if (!navigator.onLine) return;
+    fetch('/api/ping', { cache: 'no-store' }).then(r => { if (!r.ok) return; clearInterval(iv);
+      const b = document.createElement('button'); b.className = 'bt pri'; b.id = 'backon'; b.textContent = 'رجع الاتصال · ارجع للغرفة';
+      b.style.cssText = 'position:fixed;top:56px;left:50%;transform:translateX(-50%);width:auto;padding:0 18px;z-index:40';
+      b.onclick = () => { location.href = location.pathname + '?room=' + encodeURIComponent(code); };
+      document.body.append(b); setTimeout(() => b.remove(), 30000);
+    }).catch(() => {});
+  }, 5000);
 }
 function removeUnit(u) { leaveSeat(u); drop(u.root); u.tag?.remove(); units = units.filter(v => v !== u); }
 // keep 5 on each side: real players first, bots fill the rest (host only)
@@ -1563,4 +1575,4 @@ if (TEST) {
 }
 requestAnimationFrame(frame);
 setTimeout(() => document.body.dataset.ready = 1, TEST ? 600 : 300);
-window.__game = { get units() { return units; }, get vehicles() { return vehicles; }, get player() { return player; }, enterExit, input, get score() { return score; }, get world() { return world; }, step, endRound, nextMap, camera, get cores() { return cores; }, coreLeft, get state() { return state; } };
+window.__game = { get units() { return units; }, get vehicles() { return vehicles; }, get player() { return player; }, enterExit, input, get score() { return score; }, get world() { return world; }, step, endRound, nextMap, camera, get cores() { return cores; }, coreLeft, get state() { return state; }, get info() { return renderer.info.render; } };

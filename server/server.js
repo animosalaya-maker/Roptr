@@ -76,6 +76,7 @@ let topCache = null;
 const hits = new Map();   // simple per-address limit for new accounts
 async function api(req, res, url) {
   const token = (req.headers.authorization || '').replace(/^Bearer /, '');
+  if (url.pathname === '/api/ping') return json(res, 200, { ok: 1 });   // lets a dropped game see the server is back
   if (url.pathname === '/api/guest' && req.method === 'POST') {
     const ip = req.headers['x-forwarded-for']?.split(',').pop().trim() || req.socket.remoteAddress, n = (hits.get(ip) || 0) + 1; hits.set(ip, n);
     if (n > 20) return json(res, 429, { error: 'slow' });
