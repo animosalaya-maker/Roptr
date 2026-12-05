@@ -677,16 +677,21 @@ const THEMES = [
   { id: 'winter', name: 'معسكر', ground: B.WHITE, road: B.CONC2, walls: [B.CONC, B.STEEL, B.WOOD, B.DARK], sky: 'morning', trees: 'pine' },
   { id: 'forest', name: 'غابة', ground: B.GRASS, road: B.DIRT, walls: [B.WOOD, B.BRICK, B.WHITE], sky: 'day', trees: 'round' },
   { id: 'ruins', name: 'أطلال', ground: B.DIRT, road: B.CONC2, walls: [B.CONC, B.BRICK, B.SAND, B.CONC2], sky: 'dusk', trees: 'none' },
+  { id: 'beach', name: 'شاطئ', ground: B.SAND, road: B.TILE, walls: [B.WHITE, B.TEAL, B.WOOD, B.SAND], sky: 'day', trees: 'palm' },
+  { id: 'mountain', name: 'جبال', ground: B.GRASS, road: B.DIRT, walls: [B.WOOD, B.CONC2, B.BRICK], sky: 'morning', trees: 'pine' },
 ];
+// maps 0..99 keep the first six themes (so their ids never change); from 100 on all eight take turns
+const OLD = 6, NEW_FROM = 100;
+const themeOf = n => n < NEW_FROM ? THEMES[n % OLD] : THEMES[(n - NEW_FROM) % THEMES.length];
 const PLACES = ['الياسمين', 'الزيتون', 'النخيل', 'السنديان', 'الصنوبر', 'الصخر', 'الريح', 'الشمس', 'القمر', 'المنارة', 'الجسر', 'القلعة', 'الوادي', 'التلّة', 'النهر', 'البحيرة', 'الحصن', 'السهل', 'الغيم', 'الفجر'];
-const DESC = { city: 'شوارع · بنايات · ساحة', industry: 'مخازن · رافعات · حديد', desert: 'رمل · نخل · بيوت طين', winter: 'تلج · صنوبر · ثكنات', forest: 'شجر · كبائن · بحيرة', ruins: 'ركام · بنايات مهدّمة' };
+const DESC = { beach: 'بحر · نخل · مراكب', mountain: 'تلال · صخر · صنوبر', city: 'شوارع · بنايات · ساحة', industry: 'مخازن · رافعات · حديد', desert: 'رمل · نخل · بيوت طين', winter: 'تلج · صنوبر · ثكنات', forest: 'شجر · كبائن · بحيرة', ruins: 'ركام · بنايات مهدّمة' };
 const SIZES = [144, 160, 176];
 export function genInfo(n) {
-  const t = THEMES[n % THEMES.length], k = Math.floor(n / THEMES.length), S = SIZES[Math.floor(n / THEMES.length) % SIZES.length];
+  const t = themeOf(n), k = n < NEW_FROM ? Math.floor(n / OLD) : 17 + Math.floor((n - NEW_FROM) / THEMES.length), S = SIZES[k % SIZES.length];
   return { id: 'g' + n, name: `${t.name} ${PLACES[k % PLACES.length]}${k >= PLACES.length ? ' ' + (Math.floor(k / PLACES.length) + 1) : ''}`, desc: DESC[t.id] + (S >= 176 ? ' · كبيرة جداً' : ' · كبيرة'), theme: t.id, size: S };
 }
 function generated(n) {
-  const t = THEMES[n % THEMES.length], R = rng(1000 + n * 7919), info = genInfo(n), S = info.size, C = S / 2, E = S - 1;
+  const t = themeOf(n), R = rng(1000 + n * 7919), info = genInfo(n), S = info.size, C = S / 2, E = S - 1;
   const w = new VoxelWorld(S, 48, S);
   ground(w, t.ground);
   const one = new Build(w);
@@ -740,6 +745,23 @@ function generated(n) {
     }
     // a pond in the forest
     if (t.id === 'forest') { const px = 10 + Math.floor(R() * (C - 30)), pz = 16 + Math.floor(R() * (half - 30)); if (clear(px - 7, pz - 7, px + 7, pz + 7)) for (let z = -6; z <= 6; z++) for (let x = -7; x <= 7; x++) if (x * x / 49 + z * z / 36 <= 1) b.setRaw(px + x, 3, pz + z, B.WATER); }
+    // beach: sea along both sides with a sand strip, jetties and boats
+    if (t.id === 'beach') {
+      const sea = 9;
+      b.box(0, 1, 13, sea - 1, 3, half - 1, B.AIR); b.box(0, 1, 13, sea - 1, 2, half - 1, B.WATER);
+      for (let jz = 20; jz < half - 8; jz += 18) { b.box(1, 3, jz, sea + 1, 3, jz + 1, B.WOOD); if (R() < 0.6) { b.box(2, 3, jz + 3, 5, 3, jz + 6, B.WHITE); b.box(3, G, jz + 4, 4, G, jz + 5, B.TEAL); } }
+      for (let i = 0; i < Math.round(S / 20); i++) { const x = sea + 2 + Math.floor(R() * 6), z = 16 + Math.floor(R() * (half - 22)); if (b.get(x, G, z) === B.AIR && clear(x, z, x + 1, z + 1)) b.palm(x, z, 6 + Math.floor(R() * 3)); }
+      for (let i = 0; i < 4; i++) { const x = sea + 4 + Math.floor(R() * 8), z = 18 + Math.floor(R() * (half - 26)); if (clear(x - 1, z - 1, x + 3, z + 3) && b.get(x, G, z) === B.AIR) { b.box(x, G, z, x, G + 2, z, B.WOOD); b.box(x - 1, G + 3, z - 1, x + 1, G + 3, z + 1, [B.ORANGE, B.WHITE, B.TEAL][i % 3]); } }   // sunshades
+    }
+    // mountain: grassy hills with stone tops, each with steps up one side
+    if (t.id === 'mountain') {
+      for (let i = 0; i < Math.round(S / 26); i++) {
+        const w0 = 7 + Math.floor(R() * 6), d0 = 6 + Math.floor(R() * 5), x0 = 4 + Math.floor(R() * (S - w0 - 8)), z0 = 16 + Math.floor(R() * (half - d0 - 20)), h = 3 + Math.floor(R() * 4);
+        if (!clear(x0 - 3, z0 - 3, x0 + w0 + 3, z0 + d0 + 3) || b.get(x0, G, z0) !== B.AIR) continue;
+        for (let y = 0; y < h; y++) { const shrink = Math.floor(y / 2); b.box(x0 + shrink, G + y, z0 + shrink, x0 + w0 - shrink, G + y, z0 + d0 - shrink, y === h - 1 ? B.GRASS : y > h - 3 ? B.CONC2 : B.DIRT); }
+        for (let y = 0; y < h; y++) b.box(x0 + 2, G + y, z0 - 1 - (h - 1 - y), x0 + 3, G + y, z0 - 1 - (h - 1 - y), B.CONC2);   // steps
+      }
+    }
     // dunes in the desert, snow banks in winter
     if (t.id === 'desert' || t.id === 'winter') for (let i = 0; i < Math.round(S / 30); i++) { const dx = 6 + Math.floor(R() * (S - 12)), dz = 16 + Math.floor(R() * (half - 22)), r = 3 + Math.floor(R() * 3); if (!clear(dx - r, dz - r, dx + r, dz + r)) continue; for (let k = 0; k <= r >> 1; k++) b.cyl(dx, dz, r - k * 2, G + k, G + k, t.ground); }
     // props
@@ -765,7 +787,7 @@ function generated(n) {
   }
   return { w, name: info.name, id: info.id, sky: t.sky, theme: t.id, spawns: spawns(w, [[C - 10, 4], [C - 6, 7], [C - 1, 4], [C + 4, 7], [C + 9, 4], [C - 8, 10], [C + 7, 10]]) };
 }
-export const GEN_COUNT = 100;
+export const GEN_COUNT = 200;
 // worlds built by players: fetched from the server before the round, kept here by id ('u' + number)
 export const userWorlds = new Map();
 function userMap(id) {

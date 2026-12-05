@@ -37,6 +37,9 @@ h1{margin:0;font-size:20px;font-weight:900}
 .sheet button.warn{color:#FF8A8A}
 .wb{position:absolute;top:5px;left:5px;z-index:3;width:30px;height:30px;border-radius:7px;background:#0B0E14C8;display:flex;align-items:center;justify-content:center}
 .sheet .pic{position:relative}
+.fl{grid-column:1/-1;display:flex;gap:5px;flex-wrap:wrap}
+.fl span{height:26px;padding:0 10px;display:flex;align-items:center;font-size:11.5px;font-weight:900;border-radius:7px;background:#FFFFFF0F;color:var(--dim);cursor:pointer}
+.fl span.on{background:#FFFFFF2A;color:var(--txt)}
 .rank{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;background:var(--panel2);border:1px solid var(--edge);font-size:13px;font-weight:700;grid-column:1/-1;height:auto}
 .rank i{font-style:normal;width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:900;background:#FFFFFF14}
 .rank .g{margin-inline-start:auto;color:#3FE0C5;direction:ltr}
@@ -88,6 +91,7 @@ h1{margin:0;font-size:20px;font-weight:900}
 <script type="module">
 import { load, fmt, token, sync } from '../core/profile.js';
 import { openReport, WARN_ICON } from '../core/report.js';
+import { MAP_LIST } from '../games/war/maps.js';
 const $ = id => document.getElementById(id);
 const me = load();
 $('gems').textContent = fmt(me.gems);
@@ -99,7 +103,7 @@ const auth = () => token() ? { Authorization: 'Bearer ' + token() } : {};
 const T = '../assets/thumbs/';
 $('feat').innerHTML = `
   <div class="im" style="background-image:url(${T}war-dock.png)"><span class="tg n">لعبتنا</span></div>
-  <div class="in"><b>حرب المكعّبات</b><div class="meta"><span class="on"><i class="dot"></i><span class="num" id="online">0</span> أونلاين</span><span>112 ماب</span></div>
+  <div class="in"><b>حرب المكعّبات</b><div class="meta"><span class="on"><i class="dot"></i><span class="num" id="online">0</span> أونلاين</span><span>212 ماب</span></div>
   <p>فريقين، 5 ضد 5. اهدم حيطانهن، ابنِ حيطانك، واحتلّ النص. كل شي بالماب بينكسر.</p>
   <div class="btns"><button class="pl" onclick="location.href='../games/war/'"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 1l10 6-10 6z" fill="#10162B"/></svg>العب</button><button class="jn" onclick="location.href='../games/war/?private'">مع صحابي</button></div>
   <div class="servers"><span>…</span></div>
@@ -109,7 +113,7 @@ fetch('../api/stats').then(r => r.json()).then(s => { $('online').textContent = 
   document.querySelector('.feat .servers').innerHTML = s.rooms.filter(r => r.players < 10).slice(0, 3).map(r => `<a href="../games/war/?room=${encodeURIComponent(r.code)}" style="color:inherit;text-decoration:none"><span>${names[r.map] || 'خريطة'}${({ core: ' · هدم', tdm: ' · اشتباك' })[r.mode] || ''} · ${r.players}/10 ›</span></a>`).join('') || '<span>ما في غرف هلّق · كبّس العب وافتح وحدة</span>'; }).catch(() => {});
 
 // tabs: worlds players built, newest, mine, and the weekly contest
-const TABS = [['top', 'الأكتر لعب'], ['new', 'الجديد'], ['saved', 'المحفوظة'], ['mine', 'عوالمي'], ['cup', 'مسابقة الأسبوع']];
+const TABS = [['maps', 'خرايط اللعبة'], ['top', 'الأكتر لعب'], ['new', 'الجديد'], ['saved', 'المحفوظة'], ['mine', 'عوالمي'], ['cup', 'مسابقة الأسبوع']];
 let tab = new URLSearchParams(location.search).get('tab') || 'top';
 $('tabs').innerHTML = TABS.map(([k, n]) => `<span data-t="${k}">${n}</span>`).join('');
 $('tabs').onclick = e => { const t = e.target.closest('[data-t]'); if (t) show(t.dataset.t); };
@@ -125,9 +129,35 @@ const makeCard = () => `<a class="card" href="../build/${draft ? '' : '?new'}" s
   <b>ابنِ عالمك</b><div class="meta" style="justify-content:center">${draft ? 'كمّل من وين وقفت' : 'وكسب جواهر لما الناس تلعب فيه'}</div></a>`;
 const card = w => `<div class="card" data-id="${w.id}"><div class="im px" style="background-image:url(../api/worlds/${w.id}.png)">${w.mine ? '' : `<button class="wb" data-rep="${w.id}" aria-label="بلّغ" title="بلّغ عن هالعالم">${WARN_ICON}</button>`}${w.mine ? `<span class="tg n">${w.listed ? 'إلك' : 'محفوظ عندك'}</span>` : w.saved ? '<span class="tg" style="background:#E8B53A;color:#10162B">محفوظ</span>' : ''}</div>
   <div class="in"><b>${esc(w.name)}</b><div class="meta"><span>${esc(w.by || '')}</span><span class="num">${fmt(w.plays)} لعبوا</span>${w.likes ? `<span class="like"><svg width="11" height="11" viewBox="0 0 11 11"><path d="M1 5h2v5H1zM4 10h4.5l1.5-4.5V5H7V2L6 1 4 5z" fill="#EDEAE3A6"/></svg>${fmt(w.likes)}</span>` : ''}</div></div></div>`;
+// every map of the war game: pick one and a mode, and play it online
+const GENBG = { city: 'linear-gradient(160deg,#6FA8DC,#B9B4AA 60%,#46484E)', industry: 'linear-gradient(160deg,#3B4A6B,#B4532F 60%,#2B2E33)', desert: 'linear-gradient(160deg,#7FB0D8,#E6CFA0 55%,#B07A44)', winter: 'linear-gradient(160deg,#9CC3E6,#F2F2EE 55%,#6E747E)', forest: 'linear-gradient(160deg,#7FB0D8,#6FA24F 55%,#4E8A3A)', ruins: 'linear-gradient(160deg,#5C5A6E,#9C978E 55%,#8A6A48)', beach: 'linear-gradient(160deg,#7FC4E8,#D9B98A 55%,#2F6F8F)', mountain: 'linear-gradient(160deg,#9CC3E6,#6FA24F 55%,#9C978E)' };
+const KINDS = [['all', 'الكل'], ['hand', 'المميّزة'], ['city', 'حي'], ['industry', 'مصانع'], ['desert', 'واحة'], ['winter', 'معسكر'], ['forest', 'غابة'], ['ruins', 'أطلال'], ['beach', 'شاطئ'], ['mountain', 'جبال']];
+let kind = 'all';
+const mapBg = m => m.gen ? GENBG[m.theme] : `url(${T}war-${m.id}.png) center/cover`;
+function showMaps() {
+  const l = MAP_LIST.filter(m => kind === 'all' || (kind === 'hand' ? !m.gen : m.theme === kind));
+  $('grid').innerHTML = `<div class="fl">${KINDS.map(([k, n]) => `<span data-k="${k}" class="${k === kind ? 'on' : ''}">${n}</span>`).join('')}</div>` +
+    l.map(m => `<div class="card" data-map="${m.id}"><div class="im" style="background:${mapBg(m)}">${m.gen ? '' : '<span class="tg n">مميّزة</span>'}</div><div class="in"><b>${esc(m.name)}</b><div class="meta"><span>${esc(m.desc)}</span></div></div></div>`).join('');
+}
+function openMap(m) {
+  $('spic').style.background = mapBg(m); $('spic').innerHTML = '';
+  $('sbody').innerHTML = `<h2>${esc(m.name)}</h2><div class="meta"><span>${esc(m.desc)}</span></div>
+    <p style="margin:2px 0;font-size:12px;color:var(--dim)">اختار شو بدك تلعب:</p>
+    <button class="pri" data-m="zone">احتلال · خدوا النص وضلّوا فيه</button>
+    <div class="b2"><button data-m="core">هدم · كسّروا نواتهن</button><button data-m="tdm">اشتباك · أول واحد لـ30</button></div>
+    <div class="b2"><button data-m="friends">مع صحابي</button><button data-a="close">سكّر</button></div>`;
+  $('sbody').onclick = e => {
+    if (e.target.closest('[data-a="close"]')) { $('sheet').hidden = true; return; }
+    const b = e.target.closest('[data-m]'); if (!b) return;
+    location.href = '../games/war/?map=' + m.id + (b.dataset.m === 'friends' ? '&private' : '&mode=' + b.dataset.m);
+  };
+  $('sheet').hidden = false;
+}
 async function show(t) {
   tab = t; for (const s of $('tabs').children) s.classList.toggle('on', s.dataset.t === t);
   const g = $('grid'); g.style.gridAutoRows = t === 'cup' ? 'min-content' : '';
+  g.style.gridTemplateRows = t === 'maps' ? 'auto' : '';
+  if (t === 'maps') return showMaps();
   if (t === 'cup') {
     const c = contest || await fetch('../api/contest').then(r => r.json()).catch(() => null);
     g.innerHTML = !c ? '<div class="empty">ما قدرنا نجيب المسابقة</div>' : `<div class="empty" style="padding:8px">كل أسبوع، أكتر 3 عوالم بيلعب فيها لاعبين مختلفين بتربح جواهر لصاحبها. باقي <span class="num">${days(c.ends)}</span> أيام.</div>` +
@@ -150,7 +180,7 @@ async function share(w) {
 }
 // one world: play, keep it, send it to a friend, report it; the builder can also edit or delete
 function open(w) {
-  $('spic').style.backgroundImage = `url(../api/worlds/${w.id}.png)`;
+  $('spic').style.background = ''; $('spic').style.backgroundImage = `url(../api/worlds/${w.id}.png)`;
   $('spic').innerHTML = w.mine ? '' : `<button class="wb" data-rep="${w.id}" aria-label="بلّغ" title="بلّغ عن هالعالم">${WARN_ICON}</button>`;
   const body = $('sbody');
   body.innerHTML = `<h2>${esc(w.name)}</h2><div class="meta"><span>${esc(w.by || '')}</span><span class="num">${fmt(w.plays)} لعبوا</span><span class="num">${fmt(w.likes)} عجبهم</span></div>
@@ -172,6 +202,7 @@ function open(w) {
 }
 $('sheet').onclick = e => { if (e.target.id === 'sheet') $('sheet').hidden = true; };
 document.addEventListener('click', e => { const r = e.target.closest('[data-rep]'); if (r) { e.stopPropagation(); openReport(+r.dataset.rep, toast); } }, true);
+$('grid').addEventListener('click', e => { const k = e.target.closest('[data-k]'); if (k) { kind = k.dataset.k; showMaps(); return; } const mc = e.target.closest('[data-map]'); if (mc) openMap(MAP_LIST.find(m => m.id === mc.dataset.map)); });
 $('grid').onclick = e => { const c = e.target.closest('.card[data-id]'); if (c && shown.has(+c.dataset.id)) open(shown.get(+c.dataset.id)); };
 show(tab);
 document.fonts.ready.then(() => setTimeout(() => document.body.dataset.ready = 1, 200));

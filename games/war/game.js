@@ -33,7 +33,7 @@ const NAMES = ['سامر', 'ليث', 'ماهر', 'نور', 'جود', 'رامي',
 const SKINS = ['#C99472', '#A8775A', '#D9A882', '#B88462', '#8C5E44', '#E0B794'];
 const SUITS = [['#55604A', '#34402F'], ['#4A4F57', '#2E3238'], ['#6B5E48', '#3E3629'], ['#3F4A52', '#283036'], ['#5A5148', '#3A342E']];
 const CHAT = ['يلا عالنقطة!', 'غطّوني', 'في واحد فوق', 'ابنوا حيط هون', 'انتبهوا ورا', 'تمام', 'شكراً', 'لعبة حلوة'];
-const GENBG = { city: 'linear-gradient(160deg,#6FA8DC,#B9B4AA 60%,#46484E)', industry: 'linear-gradient(160deg,#3B4A6B,#B4532F 60%,#2B2E33)', desert: 'linear-gradient(160deg,#7FB0D8,#E6CFA0 55%,#B07A44)', winter: 'linear-gradient(160deg,#9CC3E6,#F2F2EE 55%,#6E747E)', forest: 'linear-gradient(160deg,#7FB0D8,#6FA24F 55%,#4E8A3A)', ruins: 'linear-gradient(160deg,#5C5A6E,#9C978E 55%,#8A6A48)' };
+const GENBG = { city: 'linear-gradient(160deg,#6FA8DC,#B9B4AA 60%,#46484E)', industry: 'linear-gradient(160deg,#3B4A6B,#B4532F 60%,#2B2E33)', desert: 'linear-gradient(160deg,#7FB0D8,#E6CFA0 55%,#B07A44)', winter: 'linear-gradient(160deg,#9CC3E6,#F2F2EE 55%,#6E747E)', forest: 'linear-gradient(160deg,#7FB0D8,#6FA24F 55%,#4E8A3A)', ruins: 'linear-gradient(160deg,#5C5A6E,#9C978E 55%,#8A6A48)', beach: 'linear-gradient(160deg,#7FC4E8,#D9B98A 55%,#2F6F8F)', mountain: 'linear-gradient(160deg,#9CC3E6,#6FA24F 55%,#9C978E)' };
 const ZONE_NAME = { dock: 'المستودع', towers: 'الساحة', valley: 'الجسر', resort: 'المسبح', refinery: 'المضخّات', airfield: 'برج المراقبة', souk: 'القاعة', station: 'الرصيف', farm: 'الحظيرة', site: 'البرج', quarry: 'الكسّارة', stadium: 'دائرة النص' };
 const THUMB = { dock: 'war-dock.png', towers: 'war-towers.png', valley: 'war-valley.png', resort: 'war-resort.png', refinery: 'war-refinery.png', airfield: 'war-airfield.png', souk: 'war-souk.png', station: 'war-station.png', farm: 'war-farm.png', site: 'war-site.png', quarry: 'war-quarry.png', stadium: 'war-stadium.png' };
 
@@ -85,7 +85,7 @@ function setSky(kind, map) {
   fill.position.set(-s.dir[0], 20, -s.dir[2]);
   // ground / sea outside the play area so the world does not end in the void
   drop(outside);
-  const sea = map.id === 'dock' || map.id === 'resort', col = sea ? '#2F6F8F' : map.theme === 'winter' ? '#D8DAD6' : map.theme === 'desert' || map.id === 'souk' ? '#D2B485' : map.id === 'site' || map.id === 'quarry' || map.theme === 'ruins' ? '#7A6048' : map.theme === 'forest' ? '#5E8A48' : map.id === 'towers' || map.id === 'refinery' || map.id === 'stadium' || map.theme ? '#77736B' : '#5E8A48';
+  const sea = map.id === 'dock' || map.id === 'resort' || map.theme === 'beach', col = sea ? '#2F6F8F' : map.theme === 'mountain' ? '#5E8A48' : map.theme === 'winter' ? '#D8DAD6' : map.theme === 'desert' || map.id === 'souk' ? '#D2B485' : map.id === 'site' || map.id === 'quarry' || map.theme === 'ruins' ? '#7A6048' : map.theme === 'forest' ? '#5E8A48' : map.id === 'towers' || map.id === 'refinery' || map.id === 'stadium' || map.theme ? '#77736B' : '#5E8A48';
   outside = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.MeshStandardMaterial({ color: col, roughness: sea ? 0.3 : 0.95 }));
   outside.rotation.x = -Math.PI / 2; outside.position.set(map.w.sx / 2, sea ? 2.9 : 3.92, map.w.sz / 2); outside.receiveShadow = true;
   scene.add(outside);
@@ -855,7 +855,7 @@ function drawMapImage() {
 function drawMinimap() {
   if (!mapImg) return;
   const S = mapCv.width, k = S / world.sx;
-  mctx.save(); mctx.fillStyle = map.id === 'dock' ? '#2F6F8F' : map.id === 'towers' ? '#5E5B55' : map.id === 'souk' ? '#B59A6E' : map.id === 'site' || map.id === 'quarry' || map.theme === 'ruins' ? '#6E5640' : map.theme === 'desert' ? '#B59A6E' : map.theme === 'winter' ? '#C9CBC6' : map.theme === 'industry' || map.theme === 'city' ? '#5E5B55' : map.id === 'stadium' ? '#5E5B55' : '#4A6E3A'; mctx.fillRect(0, 0, S, S);
+  mctx.save(); mctx.fillStyle = map.id === 'dock' ? '#2F6F8F' : map.id === 'towers' ? '#5E5B55' : map.id === 'souk' ? '#B59A6E' : map.id === 'site' || map.id === 'quarry' || map.theme === 'ruins' ? '#6E5640' : map.theme === 'beach' ? '#C9AE82' : map.theme === 'desert' ? '#B59A6E' : map.theme === 'winter' ? '#C9CBC6' : map.theme === 'industry' || map.theme === 'city' ? '#5E5B55' : map.id === 'stadium' ? '#5E5B55' : '#4A6E3A'; mctx.fillRect(0, 0, S, S);
   // the map turns with the player, "forward" is up
   mctx.translate(S / 2, S / 2); mctx.rotate(player ? player.yaw - Math.PI : 0); mctx.scale(1.6, 1.6);
   const px = player ? player.pos.x : world.sx / 2, pz = player ? player.pos.z : world.sz / 2;
@@ -1213,7 +1213,7 @@ function connect() {
     const fail = () => { if (!done) { done = true; res(null); } };
     try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'); } catch (e) { return fail(); }
     const to = setTimeout(() => { try { ws.close(); } catch (e) {} fail(); }, 3500);
-    ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', token: accToken(), name: profile.name, outfit: profile.outfit, room: Q.get('room'), world: Q.get('world'), create: Q.has('private') }));
+    ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', token: accToken(), name: profile.name, outfit: profile.outfit, room: Q.get('room'), world: Q.get('world'), map: Q.get('map'), mode: Q.get('mode'), create: Q.has('private') }));
     ws.onmessage = e => {
       let m; try { m = JSON.parse(e.data); } catch (er) { return; }
       if (m.t === 'welcome' && !done) { done = true; clearTimeout(to); net = ws; res(m); return; }

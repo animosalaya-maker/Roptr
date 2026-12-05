@@ -35,6 +35,11 @@ function worldRoom(wid) {
   for (const r of rooms.values()) if (r.world === wid && !r.priv && r.players.size < MAX_PLAYERS) return r;
   const r = makeRoom(false); r.map = wid; r.world = wid; return r;
 }
+// a public room on the map (and mode) the player picked from the list, or a new one
+function mapRoom(id, mode) {
+  for (const r of rooms.values()) if (r.map === id && r.mode === mode && !r.priv && !r.world && r.players.size < MAX_PLAYERS) return r;
+  const r = makeRoom(false); r.map = id; r.mode = mode; return r;
+}
 function pickRoom(want, not) {
   if (want) { const r = rooms.get(String(want).toUpperCase()); if (r && r.players.size < MAX_PLAYERS) return r; }
   let best = null;
@@ -220,7 +225,9 @@ wss.on('connection', (ws, req) => {
     if (m.t === 'hello' && !p.room) {
       if (m.token) acc.byToken(String(m.token)).then(a => { if (a) { p.acct = a.id; online.set(a.id, p); } }).catch(() => {});
       const wid = /^u\d{1,7}$/.test(m.world) ? m.world : null;
-      let r = m.create ? makeRoom(true) : m.room ? pickRoom(m.room) : wid ? worldRoom(wid) : pickRoom(null);
+      const mid = !wid && (MAPS.includes(m.map) || /^g\d{1,3}$/.test(m.map)) ? m.map : null, mmode = m.mode === 'core' || m.mode === 'tdm' ? m.mode : 'zone';
+      let r = m.create ? makeRoom(true) : m.room ? pickRoom(m.room) : wid ? worldRoom(wid) : mid ? mapRoom(mid, mmode) : pickRoom(null);
+      if (m.create && mid) { r.map = mid; r.mode = mmode; }
       if (m.create && wid) { r.map = wid; r.world = wid; }
       if (r.banned.has(p.ip)) r = pickRoom(null, r);       // removed from this room by reports: send them elsewhere
       p.name = safeName(m.name); p.team = teamFor(r);
