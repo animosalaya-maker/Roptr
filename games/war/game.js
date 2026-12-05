@@ -584,6 +584,8 @@ function botThink(u, dt) {
     const fwd = new THREE.Vector3(Math.sin(u.yaw), 0, Math.cos(u.yaw)), right = new THREE.Vector3(fwd.z, 0, -fwd.x);
     const ideal = weapon(u) === 'longshot' ? 40 : 16;
     wish.addScaledVector(right, ai.strafe).addScaledVector(fwd, dist > ideal ? 0.8 : dist < ideal * 0.5 ? -0.6 : 0);
+    // badly hurt and losing the duel: back off and let health come back
+    if (u.hp < 30 && tgt.hp > u.hp && !(mode === 'core' && ai.role === 'att')) { wish.addScaledVector(fwd, -0.9); u.crouch = false; }
     // demolition attackers keep pushing to the core while they shoot
     if (mode === 'core' && ai.role === 'att' && ai.goal && dist > 7) { const g = new THREE.Vector3(ai.goal.x - u.pos.x, 0, ai.goal.z - u.pos.z); if (g.lengthSq() > 9) wish.multiplyScalar(0.4).addScaledVector(g.normalize(), 0.9); }
     // under fire and hurt: throw up a quick wall
