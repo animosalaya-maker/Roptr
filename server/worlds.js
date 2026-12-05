@@ -164,6 +164,12 @@ export async function reported() {
   return [...mem.worlds.values()].filter(w => w.reports || w.hidden).map(w => ({ id: w.id, name: w.name, hidden: w.hidden, reports: w.reports, plays: w.plays, likes: w.likes, by: 'لاعب', list: [] }));
 }
 // the team answers one report: saved with it, and the answer goes to the player's messages
+export async function counts() {
+  if (!db) return { worlds: mem.worlds.size, closed: [...mem.worlds.values()].filter(w => w.hidden).length, openReports: 0 };
+  const r = await db.query(`select (select count(*)::int from worlds) as worlds, (select count(*)::int from worlds where hidden) as closed,
+    (select count(*)::int from world_reports where reply is null) as "openReports"`);
+  return r.rows[0];
+}
 export async function replyReport(world, acct, text) {
   if (db) await db.query('update world_reports set reply=$3, replied_at=now() where world=$1 and acct=$2', [world, acct, text]);
 }

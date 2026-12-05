@@ -5,6 +5,7 @@
 // Rooms reset when everyone leaves. Each room has a "host" (the first player in it) whose
 // device also runs the bots and the score; if the host leaves, the next player takes over.
 import http from 'node:http';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -82,6 +83,9 @@ function leave(p) {
 // ---------------------------------------------------------------- accounts api
 const json = (res, code, body) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(body)); };
 // the team: accounts whose code is in the ROPTR_ADMINS setting (set on the server, never in the code)
+// a team member also needs the page's password; a correct password opens a session for 12 hours
+const adminSessions = new Map(), adminFails = new Map();
+const newSession = acct => { const t = crypto.randomBytes(24).toString('base64url'); adminSessions.set(t, { acct, exp: Date.now() + 12 * 3600e3 }); return t; };
 const isAdmin = a => !!a && String(process.env.ROPTR_ADMINS || '').split(',').map(x => x.trim().toUpperCase()).filter(Boolean).includes(a.code);
 const readBody = (req, max = 65536) => new Promise((ok, bad) => { let b = ''; req.on('data', c => { b += c; if (b.length > max) { bad(new Error('big')); req.destroy(); } }); req.on('end', () => { try { ok(b ? JSON.parse(b) : {}); } catch (e) { ok({}); } }); });
 const BAD = /(كلب|حمار|زفت|خرا|سكس|fuck|shit|sex|bitch)/i;
@@ -135,13 +139,34 @@ async function api(req, res, url) {
   // ---- the team's page: only accounts whose code is in the ROPTR_ADMINS setting (set on the server, not in the code)
   if (url.pathname.startsWith('/api/admin/')) {
     if (!isAdmin(me)) return json(res, 403, { error: 'admin' });
-    if (url.pathname === '/api/admin/overview' && req.method === 'GET') return json(res, 200, { worlds: await worlds.reported(), ...(await acc.adminLists()) });
+    if (url.pathname === '/api/admin/state') return json(res, 200, { hasPass: !!(await acc.adminPass(me.id)) });
+    if (url.pathname === '/api/admin/login' && req.method === 'POST') {
+      const f = adminFails.get(me.id); if (f && f.n >= 5 && Date.now() - f.at < 15 * 60e3) return json(res, 429, { error: 'wait' });
+      const b = await readBody(req), pw = String(b.password || ''), stored = await acc.adminPass(me.id);
+      if (!stored) { if (pw.length < 8) return json(res, 400, { error: 'short' }); await acc.setAdminPass(me.id, pw); console.log('admin', me.code, 'set a password'); }
+      else if (!acc.checkPass(pw, stored)) { adminFails.set(me.id, { n: (f && Date.now() - f.at < 15 * 60e3 ? f.n : 0) + 1, at: Date.now() }); console.log('admin', me.code, 'wrong password'); return json(res, 401, { error: 'wrong' }); }
+      adminFails.delete(me.id);
+      return json(res, 200, { session: newSession(me.id) });
+    }
+    const ss = adminSessions.get(req.headers['x-admin'] || '');
+    if (!ss || ss.acct !== me.id || ss.exp < Date.now()) return json(res, 401, { error: 'pass' });
+    if (url.pathname === '/api/admin/logout' && req.method === 'POST') { adminSessions.delete(req.headers['x-admin']); return json(res, 200, {}); }
+    if (url.pathname === '/api/admin/password' && req.method === 'POST') {
+      const b = await readBody(req);
+      if (!acc.checkPass(String(b.old || ''), await acc.adminPass(me.id))) return json(res, 401, { error: 'wrong' });
+      if (String(b.password || '').length < 8) return json(res, 400, { error: 'short' });
+      await acc.setAdminPass(me.id, String(b.password)); return json(res, 200, {});
+    }
+    if (url.pathname === '/api/admin/overview' && req.method === 'GET') {
+      let playing = 0; for (const r of rooms.values()) playing += r.players.size;
+      return json(res, 200, { worlds: await worlds.reported(), ...(await acc.adminLists()), counts: { ...(await acc.counts()), ...(await worlds.counts()), playing, rooms: rooms.size } });
+    }
     const am = /^\/api\/admin\/worlds\/(\d{1,7})$/.exec(url.pathname);
     if (am && req.method === 'POST') {
       const b = await readBody(req), id = +am[1], w = await worlds.get(id); if (!w) return json(res, 404, {});
       await worlds.setHidden(id, b.hidden); console.log('admin', me.code, b.hidden ? 'closed' : 'opened', id);
       const msg = String(b.message || '').trim();
-      if (b.hidden || msg) await acc.sendInbox(w.owner, b.hidden ? `سكّرنا عالمك «${w.name}»` : `رجّعنا عالمك «${w.name}»`, msg || (b.hidden ? 'انبلّغ عنه وشفناه، وسكّرناه. فيك تعدّلو من «عوالمي» وتبعتلنا.' : 'رجع يبيّن بقائمة العوالم.'));
+      await acc.sendInbox(w.owner, b.hidden ? `سكّرنا عالمك «${w.name}»` : `رجّعنا عالمك «${w.name}»`, msg || (b.hidden ? 'انبلّغ عنه وشفناه، وسكّرناه. فيك تعدّلو من «عوالمي» وتبعتلنا.' : 'رجع يبيّن بقائمة العوالم.'));
       return json(res, 200, {});
     }
     if (url.pathname === '/api/admin/reply' && req.method === 'POST') {

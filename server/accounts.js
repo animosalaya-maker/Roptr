@@ -22,6 +22,7 @@ export async function init() {
     create table if not exists friends (a int not null, b int not null, primary key (a, b));
     create table if not exists reports (id serial primary key, by_acct int, target_acct int, target_name text, room text, at timestamptz default now());
     create table if not exists feedback (id serial primary key, info jsonb not null, at timestamptz default now());
+    create table if not exists admin_pass (acct int primary key, hash text not null, at timestamptz default now());
     create table if not exists inbox (id serial primary key, acct int not null, title text not null, body text not null, at timestamptz default now(), seen bool not null default false);`);
   console.log('accounts: postgres');
 }
@@ -78,6 +79,29 @@ export async function inbox(acct) {
 export async function inboxSeen(acct) {
   if (db) return db.query('update inbox set seen=true where acct=$1', [acct]);
   for (const m of mem.inbox || []) if (m.acct === acct) m.seen = true;
+}
+// the team's password: only a salted scrypt hash is kept, never the password itself
+export function hashPass(pw, salt = crypto.randomBytes(16).toString('hex')) { return salt + ':' + crypto.scryptSync(String(pw), salt, 32).toString('hex'); }
+export function checkPass(pw, stored) {
+  const [salt, h] = String(stored).split(':'); if (!salt || !h) return false;
+  const a = Buffer.from(hashPass(pw, salt).split(':')[1], 'hex'), b = Buffer.from(h, 'hex');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+export async function adminPass(acct) {
+  if (db) return (await db.query('select hash from admin_pass where acct=$1', [acct])).rows[0]?.hash || null;
+  return mem.adminPass?.get(acct) || null;
+}
+export async function setAdminPass(acct, pw) {
+  const h = hashPass(pw);
+  if (db) return db.query('insert into admin_pass (acct, hash) values ($1,$2) on conflict (acct) do update set hash=$2, at=now()', [acct, h]);
+  (mem.adminPass ??= new Map()).set(acct, h);
+}
+// numbers for the top of the team's page
+export async function counts() {
+  if (!db) return { players: mem.accounts.size, today: 0, week: 0, newToday: 0 };
+  const r = await db.query(`select count(*)::int as players, count(*) filter (where seen > now() - interval '1 day')::int as today,
+    count(*) filter (where seen > now() - interval '7 days')::int as week, count(*) filter (where created > now() - interval '1 day')::int as "newToday" from accounts`);
+  return r.rows[0];
 }
 // for the team (admin page): latest problem reports and reported players
 export async function adminLists() {
