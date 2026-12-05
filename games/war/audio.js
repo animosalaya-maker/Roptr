@@ -41,3 +41,34 @@ export const sfx = {
   alarm() { [880, 660, 880, 660].forEach((f, i) => tone('square', f, f, 0.12, 0.09, i * 0.16)); },
   jump() { tone('sine', 300, 500, 0.1, 0.08); },
 };
+
+// ---- background music: a short loop written in code (no files, nothing borrowed).
+// Minor key, 100 bpm: bass on the beat, a soft arpeggio and a quiet pad. Scheduled a little ahead.
+let mus = null, musVol = 0.5;
+const CHORDS = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]];   // A minor, F, C, G (MIDI notes)
+const hz = n => 440 * Math.pow(2, (n - 69) / 12);
+function note(type, n, t, dur, peak, dest) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.value = hz(n);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + Math.min(0.03, dur / 3)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(dest); o.start(t); o.stop(t + dur + 0.05);
+}
+export function musicVolume(v) { musVol = v; if (mus) mus.gain.gain.value = v * 0.35; }
+export function music(on) {
+  if (!ctx) return;
+  if (!on) { if (mus) { clearInterval(mus.timer); mus.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.3); const g = mus.gain; setTimeout(() => g.disconnect(), 1500); mus = null; } return; }
+  if (mus) return;
+  const gain = ctx.createGain(); gain.gain.value = musVol * 0.35;
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400; lp.connect(gain).connect(ctx.destination);
+  const beat = 60 / 100; let step = 0, next = ctx.currentTime + 0.1;
+  mus = { gain, step: 0, timer: setInterval(() => {
+    while (next < ctx.currentTime + 0.4) {
+      const bar = Math.floor(step / 8) % 4, c = CHORDS[bar], s8 = step % 8;
+      if (s8 % 4 === 0) note('triangle', c[0] - 24, next, beat * 1.6, 0.5, lp);                    // bass
+      if (s8 === 6) note('triangle', c[0] - 17, next, beat * 0.4, 0.3, lp);
+      note('square', c[[0, 1, 2, 1][s8 % 4]] + 12 * (s8 > 3 ? 1 : 0), next, beat * 0.4, 0.05, lp);  // arpeggio
+      if (s8 === 0) for (const n of c) note('sine', n, next, beat * 3.8, 0.06, lp);                   // pad
+      step++; next += beat / 2;
+    }
+  }, 120) };
+}

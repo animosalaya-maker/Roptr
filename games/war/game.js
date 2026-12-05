@@ -6,7 +6,7 @@ import { soldier, tool, jeep, heli } from '../../engine/parts.js';
 import { VoxelWorld, B, COLOR } from './voxel.js';
 import { MAPS, MAP_LIST, getMap } from './maps.js';
 const validMap = id => MAP_LIST.some(m => m.id === id);
-import { sfx, unlock, setVolume } from './audio.js';
+import { sfx, unlock, setVolume, music, musicVolume } from './audio.js';
 import { load, save, addXp, recordRound, token as accToken } from '../../core/profile.js';
 import { WEAPONS, ORDER, stats } from './weapons.js';
 
@@ -97,7 +97,7 @@ function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Ma
 // ------------------------------------------------------------------ state
 const profile = load();
 if (TEST) profile.level = Math.max(profile.level, 6);
-setVolume(profile.settings?.sound ?? 0.8);
+setVolume(profile.settings?.sound ?? 0.8); musicVolume(profile.settings?.music ?? 0.5);
 let world = null, map = null, units = [], player = null, zone = null;
 let state = 'loading', clock = ROUND_TIME, score = { A: 0, B: 0 }, zoneT = 0, zoneOwner = null, paused = false;
 let mapId = validMap(Q.get('map')) ? Q.get('map') : 'dock';
@@ -1444,6 +1444,7 @@ function setQuality(q) {
 }
 for (const b of document.querySelectorAll('.bt.q')) b.onclick = () => setQuality(b.dataset.q);
 $('sens').value = sens; $('sens').oninput = e => { sens = +e.target.value; profile.settings.sensitivity = sens; save(profile); };
+$('mus').value = profile.settings?.music ?? 0.5; $('mus').oninput = e => { musicVolume(+e.target.value); profile.settings.music = +e.target.value; save(profile); };
 $('vol').value = profile.settings?.sound ?? 0.8; $('vol').oninput = e => { setVolume(+e.target.value); profile.settings.sound = +e.target.value; save(profile); };
 
 // ------------------------------------------------------------------ main loop
@@ -1512,6 +1513,7 @@ function frame(now) {
   sun.target.position.set(c.x, 4, c.z); sun.position.copy(sun.target.position).addScaledVector(sun.userData.dir, 120);
   if (skyMesh) skyMesh.position.copy(camera.position);
   updateGhost(); updateTags(); hud();
+  if (!TEST && (state === 'play' || state === 'end')) music(true);
   { // get in / out of a jeep
     const can = player && player.alive && state === 'play' && (player.inVeh || nearVehicle(player)?.team === player.team);
     $('vehb').style.display = can ? '' : 'none'; $('vehb').classList.toggle('in', !!player?.inVeh);
