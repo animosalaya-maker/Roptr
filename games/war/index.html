@@ -75,10 +75,11 @@ html,body{background:#000;touch-action:none;overscroll-behavior:none}
 .toast.on{opacity:1}
 /* overlays */
 .ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#05070Cb8;backdrop-filter:blur(4px);z-index:20}
-.box{background:#11151FF0;border:1px solid var(--edge);border-radius:12px;padding:16px 18px;min-width:280px;text-align:center}
+.box{background:#11151FF0;border:1px solid var(--edge);border-radius:12px;padding:16px 18px;min-width:280px;text-align:center;max-height:calc(100% - 16px);overflow-y:auto;overscroll-behavior:contain}
 .box h2{margin:0 0 4px;font-size:22px;font-weight:900}
 .box p{margin:0 0 10px;color:var(--dim);font-size:12px;font-weight:700}
 .bt{display:flex;align-items:center;justify-content:center;gap:8px;height:42px;border-radius:8px;font-size:15px;font-weight:900;padding:0 16px;background:#FFFFFF14;margin-top:6px;width:100%}
+.fbk{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px}.fbk .bt{height:34px;font-size:12px;margin:0;padding:0 4px}
 .bt.pri{background:var(--a);color:#10162B;box-shadow:0 3px 0 #B4501C}
 .load{flex-direction:column;gap:10px;background:#10162B}
 .load b{font-size:18px;font-weight:900}
@@ -179,6 +180,10 @@ html,body{background:#000;touch-action:none;overscroll-behavior:none}
   <div class="slider">الموسيقى <input type="range" id="mus" min="0" max="1" step="0.05"></div>
   <div class="slider">الرسوم <span style="display:flex;gap:4px"><button class="bt q" data-q="low" style="width:auto;height:30px;margin:0">خفيفة</button><button class="bt q" data-q="high" style="width:auto;height:30px;margin:0">عالية</button></span></div>
   <button class="bt pri" id="resume">كمّل</button>
+  <button class="bt" id="fbopen">في مشكلة؟ خبّرنا</button>
+  <div id="fb" hidden><p style="font-size:12px;margin:6px 0">شو صار؟</p><div class="fbk">
+    <button class="bt" data-k="stuck">علّقت</button><button class="bt" data-k="slow">بطيئة</button><button class="bt" data-k="button">زر ما بيشتغل</button>
+    <button class="bt" data-k="net">انقطع الاتصال</button><button class="bt" data-k="map">غلط بالخريطة</button><button class="bt" data-k="other">شي تاني</button></div></div>
   <button class="bt" id="quit">اطلع للصفحة الرئيسية</button>
 </div></div>
 <div class="ov" id="endov" hidden><div class="end">

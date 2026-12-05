@@ -20,7 +20,8 @@ export async function init() {
       id serial primary key, token_hash text unique not null, code text unique not null,
       name text not null, profile jsonb not null default '{}', created timestamptz default now(), seen timestamptz default now());
     create table if not exists friends (a int not null, b int not null, primary key (a, b));
-    create table if not exists reports (id serial primary key, by_acct int, target_acct int, target_name text, room text, at timestamptz default now());`);
+    create table if not exists reports (id serial primary key, by_acct int, target_acct int, target_name text, room text, at timestamptz default now());
+    create table if not exists feedback (id serial primary key, info jsonb not null, at timestamptz default now());`);
   console.log('accounts: postgres');
 }
 
@@ -52,6 +53,10 @@ export async function saveProfile(id, name, profile) {
 export async function addReport(by, target, name, room) {
   if (db) return db.query('insert into reports (by_acct, target_acct, target_name, room) values ($1,$2,$3,$4)', [by, target, name, room]);
   console.log('report', { by, target, name, room });
+}
+// problem reports from testers (kind of problem and device facts only)
+export async function addFeedback(info) {
+  if (db) return db.query('insert into feedback (info) values ($1)', [info]);
 }
 // erase an account: progress, name, friends. Reports keep no name link to it afterwards.
 export async function deleteAccount(id) {

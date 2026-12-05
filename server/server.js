@@ -73,10 +73,21 @@ const readBody = req => new Promise((ok, bad) => { let b = ''; req.on('data', c 
 const BAD = /(كلب|حمار|زفت|خرا|سكس|fuck|shit|sex|bitch)/i;
 const safeName = n => { const v = clean(n, 14); return BAD.test(v) ? 'لاعب' : v; };
 let topCache = null;
+const FEEDBACK = ['stuck', 'slow', 'button', 'net', 'map', 'other'];
 const hits = new Map();   // simple per-address limit for new accounts
 async function api(req, res, url) {
   const token = (req.headers.authorization || '').replace(/^Bearer /, '');
   if (url.pathname === '/api/ping') return json(res, 200, { ok: 1 });   // lets a dropped game see the server is back
+  // a tester tapped "something is wrong": a fixed problem kind plus device facts, no free text and nothing personal
+  if (url.pathname === '/api/feedback' && req.method === 'POST') {
+    const ip = req.headers['x-forwarded-for']?.split(',').pop().trim() || req.socket.remoteAddress, k = 'fb' + ip, n = (hits.get(k) || 0) + 1; hits.set(k, n);
+    if (n > 20) return json(res, 429, { error: 'slow' });
+    const b = await readBody(req); if (!FEEDBACK.includes(b.kind)) return json(res, 400, { error: 'kind' });
+    const s = (v, n = 40) => String(v ?? '').slice(0, n);
+    const f = { kind: b.kind, map: s(b.map, 12), mode: s(b.mode, 6), fps: Math.round(+b.fps || 0), q: s(b.q, 6), screen: s(b.screen, 20), touch: !!b.touch, online: !!b.online, ua: s(b.ua, 160) };
+    console.log('feedback', JSON.stringify(f)); await acc.addFeedback(f).catch(e => console.error('feedback', e.message));
+    return json(res, 200, { ok: 1 });
+  }
   if (url.pathname === '/api/guest' && req.method === 'POST') {
     const ip = req.headers['x-forwarded-for']?.split(',').pop().trim() || req.socket.remoteAddress, n = (hits.get(ip) || 0) + 1; hits.set(ip, n);
     if (n > 20) return json(res, 429, { error: 'slow' });

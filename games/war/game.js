@@ -1445,6 +1445,12 @@ $('stay').onclick = () => { sfx.ui(); if (isHost) nextMap(); else toast('عم ن
 $('home').onclick = () => { location.href = '../../'; };
 $('quit').onclick = () => { location.href = '../../'; };
 $('resume').onclick = () => setPause(false);
+$('fbopen').onclick = () => { $('fb').hidden = !$('fb').hidden; };
+document.querySelectorAll('#fb [data-k]').forEach(b => b.onclick = () => {
+  const info = { kind: b.dataset.k, map: mapId, mode, fps: lastFps, q: profile.settings?.quality || 'auto', screen: innerWidth + 'x' + innerHeight + '@' + devicePixelRatio, touch, online: !!net, ua: navigator.userAgent };
+  fetch('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(info) }).catch(() => {});
+  $('fb').hidden = true; toast('وصلتنا · شكراً');
+});
 $('pause').onclick = () => setPause(true);
 function setPause(on) {
   paused = on; $('paused').hidden = !on;
@@ -1522,7 +1528,7 @@ function updateGhost() {
   const t = buildTarget(player); if (!t) return;
   ghost.position.set(t.x + 0.5, t.y + 0.5, t.z + 0.5); ghost.visible = true;
 }
-let last = performance.now(), fpsT = 0, frames = 0, quality = 1;
+let last = performance.now(), fpsT = 0, frames = 0, quality = 1, lastFps = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   let dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -1550,7 +1556,7 @@ function frame(now) {
   renderer.render(scene, camera);
   // weak phone: lower the resolution a little
   frames++; fpsT += dt;
-  if (fpsT > 3) { const fps = frames / fpsT; frames = 0; fpsT = 0;
+  if (fpsT > 3) { const fps = frames / fpsT; lastFps = Math.round(fps); frames = 0; fpsT = 0;
     if (fps < 40 && quality > 0.6) { quality -= 0.15; renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75) * quality); resize(); }
     if (fps < 28 && renderer.shadowMap.enabled && quality <= 0.6) { renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); } }
 }
