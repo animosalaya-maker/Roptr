@@ -25,6 +25,7 @@ export async function init() {
     create table if not exists admin_pass (acct int primary key, hash text not null, at timestamptz default now());
     alter table accounts add column if not exists banned_until timestamptz;
     alter table accounts add column if not exists ban_note text;
+    create table if not exists news (id serial primary key, title text not null, body text not null, at timestamptz default now(), active bool not null default true);
     create table if not exists inbox (id serial primary key, acct int not null, title text not null, body text not null, at timestamptz default now(), seen bool not null default false);`);
   console.log('accounts: postgres');
 }
@@ -111,6 +112,27 @@ export async function setBan(acct, until, note) {
   const a = mem.accounts.get(acct); if (a) { a.banned_until = until; a.ban_note = note; }
 }
 export const isBanned = a => !!a?.banned_until && new Date(a.banned_until) > new Date();
+// find players by their code or part of their name (the team's page)
+export async function findPlayers(q) {
+  q = String(q || '').trim().slice(0, 30); if (!q) return [];
+  if (!db) return [...mem.accounts.values()].filter(a => a.code === q.toUpperCase() || a.name.includes(q)).slice(0, 30).map(a => ({ id: a.id, code: a.code, name: a.name, level: a.profile.level || 1, gems: a.profile.gems || 0 }));
+  const r = await db.query(`select a.id, a.code, a.name, (a.profile->>'level')::int as level, (a.profile->>'gems')::int as gems, (a.profile->>'gifts')::int as gifts,
+      coalesce((a.profile->'stats'->>'wins')::int, 0) as wins, coalesce((a.profile->'stats'->>'kills')::int, 0) as kills, a.created, a.seen, a.banned_until, a.ban_note,
+      (select count(*)::int from worlds w where w.owner = a.id) as worlds, (select count(*)::int from reports r where r.target_acct = a.id) as reported,
+      (select count(*)::int from friends f where f.a = a.id) as friends
+    from accounts a where a.code = upper($1) or a.name ilike '%' || $1 || '%' order by (a.code = upper($1)) desc, a.seen desc limit 30`, [q]);
+  return r.rows;
+}
+// one news message for everybody, shown once on the home page
+export async function news() {
+  if (!db) return mem.news || null;
+  return (await db.query('select id, title, body, at from news where active order by id desc limit 1')).rows[0] || null;
+}
+export async function setNews(title, body) {
+  if (!db) { mem.news = title ? { id: (mem.news?.id || 0) + 1, title, body, at: new Date() } : null; return; }
+  await db.query('update news set active=false where active');
+  if (title) await db.query('insert into news (title, body) values ($1,$2)', [String(title).slice(0, 80), String(body).slice(0, 800)]);
+}
 // for the team (admin page): latest problem reports and reported players
 export async function adminLists() {
   if (!db) return { feedback: [], players: [] };

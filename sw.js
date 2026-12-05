@@ -1,7 +1,7 @@
 // Roptr offline cache. Bump VERSION whenever a file in SHELL changes.
 // Shell files are cached at install; everything else is cached the first time it is used
 // (network first for pages so updates arrive quickly, cache first for the big static files).
-const VERSION = 'roptr-v48';
+const VERSION = 'roptr-v49';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './core/brand.css', './core/profile.js', './core/logo.js', './locker/', './locker/index.html', './friends/', './friends/index.html', './core/ui.css',
   './engine/parts.js', './lib/three.module.min.js', './lib/addons/RoundedBoxGeometry.js',
   './icons/icon-192.png', './icons/icon-512.png', './worlds/', './worlds/index.html', './build/', './build/index.html', './core/worldcode.js', './core/report.js',

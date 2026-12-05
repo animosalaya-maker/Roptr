@@ -130,6 +130,7 @@ async function api(req, res, url) {
     const w = await worlds.get(+wm[1]); if (!w || (w.hidden && !isAdmin(me))) return json(res, 404, {});   // the team can still open a closed world to look
     return json(res, 200, { id: w.id, name: w.name, theme: w.theme, data: w.data, hidden: !!w.hidden, saved: me ? await worlds.isSaved(w.id, me.id) : false });
   }
+  if (url.pathname === '/api/news' && req.method === 'GET') return json(res, 200, { news: await acc.news() });
   if (url.pathname === '/api/contest') {
     const wk = worlds.weekOf(), top = await worlds.contest(wk);
     return json(res, 200, { ends: +wk + 7 * 864e5, prizes: worlds.PRIZES, top: top.map(w => ({ id: w.id, name: w.name, by: w.by, plays: w.n })) });
@@ -180,6 +181,17 @@ async function api(req, res, url) {
       await acc.sendInbox(id, until ? 'وقّفنا حسابك عن اللعب أونلاين' : 'رجع حسابك يلعب أونلاين', until ? `حسابك موقوف ${end}، بسبب تبليغات من لاعبين.${msg ? ' ' + msg : ''}` : (msg || 'فيك ترجع تلعب مع الكل. خلّيك محترم مع اللاعبين.'));
       return json(res, 200, { until });
     }
+    if (url.pathname === '/api/admin/players' && req.method === 'GET') return json(res, 200, { players: await acc.findPlayers(url.searchParams.get('q')) });
+    if (url.pathname === '/api/admin/message' && req.method === 'POST') {
+      const b = await readBody(req), text = String(b.text || '').trim(); if (!text || !(+b.acct)) return json(res, 400, {});
+      await acc.sendInbox(+b.acct, 'رسالة من فريق Roptr', text); console.log('admin', me.code, 'message to', +b.acct); return json(res, 200, {});
+    }
+    if (url.pathname === '/api/admin/news' && req.method === 'GET') return json(res, 200, { news: await acc.news() });
+    if (url.pathname === '/api/admin/news' && req.method === 'POST') {
+      const b = await readBody(req), title = String(b.title || '').trim(), body = String(b.body || '').trim();
+      if (!title || !body) return json(res, 400, {}); await acc.setNews(title, body); console.log('admin', me.code, 'news'); return json(res, 200, {});
+    }
+    if (url.pathname === '/api/admin/news' && req.method === 'DELETE') { await acc.setNews(null); return json(res, 200, {}); }
     if (url.pathname === '/api/admin/reply' && req.method === 'POST') {
       const b = await readBody(req), text = String(b.text || '').trim().slice(0, 600), w = await worlds.get(+b.world);
       if (!text || !w || !(+b.acct)) return json(res, 400, {});

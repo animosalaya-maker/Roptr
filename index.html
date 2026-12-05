@@ -123,9 +123,14 @@ if (!demo) sync(me).then(p => {
   inboxShow();
   return api('friends');
 }).then(r => friendsStrip(r.friends.filter(f => f.online))).catch(() => {});
+// news for everybody from the team: shown once per news message on this phone
+async function newsMsgs() {
+  try { const r = await fetch('api/news').then(r => r.json()); const nw = r.news; if (!nw || +localStorage.getItem('roptr.news.seen') >= nw.id) return [];
+    localStorage.setItem('roptr.news.seen', nw.id); return [{ title: '📣 ' + nw.title, body: nw.body }]; } catch (e) { return []; }
+}
 // messages from the Roptr team (an answer to a report, a world that was closed): shown once, then marked as read
 async function inboxShow() {
-  let m; try { m = (await api('inbox')).messages; } catch (e) { return; }
+  let m = await newsMsgs(); try { m = m.concat((await api('inbox')).messages); } catch (e) {}
   if (!m?.length) return;
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const ov = document.createElement('div');

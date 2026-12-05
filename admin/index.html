@@ -121,7 +121,7 @@ const when = t => t ? new Date(t).toLocaleString('ar', { dateStyle: 'medium', ti
 const ago = t => { const m = (Date.now() - new Date(t)) / 60000; return m < 1 ? 'هلّق' : m < 60 ? `من ${Math.round(m)} دقيقة` : m < 1440 ? `من ${Math.round(m / 60)} ساعة` : `من ${Math.round(m / 1440)} يوم`; };
 const n = x => Number(x || 0).toLocaleString('en');
 const SK = 'roptr.admin.session';
-let session = sessionStorage.getItem(SK) || '', data = null, tab = 'reports', filter = 'wait';
+let session = sessionStorage.getItem(SK) || '', data = null, tab = 'reports', filter = 'wait', findQ = '', found = null, newsNow = undefined;
 const toast = t => { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2400); };
 const call = (path, method = 'GET', body) => fetch('/api/admin/' + path, { method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token(), 'X-Admin': session }, body: body ? JSON.stringify(body) : undefined });
 const logo = () => `<span class="brand">${mark({ size: 26 })}<b>Roptr</b></span>`;
@@ -165,7 +165,7 @@ async function refresh() {
   const r = await call('overview').catch(() => null);
   if (!r || r.status === 401) { session = ''; sessionStorage.removeItem(SK); start(); return false; }
   if (!r.ok) { toast('ما قدرنا نجيب المعلومات'); return false; }
-  data = await r.json(); draw(); return true;
+  data = await r.json(); if (tab === 'find' && findQ) return find(findQ).then(() => true); draw(); return true;
 }
 const waiting = w => (w.list || []).some(x => !x.reply);
 function draw() {
@@ -191,10 +191,14 @@ function draw() {
       <button class="tab ${tab === 'closed' ? 'on' : ''}" data-tab="closed">العوالم المسكّرة <i>${closed.length}</i></button>
       <button class="tab ${tab === 'players' ? 'on' : ''}" data-tab="players">تبليغات اللاعبين <i>${data.players.length}</i></button>
       <button class="tab ${tab === 'feedback' ? 'on' : ''}" data-tab="feedback">مشاكل اللعبة <i>${data.feedback.length}</i></button>
+      <button class="tab ${tab === 'find' ? 'on' : ''}" data-tab="find">🔍 دوّر على لاعب</button>
+      <button class="tab ${tab === 'news' ? 'on' : ''}" data-tab="news">📣 إعلان للكل</button>
     </div>
     ${tab === 'reports' ? `<div class="filters"><button class="fl ${filter === 'wait' ? 'on' : ''}" data-f="wait">بلا رد</button><button class="fl ${filter === 'all' ? 'on' : ''}" data-f="all">الكل</button></div>` : ''}
     ${tab === 'reports' || tab === 'closed' ? (shown.map(card).join('') || `<div class="empty">${tab === 'closed' ? 'ما في عوالم مسكّرة.' : filter === 'wait' ? 'كل التبليغات انردّ عليها. 👍' : 'ما حدا بلّغ عن عالم لسّا.'}</div>`) : ''}
     ${tab === 'players' ? `<div class="filters" style="font-size:12.5px;color:var(--dim)">اللاعبين اللي انبلّغ عنهن وقت اللعب. إذا كتار بلّغوا عن حدا، فيك توقّف حسابو عن اللعب أونلاين ونشر العوالم.</div>` + (data.players.map(player).join('') || '<div class="empty">ما حدا بلّغ عن لاعب.</div>') : ''}
+    ${tab === 'find' ? findView() : ''}
+    ${tab === 'news' ? newsView() : ''}
     ${tab === 'feedback' ? (data.feedback.length ? `<table><thead><tr><th>المشكلة</th><th>وين</th><th>الجهاز</th><th>إمتى</th></tr></thead><tbody>${data.feedback.map(f => `<tr><td><b>${esc(KIND[f.info.kind] || f.info.kind)}</b></td><td>${esc(f.info.map)} · ${esc(f.info.mode)}</td><td>${f.info.touch ? 'تلفون' : 'كمبيوتر'} · ${esc(f.info.screen)} · ${f.info.fps} صورة/ثانية</td><td>${when(f.at)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">ما حدا بعت مشكلة.</div>') : ''}
   </div>`;
 }
@@ -206,6 +210,39 @@ function player(p) {
       <div class="sub">بلّغ عنو ${p.people} ${p.people === 1 ? 'لاعب' : 'لاعبين'} · بـ${(p.rooms || []).length} ${(p.rooms || []).length === 1 ? 'غرفة' : 'غرف'} · آخر تبليغ ${ago(p.at)}${p.ban_note && stopped(p.banned_until) ? '<br>رسالتك: ' + esc(p.ban_note) : ''}</div></div>
     ${!p.acct ? '<span class="sub">ضيف بلا حساب</span>' : stopped(p.banned_until) ? `<button class="btn ok" data-unban="${p.acct}">رجّع حسابو</button>` : `<button class="btn warn" data-ban="${p.acct}" data-name="${esc(p.name)}">أوقف حسابو</button>`}
   </div>`;
+}
+function findView() {
+  return `<form id="ff" class="filters" style="gap:8px"><input id="fq" value="${esc(findQ)}" placeholder="اكتب كود اللاعب أو اسمو" style="flex:1;height:40px;border-radius:8px;border:1px solid #FFFFFF2A;background:#0B0E14;color:var(--txt);font:inherit;font-size:14px;padding:0 12px"><button class="btn pri" style="height:40px">دوّر</button></form>
+    ${found === null ? '<div class="empty">اكتب الكود (متل CJDMV9) أو جزء من الاسم.</div>' : found.length ? found.map(p => `<div class="card"><div class="head" style="align-items:flex-start"><div class="info">
+      <div class="title"><b>${esc(p.name)}</b><span class="id">${esc(p.code)}</span>${stopped(p.banned_until) ? `<span class="tag closed">موقوف ${untilText(p.banned_until)}</span>` : ''}</div>
+      <div class="meta">
+        <span>المستوى: <b>${n(p.level || 1)}</b></span><span>الجواهر: <b>${n(p.gems)}</b></span><span>ربح من عوالمو: <b>${n(p.gifts)}</b></span>
+        <span>فاز: <b>${n(p.wins)}</b> مرة</span><span>أصحابو: <b>${n(p.friends)}</b></span><span>عوالمو: <b>${n(p.worlds)}</b></span>
+        <span>انبلّغ عنو: <b>${n(p.reported)}</b> مرة</span><span>عمل حساب: <b>${when(p.created)}</b></span><span>آخر مرة فات: <b>${p.seen ? ago(p.seen) : '—'}</b></span>
+      </div>
+      <div class="acts"><button class="btn pri" data-msg-to="${p.id}" data-name="${esc(p.name)}">✉ ابعتلو رسالة</button>
+        ${stopped(p.banned_until) ? `<button class="btn ok" data-unban="${p.id}">رجّع حسابو</button>` : `<button class="btn warn" data-ban="${p.id}" data-name="${esc(p.name)}">أوقف حسابو</button>`}</div>
+    </div></div></div>`).join('') : '<div class="empty">ما لقينا حدا بهالكود أو الاسم.</div>'}`;
+}
+function newsView() {
+  if (newsNow === undefined) { call('news').then(r => r.json()).then(d => { newsNow = d.news; draw(); }).catch(() => {}); return '<div class="empty">…</div>'; }
+  return `<div class="card" style="padding:16px">
+    ${newsNow ? `<div style="font-size:12.5px;color:var(--dim);margin-bottom:6px">الإعلان اللي ظاهر هلّق (من ${ago(newsNow.at)}):</div><div class="ans" style="margin:0 0 12px"><b>${esc(newsNow.title)}</b><br>${esc(newsNow.body)}</div><button class="btn red" id="nx">شيل الإعلان</button><hr style="border:0;border-top:1px solid var(--edge);margin:16px 0">` : '<div style="font-size:13px;color:var(--dim);margin-bottom:10px">ما في إعلان ظاهر هلّق.</div>'}
+    <div style="font-size:13px;color:var(--dim);margin-bottom:8px">الإعلان بيطلع لكل لاعب مرة وحدة لما يفتح اللعبة. إذا حطّيت إعلان جديد، بيحلّ محل القديم.</div>
+    <label style="font-size:12.5px;font-weight:700">العنوان</label><input id="nt" maxlength="80" placeholder="مثلاً: مسابقة الأسبوع بلّشت!" style="width:100%;box-sizing:border-box;height:40px;border-radius:8px;border:1px solid #FFFFFF2A;background:#0B0E14;color:var(--txt);font:inherit;font-size:14px;padding:0 10px;margin:4px 0 10px">
+    <label style="font-size:12.5px;font-weight:700">الخبر</label><textarea id="nb" maxlength="800" style="height:100px;margin-top:4px" placeholder="شو بدك تقول للاعبين"></textarea>
+    <div class="acts" style="margin-top:10px"><button class="btn pri" id="ns">📣 انشر الإعلان للكل</button></div></div>`;
+}
+function msgDialog(acct, name) {
+  const ov = dialog(`<h2>رسالة لـ«${esc(name)}»</h2><p>بتطلعلو أول ما يفتح اللعبة، باسم «فريق Roptr».</p><textarea id="mt" maxlength="600" style="height:100px"></textarea>
+    <div class="row"><button class="btn pri" id="my">ابعت</button><button class="btn" data-x>رجوع</button></div>`);
+  ov.querySelector('#mt').focus();
+  ov.querySelector('#my').onclick = async () => { const text = ov.querySelector('#mt').value.trim(); if (!text) return; const r = await call('message', 'POST', { acct, text }); ov.remove(); toast(r.ok ? 'انبعتت الرسالة' : 'ما زبط'); };
+}
+async function find(q) {
+  findQ = q; if (!q) { found = null; return draw(); }
+  const r = await call('players?q=' + encodeURIComponent(q)).catch(() => null); found = r?.ok ? (await r.json()).players : []; draw();
+  const i = $('fq'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
 }
 function banDialog(acct, name) {
   const ov = dialog(`<h2>أوقف حساب «${esc(name)}»</h2><p>ما رح يقدر يلعب أونلاين ولا ينشر عوالم للمدة اللي بتختارها. إذا عم يلعب هلّق بيطلع فوراً، وبتوصلو رسالتك.</p>
@@ -264,6 +301,7 @@ function passDialog() {
     if (r.ok) { ov.remove(); toast('تغيّرت كلمة السر'); } else e.textContent = r.status === 401 ? 'كلمة السر الحالية غلط' : 'ما زبط';
   };
 }
+$('app').onsubmit = e => { e.preventDefault(); if (e.target.id === 'ff') find($('fq').value.trim()); };
 $('app').onclick = async e => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.id === 're') { await refresh(); return toast('تحدّثت'); }
@@ -274,6 +312,9 @@ $('app').onclick = async e => {
   if (t.dataset.f) { filter = t.dataset.f; return draw(); }
   if (t.dataset.close) return closeDialog(+t.dataset.close);
   if (t.dataset.ban) return banDialog(+t.dataset.ban, t.dataset.name);
+  if (t.dataset.msgTo) return msgDialog(+t.dataset.msgTo, t.dataset.name);
+  if (t.id === 'ns') { const title = $('nt').value.trim(), body = $('nb').value.trim(); if (!title || !body) return toast('اكتب العنوان والخبر'); if (!confirm('ينشر الإعلان لكل اللاعبين؟')) return; const r = await call('news', 'POST', { title, body }); toast(r.ok ? 'انشر الإعلان' : 'ما زبط'); newsNow = undefined; return draw(); }
+  if (t.id === 'nx') { if (!confirm('تشيل الإعلان؟')) return; await call('news', 'DELETE'); newsNow = undefined; toast('انشال الإعلان'); return draw(); }
   if (t.dataset.unban) { if (!confirm('ترجّع الحساب يلعب أونلاين؟')) return; const r = await call('players/' + t.dataset.unban, 'POST', { days: 0 }); toast(r.ok ? 'رجع الحساب يشتغل' : 'ما زبط'); return refresh(); }
   if (t.dataset.open) { const r = await call('worlds/' + t.dataset.open, 'POST', { hidden: false }); toast(r.ok ? 'رجع العالم يبيّن، ووصل خبر لصاحبو' : 'ما زبط'); return refresh(); }
   if (t.dataset.del) { if (!confirm('أكيد؟ العالم رح ينمسح نهائي وما بيرجع.')) return; const r = await call('worlds/' + t.dataset.del, 'DELETE'); toast(r.ok ? 'انمسح' : 'ما زبط'); return refresh(); }
