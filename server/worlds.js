@@ -148,3 +148,23 @@ export async function payContest(giveGems) {
   for (const [i, w] of top.entries()) await giveGems(w.owner, PRIZES[i]);
   if (top.length) console.log('contest paid', key, top.map(w => w.id));
 }
+
+// ---- for the team (admin page): reported worlds with what people said, and hiding or bringing one back
+export async function reported() {
+  if (db) {
+    const r = await db.query(`select w.id, w.name, w.hidden, w.reports, w.plays, a.name as by, a.code as by_code,
+        coalesce(json_agg(json_build_object('reason', r.reason, 'note', r.note, 'at', r.at) order by r.at desc) filter (where r.world is not null), '[]') as list
+      from worlds w join accounts a on a.id = w.owner left join world_reports r on r.world = w.id
+      where w.reports > 0 or w.hidden group by w.id, a.name, a.code order by w.hidden desc, w.reports desc limit 100`);
+    return r.rows;
+  }
+  return [...mem.worlds.values()].filter(w => w.reports || w.hidden).map(w => ({ id: w.id, name: w.name, hidden: w.hidden, reports: w.reports, plays: w.plays, by: 'لاعب', list: [] }));
+}
+export async function setHidden(id, hidden) {
+  if (db) return db.query('update worlds set hidden=$2, reports = case when $2 then reports else 0 end where id=$1', [id, !!hidden]);
+  const w = mem.worlds.get(id); if (w) { w.hidden = !!hidden; if (!hidden) w.reports = 0; }
+}
+export async function adminRemove(id) {
+  if (db) { for (const t of ['world_plays', 'world_likes', 'world_reports', 'world_saves']) await db.query(`delete from ${t} where world=$1`, [id]); return db.query('delete from worlds where id=$1', [id]); }
+  mem.worlds.delete(id);
+}

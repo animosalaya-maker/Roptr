@@ -65,6 +65,13 @@ export async function giveGems(id, n) {
 export async function addFeedback(info) {
   if (db) return db.query('insert into feedback (info) values ($1)', [info]);
 }
+// for the team (admin page): latest problem reports and reported players
+export async function adminLists() {
+  if (!db) return { feedback: [], players: [] };
+  const f = await db.query('select info, at from feedback order by id desc limit 60');
+  const p = await db.query(`select target_name as name, room, count(*)::int as n, max(at) as at from reports group by target_name, room order by max(at) desc limit 60`);
+  return { feedback: f.rows, players: p.rows };
+}
 // erase an account: progress, name, friends. Reports keep no name link to it afterwards.
 export async function deleteAccount(id) {
   if (db) {

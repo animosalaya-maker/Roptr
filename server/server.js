@@ -15,7 +15,7 @@ import { validName, THEMES } from '../core/worldcode.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = +process.env.PORT || 8080;
-const PUBLIC = ['privacy', 'friends', 'index.html', 'manifest.webmanifest', 'sw.js', 'core', 'engine', 'games', 'worlds', 'build', 'locker', 'lib', 'icons', 'assets'];
+const PUBLIC = ['privacy', 'friends', 'index.html', 'manifest.webmanifest', 'sw.js', 'core', 'engine', 'games', 'worlds', 'build', 'admin', 'locker', 'lib', 'icons', 'assets'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 // the hand-built map ids are read from the game's own map file, so a new map never gets forgotten here
 const MAPS = (/export const MAPS = \{([^}]*)\}/.exec(fs.readFileSync(path.join(ROOT, 'games/war/maps.js'), 'utf8'))?.[1] || 'dock').split(',').map(x => x.trim()).filter(Boolean);
@@ -130,6 +130,16 @@ async function api(req, res, url) {
   }
   const me = await acc.byToken(token);
   if (!me) return json(res, 401, { error: 'login' });
+  // ---- the team's page: only accounts whose code is in the ROPTR_ADMINS setting (set on the server, not in the code)
+  if (url.pathname.startsWith('/api/admin/')) {
+    const admins = String(process.env.ROPTR_ADMINS || '').split(',').map(x => x.trim().toUpperCase()).filter(Boolean);
+    if (!admins.includes(me.code)) return json(res, 403, { error: 'admin' });
+    if (url.pathname === '/api/admin/overview' && req.method === 'GET') return json(res, 200, { worlds: await worlds.reported(), ...(await acc.adminLists()) });
+    const am = /^\/api\/admin\/worlds\/(\d{1,7})$/.exec(url.pathname);
+    if (am && req.method === 'POST') { const b = await readBody(req); await worlds.setHidden(+am[1], b.hidden); console.log('admin', me.code, b.hidden ? 'hid' : 'showed', am[1]); return json(res, 200, {}); }
+    if (am && req.method === 'DELETE') { await worlds.adminRemove(+am[1]); console.log('admin', me.code, 'deleted', am[1]); return json(res, 200, {}); }
+    return json(res, 404, {});
+  }
   // ---- worlds (signed in)
   if (url.pathname === '/api/worlds' && req.method === 'POST') {
     const b = await readBody(req, 800000);

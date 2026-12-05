@@ -10,6 +10,7 @@ COPY engine engine
 COPY games games
 COPY worlds worlds
 COPY build build
+COPY admin admin
 COPY locker locker
 COPY friends friends
 COPY privacy privacy
