@@ -111,7 +111,7 @@ document.getElementById('online').textContent = fmt(demo ? 1284 : 0);
 
 // friends who are online (will come from the server; demo list for the mockup)
 const friends = demo ? [['سامر', 'بالحرب · الرصيف 9'], ['جود', 'بسباق العقبات'], ['ليث', 'بالقائمة']] : [];
-const MAPN = { dock: 'الرصيف 9', towers: 'مدينة الأبراج', valley: 'وادي الحصن', resort: 'منتجع اللؤلؤ', refinery: 'المصفاة', airfield: 'المطار', souk: 'السوق القديم', station: 'المحطة', farm: 'المزرعة', site: 'ورشة البناء' };
+const MAPN = { dock: 'الرصيف 9', towers: 'مدينة الأبراج', valley: 'وادي الحصن', resort: 'منتجع اللؤلؤ', refinery: 'المصفاة', airfield: 'المطار', souk: 'السوق القديم', station: 'المحطة', farm: 'المزرعة', site: 'ورشة البناء', quarry: 'المقلع', stadium: 'الملعب' };
 function friendsStrip(list) {
   document.getElementById('friends').innerHTML = list.slice(0, 3).map(f => `
   <div class="fr p"><div class="av"><svg width="16" height="16"><rect x="3" y="2" width="10" height="6" fill="#C99472"/><rect x="2" y="1" width="12" height="3" fill="#2B2E28"/><rect x="3" y="4" width="10" height="2" fill="#151515"/><rect x="3" y="9" width="10" height="7" fill="#3B3F36"/></svg></div>

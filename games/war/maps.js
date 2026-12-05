@@ -586,7 +586,86 @@ function site() {
   return { w, name: 'ورشة البناء', id: 'site', sky: 'dusk', spawns: spawns(w, [[46, 4], [50, 7], [55, 4], [60, 7], [65, 4], [48, 10], [63, 10]]) };
 }
 
-export const MAPS = { dock, towers, valley, resort, refinery, airfield, souk, station, farm, site };
+// ------------------------------------------------------------------ map 11: The Quarry (a rock bowl with terraces around a crusher)
+function quarry() {
+  const w = new VoxelWorld(112, 44, 112), R = rng(31);
+  ground(w, B.DIRT);
+  const one = new Build(w);
+  // terraced rock ring around the middle, with four flat cuts leading in
+  for (let z = 0; z < 112; z++) for (let x = 0; x < 112; x++) {
+    const d = Math.hypot(x - 55.5, z - 55.5);
+    if (d < 15 || d > 40) continue;
+    if (Math.abs(x - 55.5) < 3.6 || Math.abs(z - 55.5) < 3.6) continue;            // the cuts
+    const h = Math.max(0, Math.min(Math.floor((d - 15) / 2.6) + 1, 7, Math.floor((40 - d) / 1.6)));
+    for (let y = 0; y < h; y++) w.data[w.idx(x, G + y, z)] = y === h - 1 ? B.CONC : B.CONC2;
+  }
+  // the crusher in the bowl (the objective): a steel hopper on legs with a belt going up the terraces
+  one.box(44, 3, 44, 67, 3, 67, B.CONC);
+  for (const [x, z] of [[51, 51], [60, 51], [51, 60], [60, 60]]) one.box(x, G, z, x, G + 5, z, B.STEEL);
+  one.walls(51, G + 6, 51, 60, G + 8, 60, B.YELLOW); one.box(52, G + 6, 52, 59, G + 6, 59, B.STEEL);
+  one.box(54, G, 54, 57, G + 1, 57, B.DARK);
+  for (const [x, z, h] of [[47, 48, 2], [64, 63, 2], [47, 63, 1], [64, 48, 1]]) one.box(x, G, z, x + 1, G + h - 1, z + 1, B.CONC2);
+  for (const m of [false, true]) {
+    const b = new Build(w, m);
+    b.box(40, 3, 1, 71, 3, 12, B.CONC2); b.walls(40, G, 1, 71, G + 1, 12, B.CONC); b.box(50, G, 12, 61, G + 1, 12, B.AIR);
+    b.beacon(42, 3); b.beacon(69, 3);
+    // conveyor belt from the crusher up and out over the rim
+    for (let i = 0; i < 26; i++) { const z = 50 - i, y = G + 6 + Math.floor(i / 3); b.box(55, y, z, 56, y, z, B.DARK); if (i % 5 === 0) b.box(55, G, z, 55, y - 1, z, B.STEEL); }
+    // dump trucks and an excavator on the terraces
+    for (const [x, z] of [[16, 18], [86, 14]]) { b.box(x, G, z, x + 6, G + 1, z + 3, B.YELLOW); b.box(x, G + 2, z, x + 4, G + 3, z + 3, B.YELLOW); b.box(x + 5, G + 2, z, x + 6, G + 3, z + 3, B.GLASS); for (const dx of [1, 5]) for (const dz of [-1, 4]) b.box(x + dx, G, z + dz, x + dx, G + 1, z + dz, B.DARK); }
+    b.box(20, G + 2, 44, 23, G + 4, 47, B.YELLOW); b.box(21, G + 5, 45, 22, G + 5, 46, B.GLASS); for (let k = 0; k < 6; k++) b.setRaw(24 + k, G + 5 - (k >> 1), 45, B.YELLOW);
+    // site cabins and rock piles outside the rim
+    b.walls(8, G, 8, 18, G + 3, 14, B.WHITE); b.box(8, G + 4, 8, 18, G + 4, 14, B.DARK); b.box(12, G, 14, 13, G + 2, 14, B.AIR); b.box(9, G + 1, 8, 11, G + 2, 8, B.GLASS);
+    b.walls(92, G, 6, 102, G + 3, 12, B.TEAL); b.box(92, G + 4, 6, 102, G + 4, 12, B.DARK); b.box(96, G, 12, 97, G + 2, 12, B.AIR);
+    for (let i = 0; i < 6; i++) { const x = 6 + Math.floor(R() * 100), z = 14 + Math.floor(R() * 10), r = 1 + Math.floor(R() * 2); for (let k = 0; k <= r; k++) b.cyl(x, z, r - k, G + k, G + k, B.CONC2); }
+    b.sandbags(46, 18, 5, true); b.sandbags(61, 18, 5, true);
+    for (const [x, z] of [[4, 30], [106, 40], [30, 4]]) b.lamp(x, z);
+  }
+  return { w, name: 'المقلع', id: 'quarry', sky: 'morning', spawns: spawns(w, [[46, 4], [50, 7], [55, 4], [60, 7], [65, 4], [48, 10], [63, 10]]) };
+}
+
+// ------------------------------------------------------------------ map 12: The Stadium (a pitch in the middle, stands all round)
+function stadium() {
+  const w = new VoxelWorld(112, 44, 112);
+  ground(w, B.CONC2);
+  const one = new Build(w);
+  // the pitch (the objective is the centre circle), with white lines
+  one.box(30, 3, 36, 81, 3, 75, B.GRASS);
+  one.box(30, 3, 36, 81, 3, 36, B.LINE); one.box(30, 3, 75, 81, 3, 75, B.LINE); one.box(30, 3, 36, 30, 3, 75, B.LINE); one.box(81, 3, 36, 81, 3, 75, B.LINE);
+  one.box(55, 3, 36, 56, 3, 75, B.LINE);
+  for (let a = 0; a < 64; a++) { const x = Math.round(55.5 + Math.cos(a / 64 * 6.283) * 7), z = Math.round(55.5 + Math.sin(a / 64 * 6.283) * 7); one.setRaw(x, 3, z, B.LINE); }
+  // stands: stepped seating on all four sides, with tunnels through them
+  // each row is two blocks deep and one block higher than the row in front of it
+  const stand = (x0, z0, x1, z1, dx, dz) => {
+    for (let k = 0; k < 7; k++) {
+      const ax = x0 + dx * k * 2, bx = x1 + dx * k * 2 + dx, az = z0 + dz * k * 2, bz = z1 + dz * k * 2 + dz;
+      one.box(Math.min(ax, bx), G, Math.min(az, bz), Math.max(ax, bx), G + k, Math.max(az, bz), k % 2 ? B.TEAL : B.CONC);
+    }
+  };
+  stand(26, 32, 85, 33, 0, -1); stand(26, 78, 85, 79, 0, 1);
+  stand(26, 34, 27, 77, -1, 0); stand(84, 34, 85, 77, 1, 0);
+  one.walls(10, G, 16, 101, G + 9, 95, B.CONC); one.box(11, G + 9, 17, 100, G + 9, 94, B.AIR);
+  for (const [x0, z0, x1, z1] of [[50, 10, 61, 33], [50, 78, 61, 101], [6, 52, 27, 59], [84, 52, 105, 59]]) one.box(x0, G, z0, x1, G + 3, z1, B.AIR);   // tunnels
+  for (const [x0, z0, x1, z1] of [[50, 16, 61, 33], [50, 78, 61, 95], [10, 52, 27, 59], [84, 52, 101, 59]]) { one.box(x0, G + 4, z0, x1, G + 4, z1, B.CONC2); }
+  // floodlight towers in the corners
+  for (const [x, z] of [[12, 18], [99, 18], [12, 93], [99, 93]]) { one.box(x, G, z, x, G + 16, z, B.STEEL); one.box(x - 2, G + 17, z, x + 2, G + 18, z, B.YELLOW); }
+  // goals at both ends and benches on the touchline (cover on the pitch)
+  for (const x of [30, 80]) { one.box(x, G, 52, x + 1, G, 59, B.WHITE); one.box(x, G + 1, 52, x + 1, G + 2, 52, B.WHITE); one.box(x, G + 1, 59, x + 1, G + 2, 59, B.WHITE); one.box(x, G + 3, 52, x + 1, G + 3, 59, B.WHITE); }
+  for (const [x, z] of [[40, 40], [68, 70], [44, 66], [64, 44]]) one.box(x, G, z, x + 2, G + 1, z + 1, B.CRATE);
+  for (const m of [false, true]) {
+    const b = new Build(w, m);
+    b.box(40, 3, 1, 71, 3, 9, B.TILE); b.beacon(42, 3); b.beacon(69, 3);
+    b.box(36, G, 0, 38, G + 2, 9, B.CONC); b.box(73, G, 0, 75, G + 2, 9, B.CONC);
+    // ticket booths and a bus outside the stadium wall
+    for (const x of [22, 30, 80, 88]) { b.walls(x, G, 11, x + 3, G + 3, 13, B.WHITE); b.box(x, G + 4, 11, x + 3, G + 4, 13, B.TEAL); b.box(x + 1, G + 1, 13, x + 2, G + 2, 13, B.GLASS); }
+    b.box(2, G, 20, 4, G + 3, 34, B.WHITE); for (let z = 21; z < 34; z += 3) b.box(2, G + 2, z, 4, G + 2, z + 1, B.GLASS);
+    b.sandbags(44, 14, 4, true); b.sandbags(64, 14, 4, true);
+    for (const [x, z] of [[4, 4], [106, 6], [18, 4], [94, 4]]) b.tree(x, z, 5);
+  }
+  return { w, name: 'الملعب', id: 'stadium', sky: 'dusk', spawns: spawns(w, [[46, 3], [50, 6], [55, 3], [60, 6], [65, 3], [48, 8], [63, 8]]) };
+}
+
+export const MAPS = { dock, towers, valley, resort, refinery, airfield, souk, station, farm, site, quarry, stadium };
 
 // ------------------------------------------------------------------ generated maps: many more battlefields from one recipe
 // Every number gives a different (but always fair, mirrored) map in one of four themes.
@@ -675,6 +754,8 @@ export const MAP_LIST = [
   { id: 'station', name: 'المحطة', desc: 'قطارات · رصيف · برج ساعة' },
   { id: 'farm', name: 'المزرعة', desc: 'حظيرة · صوامع · حقول قمح' },
   { id: 'site', name: 'ورشة البناء', desc: 'برج عالهيكل · رافعة · سقالات' },
+  { id: 'quarry', name: 'المقلع', desc: 'حفرة صخر · مدرّجات · كسّارة' },
+  { id: 'stadium', name: 'الملعب', desc: 'ملعب · مدرّجات · أنفاق' },
 ];
 for (let i = 0; i < GEN_COUNT; i++) { const g = genInfo(i); MAP_LIST.push({ id: g.id, name: g.name, desc: g.desc, gen: true, theme: g.theme }); }
 export { G };

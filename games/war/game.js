@@ -25,8 +25,8 @@ const SKINS = ['#C99472', '#A8775A', '#D9A882', '#B88462', '#8C5E44', '#E0B794']
 const SUITS = [['#55604A', '#34402F'], ['#4A4F57', '#2E3238'], ['#6B5E48', '#3E3629'], ['#3F4A52', '#283036'], ['#5A5148', '#3A342E']];
 const CHAT = ['يلا عالنقطة!', 'غطّوني', 'في واحد فوق', 'ابنوا حيط هون', 'انتبهوا ورا', 'تمام', 'شكراً', 'لعبة حلوة'];
 const GENBG = { city: 'linear-gradient(160deg,#6FA8DC,#B9B4AA 60%,#46484E)', industry: 'linear-gradient(160deg,#3B4A6B,#B4532F 60%,#2B2E33)', desert: 'linear-gradient(160deg,#7FB0D8,#E6CFA0 55%,#B07A44)', winter: 'linear-gradient(160deg,#9CC3E6,#F2F2EE 55%,#6E747E)' };
-const ZONE_NAME = { dock: 'المستودع', towers: 'الساحة', valley: 'الجسر', resort: 'المسبح', refinery: 'المضخّات', airfield: 'برج المراقبة', souk: 'القاعة', station: 'الرصيف', farm: 'الحظيرة', site: 'البرج' };
-const THUMB = { dock: 'war-dock.png', towers: 'war-towers.png', valley: 'war-valley.png', resort: 'war-resort.png', refinery: 'war-refinery.png', airfield: 'war-airfield.png', souk: 'war-souk.png', station: 'war-station.png', farm: 'war-farm.png', site: 'war-site.png' };
+const ZONE_NAME = { dock: 'المستودع', towers: 'الساحة', valley: 'الجسر', resort: 'المسبح', refinery: 'المضخّات', airfield: 'برج المراقبة', souk: 'القاعة', station: 'الرصيف', farm: 'الحظيرة', site: 'البرج', quarry: 'الكسّارة', stadium: 'دائرة النص' };
+const THUMB = { dock: 'war-dock.png', towers: 'war-towers.png', valley: 'war-valley.png', resort: 'war-resort.png', refinery: 'war-refinery.png', airfield: 'war-airfield.png', souk: 'war-souk.png', station: 'war-station.png', farm: 'war-farm.png', site: 'war-site.png', quarry: 'war-quarry.png', stadium: 'war-stadium.png' };
 
 
 // ------------------------------------------------------------------ renderer, scene, camera
@@ -76,7 +76,7 @@ function setSky(kind, map) {
   fill.position.set(-s.dir[0], 20, -s.dir[2]);
   // ground / sea outside the play area so the world does not end in the void
   drop(outside);
-  const sea = map.id === 'dock' || map.id === 'resort', col = sea ? '#2F6F8F' : map.theme === 'winter' ? '#D8DAD6' : map.theme === 'desert' || map.id === 'souk' ? '#D2B485' : map.id === 'site' ? '#7A6048' : map.id === 'towers' || map.id === 'refinery' || map.theme ? '#77736B' : '#5E8A48';
+  const sea = map.id === 'dock' || map.id === 'resort', col = sea ? '#2F6F8F' : map.theme === 'winter' ? '#D8DAD6' : map.theme === 'desert' || map.id === 'souk' ? '#D2B485' : map.id === 'site' || map.id === 'quarry' ? '#7A6048' : map.id === 'towers' || map.id === 'refinery' || map.id === 'stadium' || map.theme ? '#77736B' : '#5E8A48';
   outside = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.MeshStandardMaterial({ color: col, roughness: sea ? 0.3 : 0.95 }));
   outside.rotation.x = -Math.PI / 2; outside.position.set(map.w.sx / 2, sea ? 2.9 : 3.92, map.w.sz / 2); outside.receiveShadow = true;
   scene.add(outside);
@@ -837,7 +837,7 @@ function drawMapImage() {
 function drawMinimap() {
   if (!mapImg) return;
   const S = mapCv.width, k = S / world.sx;
-  mctx.save(); mctx.fillStyle = map.id === 'dock' ? '#2F6F8F' : map.id === 'towers' ? '#5E5B55' : map.id === 'souk' ? '#B59A6E' : map.id === 'site' ? '#6E5640' : '#4A6E3A'; mctx.fillRect(0, 0, S, S);
+  mctx.save(); mctx.fillStyle = map.id === 'dock' ? '#2F6F8F' : map.id === 'towers' ? '#5E5B55' : map.id === 'souk' ? '#B59A6E' : map.id === 'site' || map.id === 'quarry' ? '#6E5640' : map.id === 'stadium' ? '#5E5B55' : '#4A6E3A'; mctx.fillRect(0, 0, S, S);
   // the map turns with the player, "forward" is up
   mctx.translate(S / 2, S / 2); mctx.rotate(player ? player.yaw - Math.PI : 0); mctx.scale(1.6, 1.6);
   const px = player ? player.pos.x : world.sx / 2, pz = player ? player.pos.z : world.sz / 2;
@@ -954,7 +954,7 @@ function placeCores() {
     // offsets flip with the side of the map, so both teams get the same spot on a mirrored map
     const dir = Math.sign(world.sz / 2 - cz0) || 1; let best = null;
     for (const [ox, oz] of [[9, 7], [-9, 7], [12, 3], [-12, 3], [7, 11], [-7, 11], [0, 9]]) {
-      const x = cx + ox * dir, z = Math.round(cz0 + oz * dir), yy = findStand(x, z); let cost = Math.abs(yy - findStand(cx, Math.round(cz0))) * 6;
+      const x = cx + ox * dir, z = Math.round(cz0 + oz * dir), yy = findStand(x, z); let cost = Math.abs(yy - findStand(cx, Math.round(cz0))) * 6 + (ox === 0 ? 12 : 0);   // straight out of the gate is the enemy's road in
       for (let y2 = yy; y2 < yy + 5; y2++) for (let z2 = z - 2; z2 <= z + 2; z2++) for (let x2 = x - 2; x2 <= x + 2; x2++) if (world.blocks(x2, y2, z2)) cost++;
       for (let z2 = z - 2; z2 <= z + 2; z2++) for (let x2 = x - 2; x2 <= x + 2; x2++) if (world.get(x2, yy - 1, z2) === B.ASPHALT) cost += 2;   // keep off roads
       if (!best || cost < best.cost) best = { x, z, cost };
