@@ -467,7 +467,7 @@ function station() {
   one.box(36, 3, 54, 75, G, 57, B.TILE);
   for (const x of [38, 47, 56, 64, 73]) for (const z of [54, 57]) one.box(x, G + 1, z, x, G + 7, z, B.STEEL);
   one.box(34, G + 8, 51, 77, G + 8, 60, B.ROOF); one.box(34, G + 9, 55, 77, G + 9, 56, B.ROOF);
-  one.box(52, G + 1, 55, 59, G + 3, 56, B.WHITE); one.box(54, G + 1, 55, 57, G + 2, 56, B.GLASS);      // kiosk
+  for (const x of [46, 62]) { one.box(x, G + 1, 55, x + 3, G + 3, 56, B.WHITE); one.box(x + 1, G + 1, 55, x + 2, G + 2, 56, B.GLASS); }   // two kiosks, the middle stays open
   for (const x of [42, 69]) one.box(x, G + 1, 55, x + 1, G + 1, 56, B.WOOD);                       // benches
   // trains: a passenger train on one side, a freight train on the other (mirror keeps it fair)
   const wagon = (b, x, z, len, col, win) => {
