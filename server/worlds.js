@@ -154,10 +154,10 @@ export async function payContest(giveGems) {
 // ---- for the team (admin page): reported worlds with what people said, and hiding or bringing one back
 export async function reported() {
   if (db) {
-    const r = await db.query(`select w.id, w.name, w.hidden, w.reports, w.plays, w.likes, w.created, w.updated, a.name as by, a.code as by_code,
+    const r = await db.query(`select w.id, w.owner, w.name, w.hidden, w.reports, w.plays, w.likes, w.created, w.updated, a.name as by, a.code as by_code, a.banned_until as by_banned,
         coalesce(json_agg(json_build_object('acct', r.acct, 'who', ra.name, 'code', ra.code, 'reason', r.reason, 'note', r.note, 'at', r.at, 'reply', r.reply, 'replied', r.replied_at) order by r.at desc) filter (where r.world is not null), '[]') as list
       from worlds w join accounts a on a.id = w.owner left join world_reports r on r.world = w.id left join accounts ra on ra.id = r.acct
-      group by w.id, a.name, a.code having count(r.world) > 0 or w.hidden
+      group by w.id, a.name, a.code, a.banned_until having count(r.world) > 0 or w.hidden
       order by w.hidden desc, bool_or(r.reply is null and r.world is not null) desc, max(r.at) desc nulls last limit 100`);
     return r.rows;
   }

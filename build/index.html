@@ -239,7 +239,7 @@ async function publish(kind) {
     return worldId;
   } catch (e) {
     const err = e.body?.error || e.error;
-    toast(err === 'empty' ? 'ابني شي أول (أكتر من 30 مكعّب)' : err === 'full' ? 'عندك 6 عوالم · امسح واحد لتنشر جديد' : 'ما قدرنا ننشر · جرّب كمان شوي');
+    toast(err === 'empty' ? 'ابني شي أول (أكتر من 30 مكعّب)' : err === 'full' ? 'عندك 6 عوالم · امسح واحد لتنشر جديد' : err === 'banned' ? 'حسابك موقوف هلّق · ما فيك تنشر عوالم' : 'ما قدرنا ننشر · جرّب كمان شوي');
     return null;
   } finally { $('pub').disabled = false; }
 }

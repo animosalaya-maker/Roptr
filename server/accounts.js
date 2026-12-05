@@ -23,6 +23,8 @@ export async function init() {
     create table if not exists reports (id serial primary key, by_acct int, target_acct int, target_name text, room text, at timestamptz default now());
     create table if not exists feedback (id serial primary key, info jsonb not null, at timestamptz default now());
     create table if not exists admin_pass (acct int primary key, hash text not null, at timestamptz default now());
+    alter table accounts add column if not exists banned_until timestamptz;
+    alter table accounts add column if not exists ban_note text;
     create table if not exists inbox (id serial primary key, acct int not null, title text not null, body text not null, at timestamptz default now(), seen bool not null default false);`);
   console.log('accounts: postgres');
 }
@@ -38,7 +40,7 @@ export async function createGuest(name, profile) {
 }
 export async function byToken(token) {
   if (!token) return null;
-  if (db) { const r = await db.query('update accounts set seen = now() where token_hash = $1 returning id, code, name, profile', [hash(token)]); return r.rows[0] || null; }
+  if (db) { const r = await db.query('update accounts set seen = now() where token_hash = $1 returning id, code, name, profile, banned_until', [hash(token)]); return r.rows[0] || null; }
   for (const a of mem.accounts.values()) if (a.th === hash(token)) return a;
   return null;
 }
@@ -103,11 +105,20 @@ export async function counts() {
     count(*) filter (where seen > now() - interval '7 days')::int as week, count(*) filter (where created > now() - interval '1 day')::int as "newToday" from accounts`);
   return r.rows[0];
 }
+// the team can stop an account from playing online and publishing worlds until a date (null = allowed again)
+export async function setBan(acct, until, note) {
+  if (db) return db.query('update accounts set banned_until=$2, ban_note=$3 where id=$1', [acct, until, note || null]);
+  const a = mem.accounts.get(acct); if (a) { a.banned_until = until; a.ban_note = note; }
+}
+export const isBanned = a => !!a?.banned_until && new Date(a.banned_until) > new Date();
 // for the team (admin page): latest problem reports and reported players
 export async function adminLists() {
   if (!db) return { feedback: [], players: [] };
   const f = await db.query('select info, at from feedback order by id desc limit 60');
-  const p = await db.query(`select target_name as name, room, count(*)::int as n, max(at) as at from reports group by target_name, room order by max(at) desc limit 60`);
+  const p = await db.query(`select r.target_acct as acct, coalesce(a.name, r.target_name) as name, a.code, a.banned_until, a.ban_note,
+      count(*)::int as n, count(distinct coalesce(r.by_acct::text, r.id::text))::int as people, array_agg(distinct r.room) as rooms, max(r.at) as at
+      from reports r left join accounts a on a.id = r.target_acct
+      group by r.target_acct, coalesce(a.name, r.target_name), a.code, a.banned_until, a.ban_note order by max(r.at) desc limit 80`);
   return { feedback: f.rows, players: p.rows };
 }
 // erase an account: progress, name, friends. Reports keep no name link to it afterwards.

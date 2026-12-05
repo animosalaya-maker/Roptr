@@ -169,6 +169,17 @@ async function api(req, res, url) {
       await acc.sendInbox(w.owner, b.hidden ? `سكّرنا عالمك «${w.name}»` : `رجّعنا عالمك «${w.name}»`, msg || (b.hidden ? 'انبلّغ عنه وشفناه، وسكّرناه. فيك تعدّلو من «عوالمي» وتبعتلنا.' : 'رجع يبيّن بقائمة العوالم.'));
       return json(res, 200, {});
     }
+    const pm = /^\/api\/admin\/players\/(\d{1,9})$/.exec(url.pathname);
+    if (pm && req.method === 'POST') {
+      const b = await readBody(req), id = +pm[1], days = [0, 1, 3, 7, 30, 3650].includes(+b.days) ? +b.days : 0, msg = String(b.message || '').trim().slice(0, 600);
+      if (id === me.id) return json(res, 400, {});
+      const until = days ? new Date(Date.now() + days * 864e5) : null;
+      await acc.setBan(id, until, msg); console.log('admin', me.code, days ? 'stopped' : 'allowed', id, days);
+      if (until) { const q = online.get(id); if (q) { send(q.ws, { t: 'banned', until }); setTimeout(() => q.ws.close(), 300); } }
+      const end = until && days < 3650 ? 'لحد ' + until.toLocaleDateString('ar', { dateStyle: 'long' }) : 'لوقت مفتوح';
+      await acc.sendInbox(id, until ? 'وقّفنا حسابك عن اللعب أونلاين' : 'رجع حسابك يلعب أونلاين', until ? `حسابك موقوف ${end}، بسبب تبليغات من لاعبين.${msg ? ' ' + msg : ''}` : (msg || 'فيك ترجع تلعب مع الكل. خلّيك محترم مع اللاعبين.'));
+      return json(res, 200, { until });
+    }
     if (url.pathname === '/api/admin/reply' && req.method === 'POST') {
       const b = await readBody(req), text = String(b.text || '').trim().slice(0, 600), w = await worlds.get(+b.world);
       if (!text || !w || !(+b.acct)) return json(res, 400, {});
@@ -183,6 +194,7 @@ async function api(req, res, url) {
   if (url.pathname === '/api/inbox' && req.method === 'GET') return json(res, 200, { messages: await acc.inbox(me.id) });
   if (url.pathname === '/api/inbox/seen' && req.method === 'POST') { await acc.inboxSeen(me.id); return json(res, 200, {}); }
   // ---- worlds (signed in)
+  if (url.pathname === '/api/worlds' && req.method === 'POST' && acc.isBanned(me)) return json(res, 403, { error: 'banned', until: me.banned_until });
   if (url.pathname === '/api/worlds' && req.method === 'POST') {
     const b = await readBody(req, 800000);
     if (!validName(b.name) || !THEMES[b.theme]) return json(res, 400, { error: 'name' });
@@ -275,7 +287,10 @@ wss.on('connection', (ws, req) => {
     let m; try { m = JSON.parse(raw); } catch (e) { return; }
     if (!m || typeof m.t !== 'string') return;
     if (m.t === 'hello' && !p.room) {
-      if (m.token) acc.byToken(String(m.token)).then(a => { if (a) { p.acct = a.id; online.set(a.id, p); } }).catch(() => {});
+      if (m.token) acc.byToken(String(m.token)).then(a => {
+        if (acc.isBanned(a)) { send(ws, { t: 'banned', until: a.banned_until }); return setTimeout(() => ws.close(), 300); }   // stopped by the team
+        if (a) { p.acct = a.id; online.set(a.id, p); }
+      }).catch(() => {});
       const wid = /^u\d{1,7}$/.test(m.world) ? m.world : null;
       const mid = !wid && (MAPS.includes(m.map) || /^g\d{1,3}$/.test(m.map)) ? m.map : null, mmode = m.mode === 'core' || m.mode === 'tdm' ? m.mode : 'zone';
       let r = m.create ? makeRoom(true) : m.room ? pickRoom(m.room) : wid ? worldRoom(wid) : mid ? mapRoom(mid, mmode) : pickRoom(null);

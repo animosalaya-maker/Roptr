@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="../core/ui.css">
 <style>
 html,body{overflow:auto;height:auto;min-height:100%;-webkit-user-select:text;user-select:text}
-body{background:#0D1220}
+html,body{background:#0D1220}
 .wrap{max-width:1120px;margin:0 auto;padding:0 14px 48px}
 /* header */
 header{position:sticky;top:0;z-index:5;background:#0D1220F2;backdrop-filter:blur(6px);border-bottom:1px solid var(--edge)}
@@ -71,6 +71,12 @@ header .grow{flex:1}
 textarea,input[type=password]{width:100%;box-sizing:border-box;border-radius:8px;border:1px solid #FFFFFF2A;background:#0B0E14;color:var(--txt);font:inherit;font-size:14px;padding:8px 10px}
 textarea{height:64px;resize:vertical}
 textarea:focus,input:focus{outline:2px solid #FF7A3399;border-color:transparent}
+/* players */
+.pl{display:flex;gap:12px;align-items:center;padding:12px 14px;background:#141925;border:1px solid var(--edge);border-radius:12px;margin-bottom:8px;flex-wrap:wrap}
+.pl .who{flex:1;min-width:200px}.pl .who b{font-size:15px}
+.pl .sub{font-size:12.5px;color:var(--dim);margin-top:3px;line-height:1.7}
+.big{font-family:"Cairo";font-weight:900;font-size:22px;color:#FF9A5C;min-width:44px;text-align:center;line-height:1}.big small{display:block;font-size:10.5px;color:var(--dim);font-family:inherit}
+select{height:38px;border-radius:8px;border:1px solid #FFFFFF2A;background:#0B0E14;color:var(--txt);font:inherit;font-size:14px;padding:0 8px;width:100%}
 /* tables */
 table{width:100%;border-collapse:collapse;font-size:13px;background:#141925;border:1px solid var(--edge);border-radius:12px;overflow:hidden}
 th{text-align:right;font-size:12px;color:var(--dim);font-weight:900;background:#FFFFFF08;padding:10px}
@@ -188,9 +194,25 @@ function draw() {
     </div>
     ${tab === 'reports' ? `<div class="filters"><button class="fl ${filter === 'wait' ? 'on' : ''}" data-f="wait">بلا رد</button><button class="fl ${filter === 'all' ? 'on' : ''}" data-f="all">الكل</button></div>` : ''}
     ${tab === 'reports' || tab === 'closed' ? (shown.map(card).join('') || `<div class="empty">${tab === 'closed' ? 'ما في عوالم مسكّرة.' : filter === 'wait' ? 'كل التبليغات انردّ عليها. 👍' : 'ما حدا بلّغ عن عالم لسّا.'}</div>`) : ''}
-    ${tab === 'players' ? (data.players.length ? `<table><thead><tr><th>اللاعب</th><th>كم تبليغ</th><th>الغرفة</th><th>آخر تبليغ</th></tr></thead><tbody>${data.players.map(p => `<tr><td><b>${esc(p.name)}</b></td><td>${p.n}</td><td>${esc(p.room)}</td><td>${when(p.at)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">ما حدا بلّغ عن لاعب.</div>') : ''}
+    ${tab === 'players' ? `<div class="filters" style="font-size:12.5px;color:var(--dim)">اللاعبين اللي انبلّغ عنهن وقت اللعب. إذا كتار بلّغوا عن حدا، فيك توقّف حسابو عن اللعب أونلاين ونشر العوالم.</div>` + (data.players.map(player).join('') || '<div class="empty">ما حدا بلّغ عن لاعب.</div>') : ''}
     ${tab === 'feedback' ? (data.feedback.length ? `<table><thead><tr><th>المشكلة</th><th>وين</th><th>الجهاز</th><th>إمتى</th></tr></thead><tbody>${data.feedback.map(f => `<tr><td><b>${esc(KIND[f.info.kind] || f.info.kind)}</b></td><td>${esc(f.info.map)} · ${esc(f.info.mode)}</td><td>${f.info.touch ? 'تلفون' : 'كمبيوتر'} · ${esc(f.info.screen)} · ${f.info.fps} صورة/ثانية</td><td>${when(f.at)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">ما حدا بعت مشكلة.</div>') : ''}
   </div>`;
+}
+const stopped = t => t && new Date(t) > new Date();
+const untilText = t => new Date(t).getFullYear() > new Date().getFullYear() + 5 ? 'لوقت مفتوح' : 'لحد ' + when(t);
+function player(p) {
+  return `<div class="pl"><div class="big">${p.n}<small>تبليغ</small></div>
+    <div class="who"><b>${esc(p.name)}</b> ${p.code ? `<span class="id" style="color:var(--dim);font-size:12px">· ${esc(p.code)}</span>` : ''} ${stopped(p.banned_until) ? `<span class="tag closed">موقوف ${untilText(p.banned_until)}</span>` : ''}
+      <div class="sub">بلّغ عنو ${p.people} ${p.people === 1 ? 'لاعب' : 'لاعبين'} · بـ${(p.rooms || []).length} ${(p.rooms || []).length === 1 ? 'غرفة' : 'غرف'} · آخر تبليغ ${ago(p.at)}${p.ban_note && stopped(p.banned_until) ? '<br>رسالتك: ' + esc(p.ban_note) : ''}</div></div>
+    ${!p.acct ? '<span class="sub">ضيف بلا حساب</span>' : stopped(p.banned_until) ? `<button class="btn ok" data-unban="${p.acct}">رجّع حسابو</button>` : `<button class="btn warn" data-ban="${p.acct}" data-name="${esc(p.name)}">أوقف حسابو</button>`}
+  </div>`;
+}
+function banDialog(acct, name) {
+  const ov = dialog(`<h2>أوقف حساب «${esc(name)}»</h2><p>ما رح يقدر يلعب أونلاين ولا ينشر عوالم للمدة اللي بتختارها. إذا عم يلعب هلّق بيطلع فوراً، وبتوصلو رسالتك.</p>
+    <label>قدّيش؟</label><select id="bd"><option value="1">يوم</option><option value="3">3 أيام</option><option value="7" selected>أسبوع</option><option value="30">شهر</option><option value="3650">لوقت مفتوح</option></select>
+    <label>رسالة إلو (مش ضروري)</label><textarea id="bm" maxlength="600" placeholder="مثلاً: كتير لاعبين قالوا إنك عم تزعجهن"></textarea>
+    <div class="row"><button class="btn warn" id="by">أوقفو</button><button class="btn" data-x>رجوع</button></div>`);
+  ov.querySelector('#by').onclick = async () => { const r = await call('players/' + acct, 'POST', { days: +ov.querySelector('#bd').value, message: ov.querySelector('#bm').value }); ov.remove(); toast(r.ok ? 'انوقف الحساب، ووصلتو الرسالة' : 'ما زبط'); refresh(); };
 }
 function card(w) {
   const list = w.list || [], open = list.filter(x => !x.reply).length;
@@ -208,6 +230,7 @@ function card(w) {
         <a class="btn" href="../build/?id=${w.id}&view=1" target="_blank">👁 شوف العالم</a>
         ${w.hidden ? `<button class="btn ok" data-open="${w.id}">افتحو من جديد</button>` : `<button class="btn warn" data-close="${w.id}">سكّر الماب</button>`}
         <button class="btn red" data-del="${w.id}">امسحو نهائي</button>
+        ${stopped(w.by_banned) ? `<button class="btn ok" data-unban="${w.owner}">رجّع حساب صاحبو</button>` : `<button class="btn" data-ban="${w.owner}" data-name="${esc(w.by)}">أوقف حساب صاحبو</button>`}
       </div>
     </div></div>
     ${list.length ? `<div class="reps">${list.map(x => `<div class="rep">
@@ -250,6 +273,8 @@ $('app').onclick = async e => {
   if (t.dataset.tab) { tab = t.dataset.tab; return draw(); }
   if (t.dataset.f) { filter = t.dataset.f; return draw(); }
   if (t.dataset.close) return closeDialog(+t.dataset.close);
+  if (t.dataset.ban) return banDialog(+t.dataset.ban, t.dataset.name);
+  if (t.dataset.unban) { if (!confirm('ترجّع الحساب يلعب أونلاين؟')) return; const r = await call('players/' + t.dataset.unban, 'POST', { days: 0 }); toast(r.ok ? 'رجع الحساب يشتغل' : 'ما زبط'); return refresh(); }
   if (t.dataset.open) { const r = await call('worlds/' + t.dataset.open, 'POST', { hidden: false }); toast(r.ok ? 'رجع العالم يبيّن، ووصل خبر لصاحبو' : 'ما زبط'); return refresh(); }
   if (t.dataset.del) { if (!confirm('أكيد؟ العالم رح ينمسح نهائي وما بيرجع.')) return; const r = await call('worlds/' + t.dataset.del, 'DELETE'); toast(r.ok ? 'انمسح' : 'ما زبط'); return refresh(); }
   if (t.dataset.reply) {
