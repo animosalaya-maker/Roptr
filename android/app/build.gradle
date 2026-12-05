@@ -1,4 +1,4 @@
-// Roptır for Android: a Trusted Web Activity that opens the game full screen, like a normal app.
+// Roptr for Android: a Trusted Web Activity that opens the game full screen, like a normal app.
 // Signing: the keystore and its passwords are NEVER in this repository. Pass them when building:
 //   ROPTR_KEYSTORE=/path/roptr.jks ROPTR_KEY_PASS=... gradle bundleRelease
 plugins { id 'com.android.application' }

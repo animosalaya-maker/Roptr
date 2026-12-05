@@ -1,4 +1,4 @@
-# Roptır: one container that serves the app and runs the online game rooms.
+# Roptr: one container that serves the app and runs the online game rooms.
 FROM node:22-alpine
 WORKDIR /app
 COPY server/package.json server/package-lock.json* server/

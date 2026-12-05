@@ -1,8 +1,8 @@
-# صفحة Google Play · Roptır
+# صفحة Google Play · Roptr
 
 > جاهزة للنسخ. ما بينرفع شي إلا بعد كلمة «ارفع».
 
-- **اسم التطبيق:** Roptır · روبتر
+- **اسم التطبيق:** Roptr · روبتر
 - **الفئة:** ألعاب › أكشن
 - **العمر:** 13+ (عنف كرتوني خفيف، بلا دم)
 - **إعلانات:** لا · **شراء داخل التطبيق:** لا
@@ -33,7 +33,7 @@
 **Short:** Build, break, win: online team battles in a world where everything breaks.
 
 **Full:**
-Roptır is an online team battle game in a block world where everything can be destroyed.
+Roptr is an online team battle game in a block world where everything can be destroyed.
 • 5 vs 5 with real players; bots fill the teams.
 • Break any wall or building, and build cover with your hammer.
 • Three modes: Capture (hold the middle), Demolition (break the other team's core) and Clash (first team to 30 eliminations).

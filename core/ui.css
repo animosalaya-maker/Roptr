@@ -11,7 +11,6 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 .topbar{position:fixed;top:0;left:0;right:0;height:50px;display:flex;align-items:center;gap:8px;padding:0 12px;z-index:5}
 .brand{display:flex;align-items:center;gap:6px;direction:ltr}
 .brand b{font-family:"Lilita";font-size:24px;font-weight:400;letter-spacing:.5px}
-.brand b span{color:var(--a)}
 .chip{display:flex;align-items:center;gap:7px;height:34px;padding:0 10px;font-size:13px;font-weight:700}
 .lvl{width:24px;height:24px;border-radius:6px;background:var(--gold);color:#10162B;display:flex;align-items:center;justify-content:center;font-size:13px}
 .xpbar{width:70px;height:5px;background:#0006;border-radius:3px;overflow:hidden}.xpbar i{display:block;height:100%;background:var(--gold)}

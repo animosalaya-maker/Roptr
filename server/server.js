@@ -1,4 +1,4 @@
-// Roptır game server. One small Node program that
+// Roptr game server. One small Node program that
 //  1. serves the app files (the PWA), and
 //  2. runs the online rooms over WebSocket (/ws): who is in which room, which team, and passes
 //     every player's moves and actions to the others in the room.
@@ -203,5 +203,5 @@ wss.on('connection', (ws, req) => {
 // drop dead connections
 setInterval(() => { for (const c of wss.clients) { if (c.dead) c.terminate(); else { c.dead = true; c.ping(); } } }, 30000);
 wss.on('connection', ws => ws.on('pong', () => { ws.dead = false; }));
-acc.init().catch(e => console.error('db', e.message)).finally(() => server.listen(PORT, () => console.log('Roptır server on port', PORT)));
+acc.init().catch(e => console.error('db', e.message)).finally(() => server.listen(PORT, () => console.log('Roptr server on port', PORT)));
 setInterval(() => hits.clear(), 3600 * 1000);

@@ -1,4 +1,4 @@
-// Roptır grown-up look: textured voxel blocks (concrete, rusty metal, dirt...), soldier-style
+// Roptr grown-up look: textured voxel blocks (concrete, rusty metal, dirt...), soldier-style
 // characters with team light strips, dark sci-fi tools. Still blocky, still no blood.
 import * as THREE from '../lib/three.module.min.js';
 import { RoundedBoxGeometry } from '../lib/addons/RoundedBoxGeometry.js';

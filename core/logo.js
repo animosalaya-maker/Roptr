@@ -1,4 +1,4 @@
-// Roptır logo mark: an isometric block made of 2x2x2 cubes; one corner cube is knocked loose
+// Roptr logo mark: an isometric block made of 2x2x2 cubes; one corner cube is knocked loose
 // and flies off with two small chips ("everything breaks"). Returns an SVG string.
 export function mark({ size = 200, top = '#FFA35C', left = '#FF6A2B', right = '#C9461A', inner = '#7A2A10', chip = '#3FE0C5' } = {}) {
   const s = 46, c = Math.cos(Math.PI / 6), n = Math.sin(Math.PI / 6);

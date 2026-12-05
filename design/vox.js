@@ -1,4 +1,4 @@
-// Shared voxel helpers for the design mockups (and later the game): block batches, the Roptır
+// Shared voxel helpers for the design mockups (and later the game): block batches, the Roptr
 // character, weapons and the jeep. Everything is plain boxes with flat colours.
 import * as THREE from '../lib/three.module.min.js';
 
@@ -35,7 +35,7 @@ export function box(parent, w, h, d, x, y, z, color, opts = {}) {
   parent.add(m); return m;
 }
 
-// The Roptır player: chunky body, helmet in the team colour, wide dark visor with two light dots.
+// The Roptr player: chunky body, helmet in the team colour, wide dark visor with two light dots.
 export function character({ team = '#FF6A2B', suit = '#2B3350', skin = '#E9B48A', pose = 'aim', visor = '#141A2E', eyes = '#FFE9A8' } = {}) {
   const g = new THREE.Group();
   const legL = new THREE.Group(), legR = new THREE.Group();

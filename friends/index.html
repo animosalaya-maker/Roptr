@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Roptır · الأصحاب</title>
+<title>Roptr · الأصحاب</title>
 <meta name="theme-color" content="#10162B">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../icons/icon-192.png">
@@ -90,7 +90,7 @@ document.querySelector('.tabs').onclick = e => { const b = e.target.closest('but
 $('refresh').onclick = () => view === 'top' ? top() : list();
 $('share').onclick = async () => {
   const url = new URL('../?add=' + me.code, location.href).href;
-  try { if (navigator.share) await navigator.share({ title: 'Roptır', text: 'ضيفني على روبتر', url }); else { await navigator.clipboard.writeText(url); toast('انسخ الرابط'); } } catch (e) {}
+  try { if (navigator.share) await navigator.share({ title: 'Roptr', text: 'ضيفني على روبتر', url }); else { await navigator.clipboard.writeText(url); toast('انسخ الرابط'); } } catch (e) {}
 };
 const pre = new URLSearchParams(location.search).get('add'); if (pre) add(pre.toUpperCase());
 list(); setInterval(() => view === 'top' ? top() : list(), 15000);

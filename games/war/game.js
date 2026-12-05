@@ -1347,7 +1347,7 @@ function showPlayers() {
 }
 async function invite() {
   const url = location.origin + location.pathname + '?room=' + roomCode;
-  try { if (navigator.share) await navigator.share({ title: 'Roptır', text: 'تعال العب معي حرب المكعّبات', url }); else { await navigator.clipboard.writeText(url); toast('انسخ الرابط · ابعتو لصاحبك'); } } catch (e) {}
+  try { if (navigator.share) await navigator.share({ title: 'Roptr', text: 'تعال العب معي حرب المكعّبات', url }); else { await navigator.clipboard.writeText(url); toast('انسخ الرابط · ابعتو لصاحبك'); } } catch (e) {}
 }
 
 // ------------------------------------------------------------------ round flow
