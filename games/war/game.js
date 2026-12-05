@@ -277,6 +277,11 @@ function collides(x, y, z, h) {
 function inWater(u) { return world.get(Math.floor(u.pos.x), Math.floor(u.pos.y + 0.5), Math.floor(u.pos.z)) === B.WATER; }
 function moveUnit(u, wish, jump, dt) {
   const h = u.crouch ? CROUCH_H : HEIGHT, wet = inWater(u);
+  // feet ended up inside a block (a cube put down by someone far away, a lagging position): climb out on top
+  if (world.blocks(Math.floor(u.pos.x), Math.floor(u.pos.y + 0.05), Math.floor(u.pos.z))) {
+    let k = 1; while (k <= 4 && collides(u.pos.x, Math.floor(u.pos.y) + k, u.pos.z, h)) k++;
+    u.pos.y = k <= 4 ? Math.floor(u.pos.y) + k : findStand(u.pos.x, u.pos.z); u.vel.y = 0; u.onGround = true;
+  }
   const speed = (u.crouch ? 3.4 : 6.6) * (wet ? 0.6 : 1) * (weapon(u) === 'longshot' && u.zoom ? 0.6 : 1);
   const accel = u.onGround ? 14 : 4;
   u.vel.x += (wish.x * speed - u.vel.x) * Math.min(1, accel * dt);
