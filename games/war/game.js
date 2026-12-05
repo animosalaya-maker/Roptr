@@ -1585,9 +1585,10 @@ function frame(now) {
   { // get in / out of a jeep
     const can = player && player.alive && state === 'play' && (player.inVeh || nearVehicle(player)?.team === player.team);
     $('vehb').style.display = can ? '' : 'none'; $('vehb').classList.toggle('in', !!player?.inVeh);
+    $('hint').dataset.veh = (can && !touch) || (!can && !touch && player?.alive && state === 'play' && nearVehicle(player, 3)?.team === player.team) ? 1 : $('hint').dataset.veh;
     if (can && !touch) $('hint').textContent = player.inVeh && !isDriver(player) ? 'E لتنزل · إنت قاعد ورا: صوّب وطخّ' : player.inVeh ? (player.inVeh.kind === 'heli' ? 'E لتنزل · W/S قدّام وورا · A/D لفّ · Space لفوق · C لتحت · كبسة الماوس صواريخ' : 'E لتنزل · W/S سرعة · A/D لفّ · دعوس عالحيط لتكسرو') : (nearVehicle(player)?.kind === 'heli' ? 'كبّس E لتركب الهليكوبتر' : nearVehicle(player)?.driver ? 'كبّس E لتقعد ورا' : 'كبّس E لتركب السيارة');
     else if (!can && !touch && player?.alive && state === 'play' && nearVehicle(player, 3)?.team === player.team) $('hint').textContent = nearVehicle(player, 3).kind === 'heli' ? 'قرّب عالهليكوبتر وكبّس E لتركب' : 'قرّب عالسيارة وكبّس E لتركب';
-    else if (!can && /^(كبّس E|E لتنزل|قرّب ع)/.test($('hint').textContent)) refreshAmmo();
+    else if (!can && $('hint').dataset.veh) { $('hint').dataset.veh = ''; refreshAmmo(); }
   }
   if ((mapImgT -= dt) <= 0) { mapImgT = 2.5; drawMapImage(); }
   drawMinimap();

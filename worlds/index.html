@@ -95,6 +95,7 @@ h1{margin:0;font-size:20px;font-weight:900}
 
 <script type="module">
 import { load, fmt, token, sync } from '../core/profile.js';
+import { t } from '../core/i18n.js';
 import { openReport, WARN_ICON } from '../core/report.js';
 import { MAP_LIST } from '../games/war/maps.js';
 const $ = id => document.getElementById(id);
@@ -152,7 +153,7 @@ function showMaps() {
 }
 function mapResults() {
   const q = norm(mq), words = q.split(/\s+/).filter(Boolean);
-  const l = MAP_LIST.filter(m => (kind === 'all' || (kind === 'hand' ? !m.gen : m.theme === kind)) && words.every(w => norm(m.name + ' ' + m.desc).includes(w)));
+  const l = MAP_LIST.filter(m => (kind === 'all' || (kind === 'hand' ? !m.gen : m.theme === kind)) && words.every(w => norm(m.name + ' ' + m.desc + ' ' + t(m.name) + ' ' + t(m.desc)).includes(w)));
   const mapCard = m => `<div class="card" data-map="${m.id}"><div class="im" style="background:${mapBg(m)}">${m.gen ? '' : '<span class="tg n">مميّزة</span>'}</div><div class="in"><b>${esc(m.name)}</b><div class="meta"><span>${esc(m.desc)}</span></div></div></div>`;
   $('mres').innerHTML = (q ? `<div class="sub">${l.length ? l.length + ' ماب' : 'ما في ماب بهالاسم'}</div>` : '') + l.map(mapCard).join('') + (q ? '<div id="ures" style="display:contents"></div>' : '');
   clearTimeout(mqT); if (!q) return;

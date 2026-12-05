@@ -49,6 +49,7 @@ a{color:inherit;text-decoration:none}
 .task b{margin-inline-start:auto;color:var(--gem);direction:ltr}
 .who{position:fixed;left:50%;top:58px;transform:translateX(-50%);text-align:center;pointer-events:none}
 .who b{font-size:16px;font-weight:900;text-shadow:0 2px 6px #0008}
+#langSel{appearance:none;-webkit-appearance:none;border:0;color:inherit;font:inherit;font-size:13px;padding:0 12px;cursor:pointer}#langSel option{color:#10162B}
 </style>
 </head>
 <body>
@@ -61,6 +62,7 @@ a{color:inherit;text-decoration:none}
   <div class="grow"></div>
   <button class="chip p" id="install" hidden style="color:var(--gem)">ثبّت التطبيق</button>
   <div class="chip p gem"><svg width="16" height="16" viewBox="0 0 14 14"><path d="M7 1l5 4-5 8-5-8z" fill="#3FE0C5"/><path d="M7 1l2 4-2 8-2-8z" fill="#9FF3E4"/></svg><span class="num" id="gems">0</span></div>
+  <select class="chip p" id="langSel" data-noi18n aria-label="Language"></select>
   <a class="ibtn p" aria-label="الإعدادات" href="locker/?tab=me"><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="3" fill="none" stroke="#EDEAE3" stroke-width="2"/><path d="M9 1v3M9 14v3M1 9h3M14 9h3M3.3 3.3l2.1 2.1M12.6 12.6l2.1 2.1M3.3 14.7l2.1-2.1M12.6 5.4l2.1-2.1" stroke="#EDEAE3" stroke-width="2" stroke-linecap="round"/></svg></a>
 </div>
 
@@ -91,6 +93,8 @@ a{color:inherit;text-decoration:none}
 import * as THREE from './lib/three.module.min.js';
 import { soldier, tool, box, World } from './engine/parts.js';
 import { load, save, xpForLevel, fmt, daily, TASKS, sync, api } from './core/profile.js';
+import { LANGS, lang, setLang } from './core/i18n.js';
+{ const ls = document.getElementById('langSel'); ls.innerHTML = LANGS.map(([k, n]) => `<option value="${k}" ${k === lang ? 'selected' : ''}>${n}</option>`).join(''); ls.onchange = () => setLang(ls.value); }
 import { mark } from './core/logo.js';
 
 const demo = location.search.includes('demo');

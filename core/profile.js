@@ -1,3 +1,4 @@
+import './i18n.js';
 // The player's profile. For now it lives on the device as a guest profile; when the game server
 // is ready, the server becomes the owner of gems, level and items (the phone only keeps a login
 // token and settings) and this file will read them from there instead.

@@ -55,6 +55,7 @@ h1{margin:0;font-size:20px;font-weight:900}
 @media (max-width:1000px){.wp{grid-template-columns:84px 1fr}.wp img{width:84px;height:50px}.bars{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}}
 .rot{display:none}
 @media (orientation:portrait){.rot{display:flex;position:fixed;inset:0;z-index:50;background:#10162B;align-items:center;justify-content:center;font-size:16px;font-weight:900}}
+.langs{display:flex;gap:8px;margin-bottom:6px}.langs .bt{flex:1}
 </style>
 </head>
 <body>
@@ -79,6 +80,7 @@ h1{margin:0;font-size:20px;font-weight:900}
 import * as THREE from '../lib/three.module.min.js';
 import { soldier, tool } from '../engine/parts.js';
 import { load, save, fmt, sync, token, useToken, api, BADGES } from '../core/profile.js';
+import { LANGS, lang, setLang } from '../core/i18n.js';
 import { SUITS, HELMETS, SKINS } from '../core/catalog.js';
 import { WEAPONS, ORDER, INFO, UPG_MAX, UPG_COST, UPG_TEXT } from '../games/war/weapons.js';
 
@@ -140,6 +142,8 @@ function render() {
   if (tab === 'me') {
     const s = me.stats || {};
     P.innerHTML = `
+      <h3>اللغة</h3>
+      <div class="langs" data-noi18n>${LANGS.map(([k, n]) => `<button class="bt ${k === lang ? '' : 'g'}" data-lang="${k}">${n}</button>`).join('')}</div>
       <h3>اسمك باللعبة</h3>
       <div class="name"><input id="nameIn" maxlength="14" value="${esc(me.name)}"><button class="bt" id="saveName">حفظ</button></div>
       <div class="stats"><div><small>جولات</small><b class="num">${s.rounds || 0}</b></div><div><small>ربحت</small><b class="num">${s.wins || 0}</b></div><div><small>إقصاءات</small><b class="num">${s.kills || 0}</b></div><div><small>كسّرت</small><b class="num">${fmt(s.broke || 0)}</b></div><div><small>بنيت</small><b class="num">${fmt(s.built || 0)}</b></div></div>
@@ -157,6 +161,7 @@ function render() {
       <div class="grid">${HELMETS.filter(x => me.wardrobe.includes('h_' + x.id) || x.price === 0).map(x => `<div class="it${me.outfit.helmetId === x.id ? ' on' : ''}" data-helmet="${x.id}">${sw(x.color, x.color)}<b>${x.name}</b></div>`).join('')}</div>
       <h3 style="margin-top:18px">خصوصيتك <small><a href="../privacy/" style="color:var(--a)">شو منحفظ عنك</a></small></h3>
       <div class="name"><button class="bt g" id="delAcc" style="flex:1">امسح حسابي وكل شي فيه</button></div>`;
+    for (const b of P.querySelectorAll('[data-lang]')) b.onclick = () => { if (b.dataset.lang !== lang) setLang(b.dataset.lang); };
     let delAsk = 0;
     $('delAcc').onclick = async () => {
       if (Date.now() - delAsk > 4000) { delAsk = Date.now(); return toast('متأكد؟ كبّس كمان مرّة لتمسح كل شي'); }
