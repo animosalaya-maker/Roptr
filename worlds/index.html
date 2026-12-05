@@ -17,7 +17,17 @@ h1{margin:0;font-size:20px;font-weight:900}
 .tabs span{flex:none;height:30px;padding:0 12px;display:flex;align-items:center;font-size:12px;font-weight:900;border-radius:7px;background:#FFFFFF0F;color:var(--dim)}
 .tabs span.on{background:var(--a);color:#10162B}
 .body{position:fixed;top:96px;right:12px;left:12px;bottom:12px;display:grid;grid-template-columns:1fr 300px;gap:10px}
-.grid{display:grid;grid-auto-flow:dense;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(2,1fr);gap:8px;order:1}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-rows:150px;gap:8px;order:1;overflow-y:auto;align-content:start;scrollbar-width:thin}
+.card .im.px{image-rendering:pixelated;background-color:#1A1F2B}
+.card .acts{position:absolute;bottom:6px;left:6px;z-index:2;display:flex;gap:4px}
+.card .acts button{font-size:10px;font-weight:900;background:#0B0E14D0;border-radius:5px;padding:2px 7px}
+.empty{grid-column:1/-1;padding:18px;text-align:center;font-size:13px;color:var(--dim);line-height:1.7}
+.tabs span{cursor:pointer}
+.cup{margin-top:6px;padding:6px 8px;border-radius:8px;background:#E8B53A22;border:1px solid #E8B53A66;font-size:11px;font-weight:700;line-height:1.6;cursor:pointer}
+.cup b{display:inline;font-size:12px;color:#E8B53A}
+.rank{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;background:var(--panel2);border:1px solid var(--edge);font-size:13px;font-weight:700;grid-column:1/-1;height:auto}
+.rank i{font-style:normal;width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:900;background:#FFFFFF14}
+.rank .g{margin-inline-start:auto;color:#3FE0C5;direction:ltr}
 .card{border-radius:10px;overflow:hidden;background:var(--panel2);border:1px solid var(--edge);display:flex;flex-direction:column;position:relative}
 .card .im{flex:1;background-size:cover;background-position:center;position:relative;min-height:0}
 .card .im:after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 55%,#0B0E14C0)}
@@ -50,7 +60,7 @@ h1{margin:0;font-size:20px;font-weight:900}
   <a class="back p" href="../"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M5 2l6 6-6 6" stroke="#EDEAE3" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
   <h1>العوالم</h1>
   <div class="grow"></div>
-  <div class="search p"><svg width="14" height="14" viewBox="0 0 14 14"><circle cx="6" cy="6" r="4.5" stroke="#EDEAE3A6" stroke-width="2" fill="none"/><path d="M9.5 9.5L13 13" stroke="#EDEAE3A6" stroke-width="2" stroke-linecap="round"/></svg>دوّر على عالم أو صاحب</div>
+  
   <div class="chip p gem"><svg width="16" height="16" viewBox="0 0 14 14"><path d="M7 1l5 4-5 8-5-8z" fill="#3FE0C5"/><path d="M7 1l2 4-2 8-2-8z" fill="#9FF3E4"/></svg><span class="num" id="gems">0</span></div>
 </div>
 
@@ -62,42 +72,67 @@ h1{margin:0;font-size:20px;font-weight:900}
 </div>
 
 <script type="module">
-import { load, fmt } from '../core/profile.js';
-const demo = location.search.includes('demo');
-const me = load(); if (demo) me.gems = 1240;
-document.getElementById('gems').textContent = fmt(me.gems);
+import { load, fmt, token, sync } from '../core/profile.js';
+const $ = id => document.getElementById(id);
+const me = load();
+$('gems').textContent = fmt(me.gems);
+sync(me, true).then(() => { $('gems').textContent = fmt(me.gems); }).catch(() => {});
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const auth = () => token() ? { Authorization: 'Bearer ' + token() } : {};
 
-// world list: comes from the server later (player counts are live); demo numbers for the mockup
+// the official game on the side
 const T = '../assets/thumbs/';
-const worlds = [
-  { id: 'war', name: 'حرب المكعّبات', cat: 'حرب', img: 'war-dock.png', on: 1284, like: 94, tag: 'الأكتر لعب', friend: 'سامر',
-    desc: 'فريقين، 5 ضد 5. اهدم حيطانهن، ابنِ حيطانك، واحتلّ المستودع. كل شي بالماب بينكسر.', servers: ['الرصيف 9 · 9/10', 'مدينة الأبراج · 10/10', 'وادي الحصن · 7/10'] },
-  { id: 'obby', name: 'قفزة الأبراج', cat: 'عقبات', img: 'obby.png', on: 642, like: 88, friend: 'جود' },
-  { id: 'city', name: 'حارة الميناء', cat: 'مدينة', img: 'city.png', on: 905, like: 91, tag: 'بيحفظ تقدّمك' },
-  { id: 'tycoon', name: 'مصنع الصناديق', cat: 'تايكون', img: 'tycoon.png', on: 377, like: 86, tag: 'بيحفظ تقدّمك' },
-  { id: 'hide', name: 'البيت المهجور', cat: 'غميضة', img: 'hide.png', on: 418, like: 90, tag: 'جديد', n: 1 },
-  { id: 'storm', name: 'جزيرة العاصفة', cat: 'نجاة', img: 'storm.png', on: 251, like: 84 },
-  { id: 'race', name: 'حلبة الرمل', cat: 'سباق', img: 'race.png', on: 330, like: 87 },
-];
-const cats = ['الكل', 'حرب', 'عقبات', 'مدينة', 'تايكون', 'غميضة', 'نجاة', 'سباق', 'من بناء اللاعبين', 'مع صحابي'];
-document.getElementById('tabs').innerHTML = cats.map((c, i) => `<span class="${i ? '' : 'on'}">${c}</span>`).join('');
-const n = v => fmt(demo ? v : 0);
-const meta = w => `<div class="meta"><span class="on"><i class="dot"></i><span class="num">${n(w.on)}</span></span>${demo ? `<span class="like"><svg width="11" height="11" viewBox="0 0 11 11"><path d="M1 5h2v5H1zM4 10h4.5l1.5-4.5V5H7V2L6 1 4 5z" fill="#EDEAE3A6"/></svg>${w.like}%</span>` : ''}<span>${w.cat}</span></div>`;
-const top = worlds[0];
-document.getElementById('feat').innerHTML = `
-  <div class="im" style="background-image:url(${T + top.img})"><span class="tg n">${top.tag}</span>${demo ? `<span class="fr"><i></i>${top.friend} هون</span>` : ''}</div>
-  <div class="in"><b>${top.name}</b>${meta(top)}<p>${top.desc}</p>
-  <div class="btns"><button class="pl" onclick="location.href='../games/war/'"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 1l10 6-10 6z" fill="#10162B"/></svg>العب</button><button class="jn" onclick="location.href=\'../games/war/?private\'">مع صحابي</button></div>
-  <div class="servers">${demo ? top.servers.map(s => `<span>${s}</span>`).join('') : '<span>…</span>'}</div></div>`;
-document.getElementById('grid').innerHTML = worlds.slice(1).concat([{ name: 'ابنِ عالمك', make: 1 }]).map(w => w.make ? `
-  <div class="card" style="grid-column:4;grid-row:1 / span 2;border-style:dashed;align-items:center;justify-content:center;gap:4px;text-align:center">
-    <svg width="34" height="34" viewBox="0 0 34 34"><rect x="3" y="3" width="28" height="28" rx="5" fill="none" stroke="#FF7A33" stroke-width="2.5" stroke-dasharray="5 4"/><path d="M17 10v14M10 17h14" stroke="#FF7A33" stroke-width="3" stroke-linecap="round"/></svg>
-    <b>ابنِ عالمك</b><div class="meta" style="justify-content:center">قريباً · أداة البناء</div></div>` : `
-  <div class="card" style="${demo ? '' : 'opacity:.72'}"><div class="im" style="background-image:url(${T + w.img})">${!demo ? '<span class="tg">قريباً</span>' : w.tag ? `<span class="tg${w.n ? ' n' : ''}">${w.tag}</span>` : ''}${demo && w.friend ? `<span class="fr"><i></i>${w.friend}</span>` : ''}</div>
-  <div class="in"><b>${w.name}</b>${meta(w)}</div></div>`).join('');
-if (!demo) fetch('../api/stats').then(r => r.json()).then(s => { const e = document.querySelector('.feat .on .num'); if (e) e.textContent = fmt(s.online);
+$('feat').innerHTML = `
+  <div class="im" style="background-image:url(${T}war-dock.png)"><span class="tg n">لعبتنا</span></div>
+  <div class="in"><b>حرب المكعّبات</b><div class="meta"><span class="on"><i class="dot"></i><span class="num" id="online">0</span> أونلاين</span><span>112 ماب</span></div>
+  <p>فريقين، 5 ضد 5. اهدم حيطانهن، ابنِ حيطانك، واحتلّ النص. كل شي بالماب بينكسر.</p>
+  <div class="btns"><button class="pl" onclick="location.href='../games/war/'"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 1l10 6-10 6z" fill="#10162B"/></svg>العب</button><button class="jn" onclick="location.href='../games/war/?private'">مع صحابي</button></div>
+  <div class="servers"><span>…</span></div>
+  <div class="cup" id="cup" hidden></div></div>`;
+fetch('../api/stats').then(r => r.json()).then(s => { $('online').textContent = fmt(s.online);
   const names = { dock: 'الرصيف 9', towers: 'مدينة الأبراج', valley: 'وادي الحصن', resort: 'منتجع اللؤلؤ', refinery: 'المصفاة', airfield: 'المطار', souk: 'السوق القديم', station: 'المحطة', farm: 'المزرعة', site: 'ورشة البناء', quarry: 'المقلع', stadium: 'الملعب' };
-  document.querySelector('.feat .servers').innerHTML = s.rooms.filter(r => r.players < 10).slice(0, 3).map(r => `<a href="../games/war/?room=${encodeURIComponent(r.code)}" style="color:inherit;text-decoration:none"><span>${names[r.map] || 'خريطة جديدة'}${({ core: ' · هدم', tdm: ' · اشتباك' })[r.mode] || ''} · ${r.players}/10 ›</span></a>`).join('') || '<span>ما في غرف هلّق · كبّس العب وافتح وحدة</span>'; }).catch(() => {});
+  document.querySelector('.feat .servers').innerHTML = s.rooms.filter(r => r.players < 10).slice(0, 3).map(r => `<a href="../games/war/?room=${encodeURIComponent(r.code)}" style="color:inherit;text-decoration:none"><span>${names[r.map] || 'خريطة'}${({ core: ' · هدم', tdm: ' · اشتباك' })[r.mode] || ''} · ${r.players}/10 ›</span></a>`).join('') || '<span>ما في غرف هلّق · كبّس العب وافتح وحدة</span>'; }).catch(() => {});
+
+// tabs: worlds players built, newest, mine, and the weekly contest
+const TABS = [['top', 'الأكتر لعب'], ['new', 'الجديد'], ['mine', 'عوالمي'], ['cup', 'مسابقة الأسبوع']];
+let tab = new URLSearchParams(location.search).get('tab') || 'top';
+$('tabs').innerHTML = TABS.map(([k, n]) => `<span data-t="${k}">${n}</span>`).join('');
+$('tabs').onclick = e => { const t = e.target.closest('[data-t]'); if (t) show(t.dataset.t); };
+$('cup').onclick = () => show('cup');
+let contest = null;
+const days = ms => Math.max(1, Math.ceil((ms - Date.now()) / 864e5));
+fetch('../api/contest').then(r => r.json()).then(c => { contest = c; $('cup').hidden = false;
+  $('cup').innerHTML = `<b>مسابقة الأسبوع</b><br>أكتر 3 عوالم بتنلعب بياخدوا <span class="num">${c.prizes.join(' / ')}</span> جوهرة · باقي <span class="num">${days(c.ends)}</span> أيام`;
+  if (tab === 'cup') show('cup'); }).catch(() => {});
+let draft = null; try { draft = JSON.parse(localStorage.getItem('roptr_build_draft') || 'null'); } catch (e) {}
+const makeCard = () => `<a class="card" href="../build/${draft ? '' : '?new'}" style="border-style:dashed;align-items:center;justify-content:center;gap:4px;text-align:center">
+  <svg width="34" height="34" viewBox="0 0 34 34"><rect x="3" y="3" width="28" height="28" rx="5" fill="none" stroke="#FF7A33" stroke-width="2.5" stroke-dasharray="5 4"/><path d="M17 10v14M10 17h14" stroke="#FF7A33" stroke-width="3" stroke-linecap="round"/></svg>
+  <b>ابنِ عالمك</b><div class="meta" style="justify-content:center">${draft ? 'كمّل من وين وقفت' : 'وكسب جواهر لما الناس تلعب فيه'}</div></a>`;
+const card = w => `<div class="card" data-id="${w.id}"><div class="im px" style="background-image:url(../api/worlds/${w.id}.png)">${w.mine ? '<span class="tg n">إلك</span>' : ''}
+  ${w.mine ? `<div class="acts"><button data-edit="${w.id}">عدّل</button><button data-del="${w.id}">امسح</button></div>` : ''}</div>
+  <div class="in"><b>${esc(w.name)}</b><div class="meta"><span>${esc(w.by || '')}</span><span class="num">${fmt(w.plays)} لعبوا</span>${w.likes ? `<span class="like"><svg width="11" height="11" viewBox="0 0 11 11"><path d="M1 5h2v5H1zM4 10h4.5l1.5-4.5V5H7V2L6 1 4 5z" fill="#EDEAE3A6"/></svg>${fmt(w.likes)}</span>` : ''}</div></div></div>`;
+async function show(t) {
+  tab = t; for (const s of $('tabs').children) s.classList.toggle('on', s.dataset.t === t);
+  const g = $('grid'); g.style.gridAutoRows = t === 'cup' ? 'min-content' : '';
+  if (t === 'cup') {
+    const c = contest || await fetch('../api/contest').then(r => r.json()).catch(() => null);
+    g.innerHTML = !c ? '<div class="empty">ما قدرنا نجيب المسابقة</div>' : `<div class="empty" style="padding:8px">كل أسبوع، أكتر 3 عوالم بيلعب فيها لاعبين مختلفين بتربح جواهر لصاحبها. باقي <span class="num">${days(c.ends)}</span> أيام.</div>` +
+      (c.top.filter(w => w.plays > 0).length ? c.top.filter(w => w.plays > 0).map((w, i) => `<a class="rank" href="../games/war/?world=u${w.id}"><i style="${i < 3 ? 'background:#E8B53A;color:#10162B' : ''}">${i + 1}</i>${esc(w.name)} <span style="color:var(--dim);font-size:11px">· ${esc(w.by)} · <span class="num">${w.plays}</span> لاعب</span>${i < 3 ? `<span class="g num">+${c.prizes[i]}</span>` : ''}</a>`).join('') : '<div class="empty">لسّا ما حدا لعب بعوالم هالأسبوع. ابنِ عالم وابعتو لصحابك!</div>');
+    return;
+  }
+  g.innerHTML = makeCard() + '<div class="empty">…</div>';
+  try {
+    const r = await fetch('../api/worlds?sort=' + t, { headers: auth() }).then(r => r.json());
+    g.innerHTML = makeCard() + (r.worlds.map(card).join('') || `<div class="empty">${t === 'mine' ? 'لسّا ما بنيت ولا عالم. كبّس «ابنِ عالمك» وابدأ.' : 'لسّا ما في عوالم. كون أول واحد بيبني!'}</div>`);
+  } catch (e) { g.innerHTML = makeCard() + '<div class="empty">ما في إنترنت هلّق</div>'; }
+}
+$('grid').onclick = async e => {
+  const ed = e.target.closest('[data-edit]'), del = e.target.closest('[data-del]');
+  if (ed) { location.href = '../build/?id=' + ed.dataset.edit; return; }
+  if (del) { if (!confirm('أكيد بدك تمسح هالعالم؟')) return; await fetch('../api/worlds/' + del.dataset.del, { method: 'DELETE', headers: auth() }).catch(() => {}); show(tab); return; }
+  const c = e.target.closest('.card[data-id]'); if (c) location.href = '../games/war/?world=u' + c.dataset.id;
+};
+show(tab);
 document.fonts.ready.then(() => setTimeout(() => document.body.dataset.ready = 1, 200));
 </script>
 </body>

@@ -1,0 +1,127 @@
+// Worlds built by players: stored on our own database, played by others, and the builder earns gems
+// for every different player who plays their world (once a day each), plus a weekly contest.
+import zlib from 'node:zlib';
+import { COLOR } from '../games/war/voxel.js';
+import { WSX, WSY, WSZ, WG, decode, encode, tidy, THEMES } from '../core/worldcode.js';
+
+const PER_PLAY = 3, DAY_CAP = 300, MAX_OWN = 6, HIDE_AT = 5;          // gems per new player, most a builder can earn a day, worlds per player, reports that hide a world
+export const PRIZES = [500, 300, 150];                                 // weekly contest: the three most played worlds of the week
+let db = null; const mem = { worlds: new Map(), plays: new Set(), nextId: 1, paid: new Set(), earned: new Map() };
+
+export async function init(pool) {
+  db = pool; if (!db) return;
+  await db.query(`create table if not exists worlds (
+      id serial primary key, owner int not null, name text not null, theme text not null, data text not null, thumb bytea,
+      plays int not null default 0, likes int not null default 0, reports int not null default 0, hidden bool not null default false,
+      created timestamptz default now(), updated timestamptz default now());
+    create table if not exists world_plays (world int not null, acct int not null, day date not null default current_date, primary key (world, acct, day));
+    create table if not exists world_likes (world int not null, acct int not null, primary key (world, acct));
+    create table if not exists world_reports (world int not null, acct int not null, primary key (world, acct));
+    create table if not exists contest_paid (week text primary key);`);
+}
+
+// a small top-down picture (one pixel per column, lit a little by height), drawn here from the blocks, not sent by the player
+function thumb(d) {
+  const W = WSX, H = WSZ, raw = Buffer.alloc((W * 3 + 1) * H);
+  for (let z = 0; z < H; z++) {
+    raw[z * (W * 3 + 1)] = 0;
+    for (let x = 0; x < W; x++) {
+      let y = WSY - 1; while (y > 0 && !d[x + WSX * (z + WSZ * y)]) y--;
+      const c = COLOR[d[x + WSX * (z + WSZ * y)]] || '#000000', k = 0.92 + Math.min(1, (y - 3) / 12) * 0.35;
+      const o = z * (W * 3 + 1) + 1 + x * 3;
+      for (let i = 0; i < 3; i++) raw[o + i] = Math.min(255, Math.round(parseInt(c.slice(1 + i * 2, 3 + i * 2), 16) * k));
+    }
+  }
+  const chunk = (t, b) => { const l = Buffer.alloc(4); l.writeUInt32BE(b.length); const tb = Buffer.concat([Buffer.from(t), b]); const c = Buffer.alloc(4); c.writeUInt32BE(zlib.crc32(tb)); return Buffer.concat([l, tb, c]); };
+  const ih = Buffer.alloc(13); ih.writeUInt32BE(W, 0); ih.writeUInt32BE(H, 4); ih[8] = 8; ih[9] = 2;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ih), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
+// checks a world sent by a builder; returns the cleaned text and picture, or null
+export function clean(text, theme) {
+  if (typeof text !== 'string' || text.length > 700000 || !THEMES[theme]) return null;
+  let d; try { d = decode(text); } catch (e) { return null; }
+  if (!d) return null;
+  tidy(d, theme);
+  let built = 0; for (let i = WSX * WSZ * WG; i < d.length; i++) if (d[i]) built++;
+  if (built < 30) return null;                              // an empty world is not worth a place in the list
+  return { data: encode(d), thumb: thumb(d) };
+}
+
+const row = r => ({ id: r.id, name: r.name, theme: r.theme, plays: r.plays, likes: r.likes, by: r.by, mine: !!r.mine, created: r.created });
+export async function save(owner, id, name, theme, w) {
+  if (db) {
+    if (id) { const r = await db.query('update worlds set name=$3, theme=$4, data=$5, thumb=$6, updated=now() where id=$1 and owner=$2 returning id', [id, owner, name, theme, w.data, w.thumb]); return r.rows[0]?.id || null; }
+    const n = await db.query('select count(*)::int as n from worlds where owner=$1', [owner]); if (n.rows[0].n >= MAX_OWN) return -1;
+    const r = await db.query('insert into worlds (owner, name, theme, data, thumb) values ($1,$2,$3,$4,$5) returning id', [owner, name, theme, w.data, w.thumb]); return r.rows[0].id;
+  }
+  if (id) { const x = mem.worlds.get(id); if (!x || x.owner !== owner) return null; Object.assign(x, { name, theme, data: w.data, thumb: w.thumb }); return id; }
+  if ([...mem.worlds.values()].filter(x => x.owner === owner).length >= MAX_OWN) return -1;
+  const x = { id: mem.nextId++, owner, name, theme, data: w.data, thumb: w.thumb, plays: 0, likes: 0, reports: 0, hidden: false, created: new Date() };
+  mem.worlds.set(x.id, x); return x.id;
+}
+export async function remove(owner, id) {
+  if (db) return db.query('delete from worlds where id=$1 and owner=$2', [id, owner]);
+  const x = mem.worlds.get(id); if (x && x.owner === owner) mem.worlds.delete(id);
+}
+export async function list(sort, me) {
+  if (db) {
+    const order = sort === 'new' ? 'w.created desc' : 'w.plays desc, w.likes desc';
+    const r = await db.query(`select w.id, w.name, w.theme, w.plays, w.likes, w.created, a.name as by, (w.owner = $1) as mine from worlds w join accounts a on a.id = w.owner
+      where not w.hidden or w.owner = $1 order by ${sort === 'mine' ? 'w.updated desc' : order} limit 60`, [me || 0]);
+    return r.rows.filter(x => sort !== 'mine' || x.mine).map(row);
+  }
+  let l = [...mem.worlds.values()].filter(x => !x.hidden || x.owner === me).map(x => ({ ...x, by: 'لاعب', mine: x.owner === me }));
+  if (sort === 'mine') l = l.filter(x => x.mine);
+  l.sort(sort === 'new' ? (a, b) => b.id - a.id : (a, b) => b.plays - a.plays || b.likes - a.likes);
+  return l.slice(0, 60).map(row);
+}
+export async function get(id) {
+  if (db) { const r = await db.query('select id, owner, name, theme, data, hidden from worlds where id=$1', [id]); return r.rows[0] || null; }
+  return mem.worlds.get(id) || null;
+}
+export async function picture(id) {
+  if (db) { const r = await db.query('select thumb from worlds where id=$1', [id]); return r.rows[0]?.thumb || null; }
+  return mem.worlds.get(id)?.thumb || null;
+}
+// someone played a world: first time today for this player counts, and the builder earns gems (not for their own world)
+export async function played(id, acct, giveGems) {
+  const w = await get(id); if (!w || w.owner === acct) return false;
+  if (db) {
+    const r = await db.query('insert into world_plays (world, acct) values ($1,$2) on conflict do nothing', [id, acct]); if (!r.rowCount) return false;
+    await db.query('update worlds set plays = plays + 1 where id=$1', [id]);
+    const today = await db.query('select count(*)::int as n from world_plays p join worlds w on w.id = p.world where w.owner=$1 and p.day = current_date', [w.owner]);
+    if (today.rows[0].n * PER_PLAY <= DAY_CAP) await giveGems(w.owner, PER_PLAY);
+    return true;
+  }
+  const k = id + ':' + acct + ':' + new Date().toDateString(); if (mem.plays.has(k)) return false;
+  mem.plays.add(k); w.plays++; await giveGems(w.owner, PER_PLAY); return true;
+}
+export async function like(id, acct) {
+  if (db) { const r = await db.query('insert into world_likes values ($1,$2) on conflict do nothing', [id, acct]); if (r.rowCount) await db.query('update worlds set likes = likes + 1 where id=$1', [id]); return; }
+  const w = mem.worlds.get(id); if (w) w.likes++;
+}
+// enough different players reported it: hidden from the list until someone looks at it
+export async function report(id, acct) {
+  if (db) { const r = await db.query('insert into world_reports values ($1,$2) on conflict do nothing', [id, acct]); if (r.rowCount) await db.query('update worlds set reports = reports + 1, hidden = (reports + 1 >= $2) where id=$1', [id, HIDE_AT]); return; }
+  const w = mem.worlds.get(id); if (w && ++w.reports >= HIDE_AT) w.hidden = true;
+}
+// the week starts on Monday (UTC); its name is the date of that Monday
+export function weekOf(t = new Date()) { const d = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate())); d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7); return d; }
+export async function contest(weekStart) {
+  const from = weekStart, to = new Date(+weekStart + 7 * 864e5);
+  if (db) {
+    const r = await db.query(`select w.id, w.name, w.owner, a.name as by, count(*)::int as n from world_plays p join worlds w on w.id = p.world join accounts a on a.id = w.owner
+      where p.day >= $1 and p.day < $2 and not w.hidden group by w.id, a.name order by n desc, w.id limit 10`, [from.toISOString().slice(0, 10), to.toISOString().slice(0, 10)]);
+    return r.rows;
+  }
+  return [...mem.worlds.values()].filter(w => !w.hidden).sort((a, b) => b.plays - a.plays).slice(0, 10).map(w => ({ id: w.id, name: w.name, owner: w.owner, by: 'لاعب', n: w.plays }));
+}
+// pay last week's winners once (called now and then by the server)
+export async function payContest(giveGems) {
+  const last = new Date(+weekOf() - 7 * 864e5), key = last.toISOString().slice(0, 10);
+  if (db) { const r = await db.query('insert into contest_paid values ($1) on conflict do nothing', [key]); if (!r.rowCount) return; }
+  else { if (mem.paid.has(key)) return; mem.paid.add(key); }
+  const top = (await contest(last)).slice(0, 3);
+  for (const [i, w] of top.entries()) await giveGems(w.owner, PRIZES[i]);
+  if (top.length) console.log('contest paid', key, top.map(w => w.id));
+}

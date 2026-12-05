@@ -1,5 +1,6 @@
 // The war maps. Every map is built from blocks so everything can be broken.
 // Maps are point-symmetric (team A's half mirrored for team B) so both sides are fair.
+import { WSX, WSY, WSZ, SPAWN_A, THEMES as WTHEMES } from '../../core/worldcode.js';
 import { VoxelWorld, B } from './voxel.js';
 
 const G = 4;   // ground surface height: y 0 bedrock, 1..2 dirt, 3 top layer, people stand at y = 4
@@ -765,8 +766,17 @@ function generated(n) {
   return { w, name: info.name, id: info.id, sky: t.sky, theme: t.id, spawns: spawns(w, [[C - 10, 4], [C - 6, 7], [C - 1, 4], [C + 4, 7], [C + 9, 4], [C - 8, 10], [C + 7, 10]]) };
 }
 export const GEN_COUNT = 100;
+// worlds built by players: fetched from the server before the round, kept here by id ('u' + number)
+export const userWorlds = new Map();
+function userMap(id) {
+  const rec = userWorlds.get(id), t = WTHEMES[rec.theme] || WTHEMES.city, w = new VoxelWorld(WSX, WSY, WSZ);
+  w.data.set(rec.d);
+  const A = SPAWN_A.map(([x, z]) => [x + 0.5, z + 0.5]), Bs = SPAWN_A.map(([x, z]) => [WSX - 1 - x + 0.5, WSZ - 1 - z + 0.5]);
+  return { w, name: rec.name, id, sky: t.sky, theme: rec.theme, spawns: { A, B: Bs }, user: +id.slice(1) };
+}
 export function getMap(id) {
   if (MAPS[id]) return MAPS[id]();
+  if (userWorlds.has(id)) return userMap(id);
   const n = /^g(\d{1,3})$/.exec(id); if (n && +n[1] < GEN_COUNT) return generated(+n[1]);
   return MAPS.dock();
 }

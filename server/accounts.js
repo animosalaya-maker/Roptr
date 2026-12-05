@@ -54,6 +54,13 @@ export async function addReport(by, target, name, room) {
   if (db) return db.query('insert into reports (by_acct, target_acct, target_name, room) values ($1,$2,$3,$4)', [by, target, name, room]);
   console.log('report', { by, target, name, room });
 }
+export const pool = () => db;
+// gems the server gives (a builder's world was played, a contest prize): added to the gems and to 'gifts',
+// a total only the server raises, so a phone that had not heard of them yet does not wipe them on its next save
+export async function giveGems(id, n) {
+  if (db) return db.query(`update accounts set profile = jsonb_set(jsonb_set(profile, '{gems}', to_jsonb(coalesce((profile->>'gems')::int, 0) + $2)), '{gifts}', to_jsonb(coalesce((profile->>'gifts')::int, 0) + $2)) where id = $1`, [id, n]);
+  const a = mem.accounts.get(id); if (a) { a.profile.gems = (a.profile.gems || 0) + n; a.profile.gifts = (a.profile.gifts || 0) + n; }
+}
 // problem reports from testers (kind of problem and device facts only)
 export async function addFeedback(info) {
   if (db) return db.query('insert into feedback (info) values ($1)', [info]);
@@ -129,8 +136,12 @@ export function mergeProfile(old, inc) {
   const g0 = int(old.gems, 0), earn = (slow(old._gT) ? 400 : 0) + bonus;
   let g1 = Math.min(int(inc.gems, g0), g0 + earn);
   if (cost > 0 && g1 > g0 + earn - cost) { wardrobe = [...known]; upgrades = { ...up0 }; g1 = Math.min(g1, g0 + earn); }   // not paid for: keep the old items
-  n.wardrobe = wardrobe; n.upgrades = upgrades; n.gems = g1;
-  n._gT = n.gems > g0 ? now : num(old._gT, 0);
+  // gifts the phone had not seen yet when it saved: its gem count is missing them, so they are added back
+  // (never more than what arrived since the server last handed this account its gifts, so a lie gains nothing)
+  n.gifts = int(old.gifts, 0); const floor = Math.min(int(old.giftFloor, 0), n.gifts), missed = n.gifts - Math.max(floor, Math.min(int(inc.gifts, 0), n.gifts));
+  n.giftFloor = n.gifts;
+  n.wardrobe = wardrobe; n.upgrades = upgrades; n.gems = g1 + missed;
+  n._gT = g1 > g0 ? now : num(old._gT, 0);
   n.daily = inc.daily && typeof inc.daily === 'object' ? inc.daily : old.daily;
   return n;
 }

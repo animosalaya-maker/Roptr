@@ -10,10 +10,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import * as acc from './accounts.js';
+import * as worlds from './worlds.js';
+import { validName, THEMES } from '../core/worldcode.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = +process.env.PORT || 8080;
-const PUBLIC = ['privacy', 'friends', 'index.html', 'manifest.webmanifest', 'sw.js', 'core', 'engine', 'games', 'worlds', 'locker', 'lib', 'icons', 'assets'];
+const PUBLIC = ['privacy', 'friends', 'index.html', 'manifest.webmanifest', 'sw.js', 'core', 'engine', 'games', 'worlds', 'build', 'locker', 'lib', 'icons', 'assets'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 // the hand-built map ids are read from the game's own map file, so a new map never gets forgotten here
 const MAPS = (/export const MAPS = \{([^}]*)\}/.exec(fs.readFileSync(path.join(ROOT, 'games/war/maps.js'), 'utf8'))?.[1] || 'dock').split(',').map(x => x.trim()).filter(Boolean);
@@ -28,10 +30,15 @@ function makeRoom(priv = false) {
   const r = { code: code(), priv, map: MAPS[Math.floor(Math.random() * MAPS.length)], players: new Map(), host: null, edits: [], made: Date.now(), banned: new Set(), mode: 'zone' };
   rooms.set(r.code, r); return r;
 }
+// a public room playing this player-built world, or a new one
+function worldRoom(wid) {
+  for (const r of rooms.values()) if (r.world === wid && !r.priv && r.players.size < MAX_PLAYERS) return r;
+  const r = makeRoom(false); r.map = wid; r.world = wid; return r;
+}
 function pickRoom(want, not) {
   if (want) { const r = rooms.get(String(want).toUpperCase()); if (r && r.players.size < MAX_PLAYERS) return r; }
   let best = null;
-  for (const r of rooms.values()) if (r !== not && !r.priv && r.players.size < MAX_PLAYERS && (!best || r.players.size > best.players.size)) best = r;
+  for (const r of rooms.values()) if (r !== not && !r.priv && !r.world && r.players.size < MAX_PLAYERS && (!best || r.players.size > best.players.size)) best = r;
   return best || makeRoom(false);
 }
 // a client that stops reading (bad network) gets dropped instead of filling the server's memory
@@ -69,7 +76,7 @@ function leave(p) {
 
 // ---------------------------------------------------------------- accounts api
 const json = (res, code, body) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(body)); };
-const readBody = req => new Promise((ok, bad) => { let b = ''; req.on('data', c => { b += c; if (b.length > 65536) { bad(new Error('big')); req.destroy(); } }); req.on('end', () => { try { ok(b ? JSON.parse(b) : {}); } catch (e) { ok({}); } }); });
+const readBody = (req, max = 65536) => new Promise((ok, bad) => { let b = ''; req.on('data', c => { b += c; if (b.length > max) { bad(new Error('big')); req.destroy(); } }); req.on('end', () => { try { ok(b ? JSON.parse(b) : {}); } catch (e) { ok({}); } }); });
 const BAD = /(كلب|حمار|زفت|خرا|سكس|fuck|shit|sex|bitch)/i;
 const safeName = n => { const v = clean(n, 14); return BAD.test(v) ? 'لاعب' : v; };
 let topCache = null;
@@ -100,9 +107,45 @@ async function api(req, res, url) {
     const me = token ? await acc.byToken(token) : null;
     return json(res, 200, { top: topCache.list.map(r => ({ name: r.name, level: r.level || 1, wins: r.wins, kills: r.kills, me: !!me && r.id === me.id })) });
   }
+  // ---- worlds built by players (public reads)
+  let wm;
+  if (url.pathname === '/api/worlds' && req.method === 'GET') { const me = token ? await acc.byToken(token) : null; return json(res, 200, { worlds: await worlds.list(url.searchParams.get('sort'), me?.id) }); }
+  if ((wm = /^\/api\/worlds\/(\d{1,7})\.png$/.exec(url.pathname))) {
+    const png = await worlds.picture(+wm[1]); if (!png) return json(res, 404, {});
+    res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=300' }); return res.end(png);
+  }
+  if ((wm = /^\/api\/worlds\/(\d{1,7})$/.exec(url.pathname)) && req.method === 'GET') {
+    const w = await worlds.get(+wm[1]); if (!w || w.hidden) return json(res, 404, {});
+    return json(res, 200, { id: w.id, name: w.name, theme: w.theme, data: w.data });
+  }
+  if (url.pathname === '/api/contest') {
+    const wk = worlds.weekOf(), top = await worlds.contest(wk);
+    return json(res, 200, { ends: +wk + 7 * 864e5, prizes: worlds.PRIZES, top: top.map(w => ({ id: w.id, name: w.name, by: w.by, plays: w.n })) });
+  }
   const me = await acc.byToken(token);
   if (!me) return json(res, 401, { error: 'login' });
-  if (url.pathname === '/api/me' && req.method === 'GET') return json(res, 200, { code: me.code, name: me.name, profile: me.profile });
+  // ---- worlds (signed in)
+  if (url.pathname === '/api/worlds' && req.method === 'POST') {
+    const b = await readBody(req, 800000);
+    if (!validName(b.name) || !THEMES[b.theme]) return json(res, 400, { error: 'name' });
+    const w = worlds.clean(b.data, b.theme); if (!w) return json(res, 400, { error: 'empty' });
+    const id = await worlds.save(me.id, +b.id || 0, b.name, b.theme, w);
+    if (id === -1) return json(res, 400, { error: 'full' });
+    if (!id) return json(res, 404, {});
+    return json(res, 200, { id });
+  }
+  if ((wm = /^\/api\/worlds\/(\d{1,7})(?:\/(play|like|report))?$/.exec(url.pathname))) {
+    const id = +wm[1];
+    if (req.method === 'DELETE' && !wm[2]) { await worlds.remove(me.id, id); return json(res, 200, {}); }
+    if (req.method === 'POST' && wm[2] === 'play') return json(res, 200, { counted: await worlds.played(id, me.id, acc.giveGems) });
+    if (req.method === 'POST' && wm[2] === 'like') { await worlds.like(id, me.id); return json(res, 200, {}); }
+    if (req.method === 'POST' && wm[2] === 'report') { await worlds.report(id, me.id); return json(res, 200, {}); }
+  }
+  if (url.pathname === '/api/me' && req.method === 'GET') {
+    // the phone is about to see every gift so far: later saves cannot claim them as missed again
+    if ((me.profile.giftFloor || 0) !== (me.profile.gifts || 0)) { me.profile.giftFloor = me.profile.gifts || 0; await acc.saveProfile(me.id, me.name, me.profile); }
+    return json(res, 200, { code: me.code, name: me.name, profile: me.profile });
+  }
   if (url.pathname === '/api/me' && req.method === 'PUT') {
     const b = await readBody(req), p = acc.mergeProfile(me.profile, b.profile || {}), name = b.name ? safeName(b.name) : me.name;
     await acc.saveProfile(me.id, name, p); return json(res, 200, { code: me.code, name, profile: p });
@@ -174,7 +217,9 @@ wss.on('connection', (ws, req) => {
     if (!m || typeof m.t !== 'string') return;
     if (m.t === 'hello' && !p.room) {
       if (m.token) acc.byToken(String(m.token)).then(a => { if (a) { p.acct = a.id; online.set(a.id, p); } }).catch(() => {});
-      let r = m.create ? makeRoom(true) : pickRoom(m.room);
+      const wid = /^u\d{1,7}$/.test(m.world) ? m.world : null;
+      let r = m.create ? makeRoom(true) : m.room ? pickRoom(m.room) : wid ? worldRoom(wid) : pickRoom(null);
+      if (m.create && wid) { r.map = wid; r.world = wid; }
       if (r.banned.has(p.ip)) r = pickRoom(null, r);       // removed from this room by reports: send them elsewhere
       p.name = safeName(m.name); p.team = teamFor(r);
       const o = m.outfit || {}; p.outfit = { suit: color(o.suit), vest: color(o.vest), skin: color(o.skin), helmet: color(o.helmet) };
@@ -192,7 +237,7 @@ wss.on('connection', (ws, req) => {
     if (m.t === 'blk' && !(m.a > 0 && m.a <= 3)) return;
     if (m.t === 'exp' && !['launcher', 'charge'].includes(m.k)) return;
     if (m.t === 'chat' && !CHAT_OK.includes(m.text)) return;           // ready-made messages only
-    if (m.t === 'map') { if (!MAPS.includes(m.id) && !/^g\d{1,3}$/.test(m.id)) return; r.map = m.id; r.mode = m.mode === 'core' || m.mode === 'tdm' ? m.mode : 'zone'; r.edits = []; }
+    if (m.t === 'map') { if (!MAPS.includes(m.id) && !/^g\d{1,3}$/.test(m.id) && !/^u\d{1,7}$/.test(m.id)) return; r.map = m.id; r.mode = m.mode === 'core' || m.mode === 'tdm' ? m.mode : 'zone'; r.edits = []; }
     if (LOGGED.has(m.t) && r.edits.length < MAX_EDITS) r.edits.push(m);
     m.from = p.id;
     toRoom(r, m, ws);
@@ -203,5 +248,7 @@ wss.on('connection', (ws, req) => {
 // drop dead connections
 setInterval(() => { for (const c of wss.clients) { if (c.dead) c.terminate(); else { c.dead = true; c.ping(); } } }, 30000);
 wss.on('connection', ws => ws.on('pong', () => { ws.dead = false; }));
-acc.init().catch(e => console.error('db', e.message)).finally(() => server.listen(PORT, () => console.log('Roptr server on port', PORT)));
+acc.init().then(() => worlds.init(acc.pool())).catch(e => console.error('db', e.message)).finally(() => server.listen(PORT, () => console.log('Roptr server on port', PORT)));
 setInterval(() => hits.clear(), 3600 * 1000);
+// last week's world contest winners get their gems (once; checked every ten minutes)
+setInterval(() => worlds.payContest(acc.giveGems).catch(e => console.error('contest', e.message)), 600 * 1000);

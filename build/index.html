@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Roptr · ابنِ عالمك</title>
+<meta name="theme-color" content="#10162B">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="stylesheet" href="../core/ui.css">
+<style>
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.top{position:fixed;top:8px;right:8px;left:8px;display:flex;gap:6px;align-items:center;z-index:5;pointer-events:none}
+.top>*{pointer-events:auto}
+.bt{display:flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 12px;border-radius:8px;font-size:13px;font-weight:900;background:var(--panel);border:1px solid var(--edge)}
+.bt.pri{background:var(--a);color:#10162B;border-color:transparent;box-shadow:0 3px 0 #B4501C}
+.bt.on{background:#FF7A3338;border-color:var(--a);color:#fff}
+select{font:inherit;font-size:13px;font-weight:900;height:36px;border-radius:8px;background:var(--panel);color:var(--txt);border:1px solid var(--edge);padding:0 6px}
+.tools{position:fixed;top:52px;right:8px;display:flex;flex-direction:column;gap:6px;z-index:5}
+.pal{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);display:flex;gap:4px;padding:5px;max-width:calc(100% - 16px);overflow-x:auto;z-index:5;scrollbar-width:none}
+.pal button{flex:none;width:34px;height:34px;border-radius:6px;border:2px solid transparent;box-shadow:inset 0 -6px 0 #0003}
+.pal button.on{border-color:#fff;transform:translateY(-3px)}
+#cross{position:fixed;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;pointer-events:none;z-index:4}
+.hint{position:fixed;top:52px;left:50%;transform:translateX(-50%);font-size:12px;font-weight:700;color:var(--dim);background:var(--panel);border-radius:7px;padding:3px 10px;white-space:nowrap;z-index:4}
+.joy{position:fixed;left:18px;bottom:60px;width:110px;height:110px;border-radius:50%;background:#FFFFFF14;border:1px solid var(--edge);z-index:5;touch-action:none}
+.joy i{position:absolute;left:35px;top:35px;width:40px;height:40px;border-radius:50%;background:#FFFFFF55}
+.acts{position:fixed;right:12px;bottom:60px;display:grid;grid-template-columns:repeat(2,58px);gap:8px;z-index:5}
+.acts button{height:50px;border-radius:12px;font-size:12px;font-weight:900;background:var(--panel);border:1px solid var(--edge)}
+.acts .put{background:var(--a);color:#10162B}
+.ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#05070Cb8;z-index:20}
+.box{background:#11151FF2;border:1px solid var(--edge);border-radius:12px;padding:16px 18px;width:min(420px,92vw);max-height:calc(100% - 20px);overflow:auto;text-align:center}
+.box h2{margin:0 0 8px;font-size:18px}.box p{margin:6px 0;font-size:13px;color:var(--dim);line-height:1.6}
+.row{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+.toast{position:fixed;top:92px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--edge);border-radius:8px;padding:6px 14px;font-size:13px;font-weight:900;z-index:30;opacity:0;transition:opacity .2s}
+.toast.show{opacity:1}
+@media (pointer:fine){.joy,.acts,.updn{display:none!important}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<svg id="cross" viewBox="0 0 22 22"><path d="M11 3v6M11 13v6M3 11h6M13 11h6" stroke="#fff" stroke-width="2"/></svg>
+<div class="top">
+  <a class="back p" href="../worlds/" aria-label="رجوع"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M5 2l6 6-6 6" stroke="#EDEAE3" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+  <select id="na" aria-label="اسم العالم"></select><select id="nb" aria-label="اسم العالم"></select>
+  <select id="theme" aria-label="الأرض"></select>
+  <div class="grow"></div>
+  <button class="bt" id="undo">رجّع</button>
+  <button class="bt" id="test">جرّب</button>
+  <button class="bt pri" id="pub">انشر</button>
+</div>
+<div class="tools">
+  <button class="bt on" data-tool="one">مكعّب</button>
+  <button class="bt" data-tool="box">مستطيل</button>
+  <button class="bt" data-tool="del">مسح</button>
+</div>
+<div class="hint" id="hint"></div>
+<div class="pal p" id="pal"></div>
+<div class="joy" id="joy"><i id="knob"></i></div>
+<div class="acts">
+  <button class="updn" id="up">لفوق</button><button class="put" id="put">حطّ</button>
+  <button class="updn" id="dn">لتحت</button><button id="rm">شيل</button>
+</div>
+<div class="toast" id="toast"></div>
+<div class="ov" id="help" hidden><div class="box">
+  <h2>ابنِ عالمك</h2>
+  <p>اللي بتبنيه بنصّك بيتكرّر لحالو بنص الفريق التاني، حتى يكون العالم عادل للفريقين.</p>
+  <p id="helpkeys"></p>
+  <p>مكان البداية (المربعات الملوّنة) ونص الماب بيضلّوا فاضيين.</p>
+  <p>كل ما حدا جديد يلعب بعالمك بتربح جواهر، وأكتر 3 عوالم انلعبت بالأسبوع بياخدوا جوائز.</p>
+  <button class="bt pri" id="helpok" style="margin:10px auto 0;width:140px">يلا نبني</button>
+</div></div>
+<div class="ov" id="done" hidden><div class="box">
+  <h2 id="dtitle">انتشر عالمك!</h2><p id="dtext"></p>
+  <div class="row"><button class="bt pri" id="dplay">العب فيه</button><button class="bt" id="dshare">ابعتو لصاحبك</button><button class="bt" id="dback">كمّل بناء</button></div>
+</div></div>
+<script type="module">
+import * as THREE from '../lib/three.module.min.js';
+import { VoxelWorld, COLOR } from '../games/war/voxel.js';
+import { WSX, WSY, WSZ, WG, PALETTE, THEMES, NAME_A, NAME_B, SPAWN_A, inSpawn, inZone, flatWorld, tidy, encode, decode } from '../core/worldcode.js';
+import { load, sync, api } from '../core/profile.js';
+
+const $ = id => document.getElementById(id);
+const Q = new URLSearchParams(location.search), touch = matchMedia('(pointer:coarse)').matches;
+const DRAFT = 'roptr_build_draft';
+const toast = t => { const e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('show'), 2200); };
+
+// ---------------------------------------------------------------- scene
+const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#9CC6E8'); scene.fog = new THREE.Fog('#9CC6E8', 90, 230);
+const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 400);
+scene.add(new THREE.HemisphereLight('#DDEBFF', '#6B6455', 1.5));
+const sun = new THREE.DirectionalLight('#FFF3E2', 2.4); sun.position.set(80, 120, 40); scene.add(sun);
+function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+// ---------------------------------------------------------------- the world being built
+let world, worldId = 0, theme = 'city';
+const me = load();
+function setWorld(d) {
+  if (world) { scene.remove(world.group); world.group.traverse(o => o.geometry?.dispose()); }
+  world = new VoxelWorld(WSX, WSY, WSZ); world.data.set(d); world.buildAll(); scene.add(world.group);
+}
+// spawn pads and the middle ring, so the builder sees what stays free
+const marks = new THREE.Group(); scene.add(marks);
+function drawMarks() {
+  marks.clear();
+  for (const [team, col] of [['A', '#FF7A33'], ['B', '#3DA5FF']]) {
+    const g = new THREE.Mesh(new THREE.BoxGeometry(27, 0.1, 13), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.35 }));
+    g.position.set(team === 'A' ? 56.5 : WSX - 56.5, WG + 0.06, team === 'A' ? 6.5 : WSZ - 6.5); marks.add(g);
+  }
+  const ring = new THREE.Mesh(new THREE.RingGeometry(3.6, 4, 40), new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0.7, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2; ring.position.set(WSX / 2, WG + 0.07, WSZ / 2); marks.add(ring);
+}
+drawMarks();
+const ghost = new THREE.Mesh(new THREE.BoxGeometry(1.02, 1.02, 1.02), new THREE.MeshBasicMaterial({ color: '#fff', wireframe: true }));
+const boxGhost = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: '#FF7A33', transparent: true, opacity: 0.25, depthWrite: false }));
+scene.add(ghost, boxGhost); boxGhost.visible = false;
+
+// ---------------------------------------------------------------- names, ground, palette
+$('na').innerHTML = NAME_A.map(n => `<option>${n}</option>`).join('');
+$('nb').innerHTML = NAME_B.map(n => `<option>${n}</option>`).join('');
+$('theme').innerHTML = Object.entries(THEMES).map(([k, t]) => `<option value="${k}">${t.name}</option>`).join('');
+let block = PALETTE[0][0];
+$('pal').innerHTML = PALETTE.map(([id, name], i) => `<button data-b="${id}" title="${name}" aria-label="${name}" style="background:${COLOR[id]}" class="${i ? '' : 'on'}"></button>`).join('');
+$('pal').onclick = e => { const b = e.target.closest('[data-b]'); if (!b) return; block = +b.dataset.b; for (const x of $('pal').children) x.classList.toggle('on', x === b); toast(b.title); };
+$('theme').onchange = () => {
+  theme = $('theme').value; const top = THEMES[theme].top;
+  for (let z = 0; z < WSZ; z++) for (let x = 0; x < WSX; x++) world.set(x, WG - 1, z, top);
+  sky(); saveDraft();
+};
+function sky() { const c = theme === 'desert' ? '#E7C9A0' : theme === 'winter' ? '#C9D8E8' : '#9CC6E8'; scene.background.set(c); scene.fog.color.set(c); }
+
+// ---------------------------------------------------------------- edits (always mirrored), undo, draft
+const undo = [];
+const mirror = (x, y, z) => [WSX - 1 - x, y, WSZ - 1 - z];
+const editable = (x, y, z) => world.inside(x, y, z) && y >= WG && y < WSY - 3 && !inSpawn(x, z) && !inZone(x, z);
+function setCells(cells, v) {   // cells: [[x,y,z]...]; returns how many changed
+  const step = [];
+  for (const [x, y, z] of cells) {
+    if (!editable(x, y, z)) continue;
+    for (const [a, b, c] of [[x, y, z], mirror(x, y, z)]) { const old = world.get(a, b, c); if (old === v) continue; step.push([a, b, c, old]); world.set(a, b, c, v); }
+  }
+  if (step.length) { undo.push(step); if (undo.length > 60) undo.shift(); saveDraft(); }
+  return step.length;
+}
+$('undo').onclick = () => { const s = undo.pop(); if (!s) return toast('ما في شي ترجّعو'); for (const [x, y, z, v] of s.reverse()) world.set(x, y, z, v); saveDraft(); };
+let draftT = 0;
+function saveDraft() { clearTimeout(draftT); draftT = setTimeout(() => { try { localStorage.setItem(DRAFT, JSON.stringify({ id: worldId, theme, name: $('na').value + ' ' + $('nb').value, data: encode(world.data) })); } catch (e) {} }, 600); }
+$('na').onchange = $('nb').onchange = saveDraft;
+
+// ---------------------------------------------------------------- aiming and tools
+let tool = 'one', corner = null;
+document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => {
+  tool = b.dataset.tool; corner = null; boxGhost.visible = false;
+  document.querySelectorAll('[data-tool]').forEach(x => x.classList.toggle('on', x === b));
+  hint();
+});
+function aim() {
+  const d = camera.getWorldDirection(new THREE.Vector3());
+  return world.raycast(camera.position, d, 60);
+}
+function target(del) {
+  const h = aim(); if (!h) return null;
+  return del ? [h.x, h.y, h.z] : [h.x + h.nx, h.y + h.ny, h.z + h.nz];
+}
+function act(del) {
+  const t = target(del || tool === 'del'); if (!t) return;
+  if (tool === 'box') {
+    if (!corner) { corner = t; hint(); return toast('هلّق صوّب عالزاوية التانية'); }
+    const [a, b] = [corner, t], cells = [];
+    for (let y = Math.min(a[1], b[1]); y <= Math.max(a[1], b[1]); y++) for (let z = Math.min(a[2], b[2]); z <= Math.max(a[2], b[2]); z++) for (let x = Math.min(a[0], b[0]); x <= Math.max(a[0], b[0]); x++) cells.push([x, y, z]);
+    corner = null; boxGhost.visible = false; hint();
+    if (cells.length > 6000) return toast('كبير كتير · خلّيه أصغر');
+    if (!setCells(cells, del ? 0 : block)) toast('هون ما فيك تبني');
+    return;
+  }
+  if (!setCells([t], del || tool === 'del' ? 0 : block)) toast(inSpawn(t[0], t[2]) ? 'هاد مكان البداية · لازم يضل فاضي' : inZone(t[0], t[2]) ? 'نص الماب لازم يضل فاضي' : 'هون ما فيك تبني');
+}
+function hint() {
+  $('hint').textContent = tool === 'box' ? (corner ? 'صوّب عالزاوية التانية وكبّس' : 'صوّب عالزاوية الأولى وكبّس') :
+    touch ? 'اسحب لتتطلّع · الجويستك لتطير' : 'كبسة شمال: حطّ · كبسة يمين: شيل · \u2066WASD\u2069 لتطير · \u2066Space\u2069 لفوق · \u2066Shift\u2069 لتحت';
+}
+
+// ---------------------------------------------------------------- moving: fly around
+let yaw = 0, pitch = -0.45; const pos = new THREE.Vector3(56, 22, -6);
+const keys = new Set(), joy = { x: 0, y: 0 }; let upHeld = 0;
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'SELECT') return;
+  keys.add(e.code);
+  if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); $('undo').click(); }
+  const n = +e.key; if (n >= 1 && n <= 9) $('pal').children[n - 1]?.click();
+});
+addEventListener('keyup', e => keys.delete(e.code));
+const cv = $('c');
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('mousedown', e => {
+  if (touch) return;
+  if (document.pointerLockElement !== cv) { cv.requestPointerLock?.(); return; }
+  act(e.button === 2);
+});
+addEventListener('mousemove', e => { if (document.pointerLockElement === cv) { yaw -= e.movementX * 0.0025; pitch = Math.max(-1.5, Math.min(1.5, pitch - e.movementY * 0.0025)); } });
+addEventListener('wheel', e => { const kids = [...$('pal').children], i = kids.findIndex(b => b.classList.contains('on')); kids[(i + (e.deltaY > 0 ? 1 : -1) + kids.length) % kids.length].click(); }, { passive: true });
+// touch: drag anywhere to look, joystick to fly
+let look = null;
+cv.addEventListener('touchstart', e => { for (const t of e.changedTouches) if (!look) look = { id: t.identifier, x: t.clientX, y: t.clientY }; }, { passive: true });
+cv.addEventListener('touchmove', e => { for (const t of e.changedTouches) if (look && t.identifier === look.id) { yaw -= (t.clientX - look.x) * 0.006; pitch = Math.max(-1.5, Math.min(1.5, pitch - (t.clientY - look.y) * 0.006)); look.x = t.clientX; look.y = t.clientY; } }, { passive: true });
+cv.addEventListener('touchend', e => { for (const t of e.changedTouches) if (look && t.identifier === look.id) look = null; });
+const J = $('joy');
+J.addEventListener('touchstart', e => e.preventDefault());
+J.addEventListener('touchmove', e => { const r = J.getBoundingClientRect(), t = e.targetTouches[0]; let x = (t.clientX - r.left - 55) / 45, y = (t.clientY - r.top - 55) / 45; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } joy.x = x; joy.y = y; $('knob').style.transform = `translate(${x * 35}px,${y * 35}px)`; e.preventDefault(); });
+J.addEventListener('touchend', () => { joy.x = joy.y = 0; $('knob').style.transform = ''; });
+const hold = (id, v) => { const b = $(id); b.addEventListener('touchstart', e => { upHeld = v; e.preventDefault(); }); b.addEventListener('touchend', () => { upHeld = 0; }); };
+hold('up', 1); hold('dn', -1);
+$('put').addEventListener('touchstart', e => { e.preventDefault(); act(false); });
+$('rm').addEventListener('touchstart', e => { e.preventDefault(); act(true); });
+
+// ---------------------------------------------------------------- try it, publish
+$('test').onclick = async () => { const id = await publish(true); if (id) location.href = '../games/war/?world=u' + id + '&private'; };
+$('pub').onclick = () => publish(false);
+async function publish(quiet) {
+  const name = $('na').value + ' ' + $('nb').value;
+  $('pub').disabled = true;
+  try {
+    await sync(me);
+    const r = await api('worlds', 'POST', { id: worldId || undefined, name, theme, data: encode(world.data) });
+    worldId = r.id; saveDraft();
+    if (!quiet) { $('dtitle').textContent = 'انتشر عالمك!'; $('dtext').textContent = name + ' صار بقائمة العوالم. كل ما حدا جديد يلعب فيه بتربح جواهر.'; $('done').hidden = false; }
+    return worldId;
+  } catch (e) {
+    const err = e.body?.error || e.error;
+    toast(err === 'empty' ? 'ابني شي أول (أكتر من 30 مكعّب)' : err === 'full' ? 'عندك 6 عوالم · امسح واحد لتنشر جديد' : 'ما قدرنا ننشر · جرّب كمان شوي');
+    return null;
+  } finally { $('pub').disabled = false; }
+}
+$('dplay').onclick = () => { location.href = '../games/war/?world=u' + worldId; };
+$('dback').onclick = () => { $('done').hidden = true; };
+$('dshare').onclick = async () => {
+  const url = location.origin + '/games/war/?world=u' + worldId;
+  try { if (navigator.share) await navigator.share({ title: 'Roptr', text: 'تعال العب بالعالم اللي بنيتو', url }); else { await navigator.clipboard.writeText(url); toast('انسخ الرابط'); } } catch (e) {}
+};
+
+// ---------------------------------------------------------------- start: an existing world, the draft, or a fresh one
+async function start() {
+  let d = null, name = null;
+  const id = +Q.get('id') || 0;
+  if (id) { try { const r = await fetch('/api/worlds/' + id).then(r => r.ok ? r.json() : null); if (r) { d = decode(r.data); theme = r.theme; name = r.name; worldId = id; } } catch (e) {} }
+  if (!d && !Q.has('new')) { try { const s = JSON.parse(localStorage.getItem(DRAFT) || 'null'); if (s) { d = decode(s.data); theme = s.theme; name = s.name; worldId = s.id || 0; } } catch (e) {} }
+  if (!d) { d = flatWorld(theme); worldId = 0; }
+  tidy(d, theme);
+  if (name) { const [a, b] = name.split(' '); $('na').value = a; $('nb').value = b; }
+  else { $('na').selectedIndex = Math.floor(Math.random() * NAME_A.length); $('nb').selectedIndex = Math.floor(Math.random() * NAME_B.length); }
+  $('theme').value = theme; sky();
+  setWorld(d); hint();
+  $('helpkeys').textContent = touch ? 'اسحب بإصبعك لتتطلّع، الجويستك لتطير، «لفوق» و«لتحت» للارتفاع، «حطّ» و«شيل» للمكعّبات.' : 'كبّس عالشاشة لتمسك الماوس. WASD لتطير، Space لفوق، Shift لتحت، كبسة شمال بتحط وكبسة يمين بتشيل، الأرقام والعجلة لتغيّر اللون، Ctrl+Z بترجّع.';
+  if (!localStorage.getItem('roptr_build_help')) { $('help').hidden = false; }
+  document.body.dataset.ready = 1;
+}
+$('helpok').onclick = () => { $('help').hidden = true; try { localStorage.setItem('roptr_build_help', '1'); } catch (e) {} };
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (world) {
+    const f = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), r = new THREE.Vector3(-f.z, 0, f.x);
+    let mx = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0) + joy.x, mz = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0) - joy.y;
+    const my = (keys.has('Space') ? 1 : 0) - (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1 : 0) + upHeld;
+    const sp = 18 * dt;
+    pos.addScaledVector(f, mz * sp).addScaledVector(r, mx * sp); pos.y += my * sp;
+    pos.x = Math.max(-20, Math.min(WSX + 20, pos.x)); pos.z = Math.max(-20, Math.min(WSZ + 20, pos.z)); pos.y = Math.max(WG + 1.5, Math.min(70, pos.y));
+    camera.position.copy(pos);
+    camera.lookAt(pos.x + Math.sin(yaw) * Math.cos(pitch), pos.y + Math.sin(pitch), pos.z + Math.cos(yaw) * Math.cos(pitch));
+    world.update(12);
+    const t = target(tool === 'del');
+    ghost.visible = !!t; if (t) ghost.position.set(t[0] + 0.5, t[1] + 0.5, t[2] + 0.5);
+    ghost.material.color.set(t && !editable(...t) ? '#FF4040' : tool === 'del' ? '#FF9090' : '#FFFFFF');
+    if (tool === 'box' && corner && t) {
+      const a = corner; boxGhost.visible = true;
+      boxGhost.scale.set(Math.abs(a[0] - t[0]) + 1, Math.abs(a[1] - t[1]) + 1, Math.abs(a[2] - t[2]) + 1);
+      boxGhost.position.set((a[0] + t[0]) / 2 + 0.5, (a[1] + t[1]) / 2 + 0.5, (a[2] + t[2]) / 2 + 0.5);
+    }
+  }
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+start();
+window.__build = { act, setCells, get world() { return world; }, pos, setView(y, p) { yaw = y; pitch = p; }, publish };
+</script>
+</body>
+</html>

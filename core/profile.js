@@ -46,7 +46,7 @@ export async function api(path, method = 'GET', body) {
   return r.json();
 }
 function adopt(p, r) {
-  const s = r.profile; Object.assign(p, { name: r.name, code: r.code, level: s.level, xp: s.xp, gems: s.gems, wardrobe: s.wardrobe || p.wardrobe, upgrades: s.upgrades || p.upgrades || {}, stats: s.stats || p.stats, badges: s.badges || p.badges || [] });
+  const s = r.profile; Object.assign(p, { name: r.name, code: r.code, level: s.level, xp: s.xp, gems: s.gems, gifts: s.gifts || 0, wardrobe: s.wardrobe || p.wardrobe, upgrades: s.upgrades || p.upgrades || {}, stats: s.stats || p.stats, badges: s.badges || p.badges || [] });
   if (s.outfit) p.outfit = { ...p.outfit, ...s.outfit };
   try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) {}
 }

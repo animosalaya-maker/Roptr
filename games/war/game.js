@@ -4,10 +4,18 @@
 import * as THREE from '../../lib/three.module.min.js';
 import { soldier, tool, jeep, heli } from '../../engine/parts.js';
 import { VoxelWorld, B, COLOR } from './voxel.js';
-import { MAPS, MAP_LIST, getMap } from './maps.js';
-const validMap = id => MAP_LIST.some(m => m.id === id);
+import { MAPS, MAP_LIST, getMap, userWorlds } from './maps.js';
+import { decode as decodeWorld } from '../../core/worldcode.js';
+const isUser = id => /^u\d{1,7}$/.test(String(id));
+const validMap = id => MAP_LIST.some(m => m.id === id) || isUser(id);
+// a world a player built: name, look and blocks come from our server, once per round
+async function fetchWorld(id) {
+  if (userWorlds.has(id)) return true;
+  try { const r = await fetch('/api/worlds/' + id.slice(1)); if (!r.ok) return false; const w = await r.json(), d = decodeWorld(w.data); if (!d) return false; userWorlds.set(id, { name: w.name, theme: w.theme, d }); return true; } catch (e) { return false; }
+}
+const mapInfo = id => MAP_LIST.find(m => m.id === id) || (isUser(id) ? { id, name: userWorlds.get(id)?.name || 'عالم لاعب', desc: 'من بناء اللاعبين', user: true } : null);
 import { sfx, unlock, setVolume, music, musicVolume } from './audio.js';
-import { load, save, addXp, recordRound, token as accToken } from '../../core/profile.js';
+import { load, save, addXp, recordRound, sync, token as accToken } from '../../core/profile.js';
 import { WEAPONS, ORDER, stats } from './weapons.js';
 
 const Q = new URLSearchParams(location.search);
@@ -100,7 +108,7 @@ if (TEST) profile.level = Math.max(profile.level, 6);
 setVolume(profile.settings?.sound ?? 0.8); musicVolume(profile.settings?.music ?? 0.5);
 let world = null, map = null, units = [], player = null, zone = null;
 let state = 'loading', clock = ROUND_TIME, score = { A: 0, B: 0 }, zoneT = 0, zoneOwner = null, paused = false;
-let mapId = validMap(Q.get('map')) ? Q.get('map') : 'dock';
+let mapId = isUser(Q.get('world')) ? Q.get('world') : validMap(Q.get('map')) ? Q.get('map') : 'dock';
 // game mode: 'zone' (hold the middle) or 'core' (break the other team's power core)
 const asMode = v => v === 'core' || v === 'tdm' ? v : 'zone';
 let mode = asMode(Q.get('mode'));
@@ -1204,7 +1212,7 @@ function connect() {
     const fail = () => { if (!done) { done = true; res(null); } };
     try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'); } catch (e) { return fail(); }
     const to = setTimeout(() => { try { ws.close(); } catch (e) {} fail(); }, 3500);
-    ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', token: accToken(), name: profile.name, outfit: profile.outfit, room: Q.get('room'), create: Q.has('private') }));
+    ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', token: accToken(), name: profile.name, outfit: profile.outfit, room: Q.get('room'), world: Q.get('world'), create: Q.has('private') }));
     ws.onmessage = e => {
       let m; try { m = JSON.parse(e.data); } catch (er) { return; }
       if (m.t === 'welcome' && !done) { done = true; clearTimeout(to); net = ws; res(m); return; }
@@ -1352,7 +1360,9 @@ async function invite() {
 
 // ------------------------------------------------------------------ round flow
 async function loadMap(id, edits = []) {
-  state = 'loading'; $('loading').hidden = false; $('loadtxt').textContent = 'عم نبني ' + MAP_LIST.find(m => m.id === id).name + '...';
+  state = 'loading'; $('loading').hidden = false; $('loadtxt').textContent = 'عم نجيب العالم...';
+  if (isUser(id) && !(await fetchWorld(id))) { toast('ما قدرنا نجيب هالعالم · رح نلعب بالرصيف'); id = 'dock'; }
+  $('loadtxt').textContent = 'عم نبني ' + mapInfo(id).name + '...';
   await new Promise(r => setTimeout(r, 30));
   if (world) { scene.remove(world.group); world.group.traverse(o => o.geometry?.dispose()); }
   for (const u of units) { drop(u.root); u.tag?.remove(); }
@@ -1381,6 +1391,8 @@ async function loadMap(id, edits = []) {
   for (let i = 3; i > 0; i--) { $('cnum').textContent = i; sfx.ui(); await new Promise(r => setTimeout(r, 800)); }
   $('cnum').textContent = 'يلا!'; await new Promise(r => setTimeout(r, 500));
   $('countdown').hidden = true; state = 'play';
+  // count this player for the builder (someone who came straight from a shared link gets their account first)
+  if (map.user && !TEST) { const uid = map.user; (accToken() ? Promise.resolve() : sync(profile)).then(() => accToken() && fetch('/api/worlds/' + uid + '/play', { method: 'POST', headers: { Authorization: 'Bearer ' + accToken() } })).catch(() => {}); }
   if (mode === 'core') toast('هدم · كسّروا نواة الأزرق واحموا نواتكم');
   if (mode === 'tdm') toast('اشتباك · أول فريق بيوصل ' + WIN_SCORE + ' إقصاء بيربح');
   const q = inbox; inbox = []; for (const m of q) onNet(m);
@@ -1403,13 +1415,14 @@ function tutorial() {
 let voteT = 0, votes = {}, myVote = null, rewards = null, endOpts = null;
 // three maps to choose from (the host picks them so everyone sees the same three)
 function voteOptions() {
+  if (isUser(mapId)) return [mapId, mapId + '~core', mapId + '~tdm'];   // a player's world: play it again in another mode
   const mix = l => l.filter(m => m.id !== mapId).sort(() => Math.random() - 0.5);
   const ids = [...mix(MAP_LIST.filter(m => !m.gen)).slice(0, 2), ...mix(MAP_LIST.filter(m => m.gen)).slice(0, 1)].map(m => m.id);
   const k = Math.floor(Math.random() * 3); ids[k] += '~core';   // one of the three is a demolition round
   if (Math.random() < 0.5) ids[(k + 1 + Math.floor(Math.random() * 2)) % 3] += '~tdm';   // and often one is a clash
   return ids;
 }
-const optMap = o => MAP_LIST.find(m => m.id === String(o).split('~')[0]);
+const optMap = o => mapInfo(String(o).split('~')[0]);
 const optMode = o => asMode(String(o).split('~')[1]);
 function endRound() {
   state = 'end'; input.fire = false;
@@ -1436,9 +1449,15 @@ function endRound() {
     <div class="rew"><div style="background:var(--gold)">+<span class="num">${xp}</span> خبرة</div><div style="background:var(--gem)">+<span class="num">${gems}</span> جوهرة</div></div>
     ${tasks.map(t => `<div class="mvp" style="margin-top:8px;margin-bottom:0;background:#3FE0C522;border-color:#3FE0C566"><i style="background:${t.badge ? 'var(--gold)' : 'var(--gem)'}">${t.badge ? 'وسام' : 'مهمّة'}</i>${t.text} · +${t.gems} جوهرة</div>`).join('')}
     ${rewards.up ? `<div class="mvp" style="margin-top:8px;margin-bottom:0"><i>مستوى جديد</i>صرت مستوى ${profile.level}${ORDER.filter(k => WEAPONS[k].lvl > lvl0 && WEAPONS[k].lvl <= profile.level).map(k => ' · فتحت ' + WEAPONS[k].name).join('')}</div>` : ''}`;
+  // a world a player built: like it, or report it if something in it is not OK
+  if (map.user && accToken()) {
+    $('res').insertAdjacentHTML('beforeend', `<div style="display:flex;gap:6px;margin-top:8px"><button class="bt" id="wlike" style="margin:0;height:34px">عجبني هالعالم</button><button class="bt" id="wrep" style="margin:0;height:34px;width:auto;font-size:12px">بلّغ عنه</button></div>`);
+    const w = (k, t) => () => { fetch('/api/worlds/' + map.user + '/' + k, { method: 'POST', headers: { Authorization: 'Bearer ' + accToken() } }).catch(() => {}); $('wlike').disabled = $('wrep').disabled = true; toast(t); };
+    $('wlike').onclick = w('like', 'وصل · شكراً'); $('wrep').onclick = w('report', 'وصل التبليغ · منشوف العالم');
+  }
   votes = {}; myVote = null;
   for (const m of OPTS) votes[m.opt] = 0;
-  $('cards').innerHTML = OPTS.map(m => `<div class="vc" data-id="${m.opt}"><div class="im" style="${THUMB[m.id] ? `background-image:url(../../assets/thumbs/${THUMB[m.id]})` : `background:${GENBG[m.theme]}`}">${m.gen ? '<span style="position:absolute;top:6px;right:6px;font-size:10px;font-weight:900;background:#0B0E14C8;border-radius:5px;padding:1px 6px">جديدة</span>' : ''}</div><span style="position:absolute;top:6px;left:6px;font-size:10px;font-weight:900;background:${{ core: '#3FE0C5', tdm: '#E8B53A' }[m.mode] || '#0B0E14C8'};color:${m.mode === 'zone' ? '#EDEAE3' : '#0B0E14'};border-radius:5px;padding:1px 6px">${MODE_NAME[m.mode]}</span><h3>${m.name}</h3><div class="m">${m.desc}</div><div class="n num" data-n="${m.opt}">0</div></div>`).join('');
+  $('cards').innerHTML = OPTS.map(m => `<div class="vc" data-id="${m.opt}"><div class="im" style="${THUMB[m.id] ? `background-image:url(../../assets/thumbs/${THUMB[m.id]})` : m.user ? `background:#222 url(/api/worlds/${m.id.slice(1)}.png) center/cover;image-rendering:pixelated` : `background:${GENBG[m.theme]}`}">${m.gen ? '<span style="position:absolute;top:6px;right:6px;font-size:10px;font-weight:900;background:#0B0E14C8;border-radius:5px;padding:1px 6px">جديدة</span>' : ''}</div><span style="position:absolute;top:6px;left:6px;font-size:10px;font-weight:900;background:${{ core: '#3FE0C5', tdm: '#E8B53A' }[m.mode] || '#0B0E14C8'};color:${m.mode === 'zone' ? '#EDEAE3' : '#0B0E14'};border-radius:5px;padding:1px 6px">${MODE_NAME[m.mode]}</span><h3>${m.name}</h3><div class="m">${m.desc}</div><div class="n num" data-n="${m.opt}">0</div></div>`).join('');
   for (const c of $('cards').children) c.addEventListener('click', () => { if (myVote) votes[myVote]--; nsend({ t: 'vote', m: c.dataset.id, prev: myVote }); myVote = c.dataset.id; votes[myVote]++; sfx.ui(); showVotes(); });
   // bots vote over the next seconds
   units.filter(u => u.bot && !u.isPlayer && isHost).forEach((u, i) => setTimeout(() => { if (state === 'end') { const m = OPTS[Math.floor(Math.random() * OPTS.length)].opt; votes[m]++; nsend({ t: 'vote', m }); showVotes(); } }, 600 + i * 700 + Math.random() * 800));
