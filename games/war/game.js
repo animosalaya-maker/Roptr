@@ -635,7 +635,7 @@ function look(dx, dy, k) {
 addEventListener('keydown', e => {
   unlock(); input.keys[e.code] = true;
   if (e.code === 'KeyR' && player) startReload(player);
-  if (e.code === 'KeyE' && player && state === 'play') enterExit(player);
+  if ((e.code === 'KeyE' || e.code === 'KeyF') && player && state === 'play') enterExit(player);
   if (e.code.startsWith('Digit') && player) selectWeapon(player, +e.code.slice(5) - 1);
   if ((e.code === 'KeyC' || e.code === 'ControlLeft') && !player?.inVeh && !e.repeat) input.crouch = !input.crouch;
   if (e.code === 'KeyT' || e.code === 'Enter') toggleChat();
@@ -1041,7 +1041,16 @@ function vcollide(x, y, z, R = VR, H = VH) {
   return null;
 }
 // a free seat near this unit: the driver's seat, or the jeep's back seat when someone is driving
-function nearVehicle(u) { return vehicles.find(v => !v.dead && (!v.driver || (v.kind === 'jeep' && !v.pass && v.team === u.team)) && v.pos.distanceTo(u.pos) < (v.kind === 'heli' ? 4.2 : 3.4)); }
+// measured flat on the ground (a jeep parked on a step still counts) and the closest one wins
+function nearVehicle(u, reach = 1) {
+  let best = null, bd = Infinity;
+  for (const v of vehicles) {
+    if (v.dead || !(!v.driver || (v.kind === 'jeep' && !v.pass && v.team === u.team))) continue;
+    const d = Math.hypot(v.pos.x - u.pos.x, v.pos.z - u.pos.z);
+    if (d < (v.kind === 'heli' ? 5.5 : 4.6) * reach && Math.abs(v.pos.y - u.pos.y) < 3.5 * reach && d < bd) { bd = d; best = v; }
+  }
+  return best;
+}
 const isDriver = u => !!u?.inVeh && u.inVeh.driver === u;
 function leaveSeat(u) { const v = u.inVeh; if (!v) return; if (v.driver === u) v.driver = null; if (v.pass === u) v.pass = null; u.inVeh = null; }
 function enterExit(u) {
@@ -1545,7 +1554,8 @@ function frame(now) {
     const can = player && player.alive && state === 'play' && (player.inVeh || nearVehicle(player)?.team === player.team);
     $('vehb').style.display = can ? '' : 'none'; $('vehb').classList.toggle('in', !!player?.inVeh);
     if (can && !touch) $('hint').textContent = player.inVeh && !isDriver(player) ? 'E لتنزل · إنت قاعد ورا: صوّب وطخّ' : player.inVeh ? (player.inVeh.kind === 'heli' ? 'E لتنزل · W/S قدّام وورا · A/D لفّ · Space لفوق · C لتحت · كبسة الماوس صواريخ' : 'E لتنزل · W/S سرعة · A/D لفّ · دعوس عالحيط لتكسرو') : (nearVehicle(player)?.kind === 'heli' ? 'كبّس E لتركب الهليكوبتر' : nearVehicle(player)?.driver ? 'كبّس E لتقعد ورا' : 'كبّس E لتركب السيارة');
-    else if (!can && /^(كبّس E|E لتنزل)/.test($('hint').textContent)) refreshAmmo();
+    else if (!can && !touch && player?.alive && state === 'play' && nearVehicle(player, 3)?.team === player.team) $('hint').textContent = nearVehicle(player, 3).kind === 'heli' ? 'قرّب عالهليكوبتر وكبّس E لتركب' : 'قرّب عالسيارة وكبّس E لتركب';
+    else if (!can && /^(كبّس E|E لتنزل|قرّب ع)/.test($('hint').textContent)) refreshAmmo();
   }
   if ((mapImgT -= dt) <= 0) { mapImgT = 2.5; drawMapImage(); }
   drawMinimap();
