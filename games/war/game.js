@@ -6,12 +6,13 @@ import { soldier, tool, jeep, heli } from '../../engine/parts.js';
 import { VoxelWorld, B, COLOR } from './voxel.js';
 import { MAPS, MAP_LIST, getMap, userWorlds } from './maps.js';
 import { decode as decodeWorld } from '../../core/worldcode.js';
+import { openReport, WARN_ICON } from '../../core/report.js';
 const isUser = id => /^u\d{1,7}$/.test(String(id));
 const validMap = id => MAP_LIST.some(m => m.id === id) || isUser(id);
 // a world a player built: name, look and blocks come from our server, once per round
 async function fetchWorld(id) {
   if (userWorlds.has(id)) return true;
-  try { const r = await fetch('/api/worlds/' + id.slice(1)); if (!r.ok) return false; const w = await r.json(), d = decodeWorld(w.data); if (!d) return false; userWorlds.set(id, { name: w.name, theme: w.theme, d }); return true; } catch (e) { return false; }
+  try { const r = await fetch('/api/worlds/' + id.slice(1), { headers: accToken() ? { Authorization: 'Bearer ' + accToken() } : {} }); if (!r.ok) return false; const w = await r.json(), d = decodeWorld(w.data); if (!d) return false; userWorlds.set(id, { name: w.name, theme: w.theme, d, saved: w.saved }); return true; } catch (e) { return false; }
 }
 const mapInfo = id => MAP_LIST.find(m => m.id === id) || (isUser(id) ? { id, name: userWorlds.get(id)?.name || 'عالم لاعب', desc: 'من بناء اللاعبين', user: true } : null);
 import { sfx, unlock, setVolume, music, musicVolume } from './audio.js';
@@ -1384,6 +1385,7 @@ async function loadMap(id, edits = []) {
   score = { A: 0, B: 0 }; clock = ROUND_TIME; zoneOwner = null; zonePrev = null; zoneT = 0; camInit = false; lastHud = '';
   showRoom();
   $('mapname').textContent = map.name; refreshHot(); hud();
+  $('wacts').hidden = $('wwarn').hidden = !map.user; $('wsave').textContent = userWorlds.get(mapId)?.saved ? 'محفوظ ✓' : 'احفظ العالم';
   $('loading').hidden = true;
   if (TEST) { state = 'play'; return; }
   if (!profile.settings.tut) await tutorial();
@@ -1451,9 +1453,9 @@ function endRound() {
     ${rewards.up ? `<div class="mvp" style="margin-top:8px;margin-bottom:0"><i>مستوى جديد</i>صرت مستوى ${profile.level}${ORDER.filter(k => WEAPONS[k].lvl > lvl0 && WEAPONS[k].lvl <= profile.level).map(k => ' · فتحت ' + WEAPONS[k].name).join('')}</div>` : ''}`;
   // a world a player built: like it, or report it if something in it is not OK
   if (map.user && accToken()) {
-    $('res').insertAdjacentHTML('beforeend', `<div style="display:flex;gap:6px;margin-top:8px"><button class="bt" id="wlike" style="margin:0;height:34px">عجبني هالعالم</button><button class="bt" id="wrep" style="margin:0;height:34px;width:auto;font-size:12px">بلّغ عنه</button></div>`);
-    const w = (k, t) => () => { fetch('/api/worlds/' + map.user + '/' + k, { method: 'POST', headers: { Authorization: 'Bearer ' + accToken() } }).catch(() => {}); $('wlike').disabled = $('wrep').disabled = true; toast(t); };
-    $('wlike').onclick = w('like', 'وصل · شكراً'); $('wrep').onclick = w('report', 'وصل التبليغ · منشوف العالم');
+    $('res').insertAdjacentHTML('beforeend', `<div style="display:flex;gap:6px;margin-top:8px"><button class="bt" id="wlike" style="margin:0;height:34px">عجبني هالعالم</button><button class="bt" id="wrep" aria-label="بلّغ عن هالعالم" title="بلّغ عن هالعالم" style="margin:0;height:34px;width:42px;padding:0">${WARN_ICON}</button></div>`);
+    $('wlike').onclick = () => { worldPost('like'); $('wlike').disabled = true; toast('وصل · شكراً'); };
+    $('wrep').onclick = () => openReport(map.user, toast);
   }
   votes = {}; myVote = null;
   for (const m of OPTS) votes[m.opt] = 0;
@@ -1479,6 +1481,11 @@ $('home').onclick = () => { location.href = '../../'; };
 $('quit').onclick = () => { location.href = '../../'; };
 $('resume').onclick = () => setPause(false);
 $('fbopen').onclick = () => { $('fb').hidden = !$('fb').hidden; };
+// a world a player built: keep it, send it to a friend, or report it (with a reason)
+const worldPost = (k, body) => (accToken() ? Promise.resolve() : sync(profile)).then(() => fetch('/api/worlds/' + map.user + '/' + k, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accToken() }, body: JSON.stringify(body || {}) })).then(r => r.json()).catch(() => null);
+$('wsave').onclick = async () => { const r = await worldPost('save'); if (r) { const uw = userWorlds.get(mapId); if (uw) uw.saved = r.saved; $('wsave').textContent = r.saved ? 'محفوظ ✓' : 'احفظ العالم'; toast(r.saved ? 'انحفظ · بتلاقيه بالعوالم ← المحفوظة' : 'شلناه من المحفوظة'); } else toast('ما في إنترنت هلّق'); };
+$('wshare').onclick = async () => { const url = location.origin + location.pathname + '?world=u' + map.user; try { if (navigator.share) await navigator.share({ title: 'Roptr', text: 'تعال العب معي بعالم «' + map.name + '»', url }); else { await navigator.clipboard.writeText(url); toast('انسخ الرابط · ابعتو لصاحبك'); } } catch (e) {} };
+$('wwarn').innerHTML = WARN_ICON; $('wwarn').onclick = () => openReport(map.user, toast);
 document.querySelectorAll('#fb [data-k]').forEach(b => b.onclick = () => {
   const info = { kind: b.dataset.k, map: mapId, mode, fps: lastFps, q: profile.settings?.quality || 'auto', screen: innerWidth + 'x' + innerHeight + '@' + devicePixelRatio, touch, online: !!net, ua: navigator.userAgent };
   fetch('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(info) }).catch(() => {});

@@ -116,7 +116,8 @@ async function api(req, res, url) {
   }
   if ((wm = /^\/api\/worlds\/(\d{1,7})$/.exec(url.pathname)) && req.method === 'GET') {
     const w = await worlds.get(+wm[1]); if (!w || w.hidden) return json(res, 404, {});
-    return json(res, 200, { id: w.id, name: w.name, theme: w.theme, data: w.data });
+    const me = token ? await acc.byToken(token) : null;
+    return json(res, 200, { id: w.id, name: w.name, theme: w.theme, data: w.data, saved: me ? await worlds.isSaved(w.id, me.id) : false });
   }
   if (url.pathname === '/api/contest') {
     const wk = worlds.weekOf(), top = await worlds.contest(wk);
@@ -129,17 +130,18 @@ async function api(req, res, url) {
     const b = await readBody(req, 800000);
     if (!validName(b.name) || !THEMES[b.theme]) return json(res, 400, { error: 'name' });
     const w = worlds.clean(b.data, b.theme); if (!w) return json(res, 400, { error: 'empty' });
-    const id = await worlds.save(me.id, +b.id || 0, b.name, b.theme, w);
+    const id = await worlds.save(me.id, +b.id || 0, b.name, b.theme, w, b.publish !== false);
     if (id === -1) return json(res, 400, { error: 'full' });
     if (!id) return json(res, 404, {});
     return json(res, 200, { id });
   }
-  if ((wm = /^\/api\/worlds\/(\d{1,7})(?:\/(play|like|report))?$/.exec(url.pathname))) {
+  if ((wm = /^\/api\/worlds\/(\d{1,7})(?:\/(play|like|report|save))?$/.exec(url.pathname))) {
     const id = +wm[1];
     if (req.method === 'DELETE' && !wm[2]) { await worlds.remove(me.id, id); return json(res, 200, {}); }
     if (req.method === 'POST' && wm[2] === 'play') return json(res, 200, { counted: await worlds.played(id, me.id, acc.giveGems) });
     if (req.method === 'POST' && wm[2] === 'like') { await worlds.like(id, me.id); return json(res, 200, {}); }
-    if (req.method === 'POST' && wm[2] === 'report') { await worlds.report(id, me.id); return json(res, 200, {}); }
+    if (req.method === 'POST' && wm[2] === 'report') { const b = await readBody(req); await worlds.report(id, me.id, b.reason, b.note); console.log('world report', id, b.reason); return json(res, 200, {}); }
+    if (req.method === 'POST' && wm[2] === 'save') return json(res, 200, { saved: await worlds.toggleSave(id, me.id) });
   }
   if (url.pathname === '/api/me' && req.method === 'GET') {
     // the phone is about to see every gift so far: later saves cannot claim them as missed again

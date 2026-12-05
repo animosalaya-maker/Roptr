@@ -4,9 +4,10 @@ import zlib from 'node:zlib';
 import { COLOR } from '../games/war/voxel.js';
 import { WSX, WSY, WSZ, WG, decode, encode, tidy, THEMES } from '../core/worldcode.js';
 
+export const REASONS = ['rude', 'shape', 'broken', 'other'];   // why a world was reported
 const PER_PLAY = 3, DAY_CAP = 300, MAX_OWN = 6, HIDE_AT = 5;          // gems per new player, most a builder can earn a day, worlds per player, reports that hide a world
 export const PRIZES = [500, 300, 150];                                 // weekly contest: the three most played worlds of the week
-let db = null; const mem = { worlds: new Map(), plays: new Set(), nextId: 1, paid: new Set(), earned: new Map() };
+let db = null; const mem = { saves: new Set(), worlds: new Map(), plays: new Set(), nextId: 1, paid: new Set(), earned: new Map() };
 
 export async function init(pool) {
   db = pool; if (!db) return;
@@ -17,7 +18,12 @@ export async function init(pool) {
     create table if not exists world_plays (world int not null, acct int not null, day date not null default current_date, primary key (world, acct, day));
     create table if not exists world_likes (world int not null, acct int not null, primary key (world, acct));
     create table if not exists world_reports (world int not null, acct int not null, primary key (world, acct));
-    create table if not exists contest_paid (week text primary key);`);
+    create table if not exists contest_paid (week text primary key);
+    create table if not exists world_saves (world int not null, acct int not null, at timestamptz default now(), primary key (world, acct));
+    alter table worlds add column if not exists listed bool not null default true;
+    alter table world_reports add column if not exists reason text;
+    alter table world_reports add column if not exists note text;
+    alter table world_reports add column if not exists at timestamptz default now();`);
 }
 
 // a small top-down picture (one pixel per column, lit a little by height), drawn here from the blocks, not sent by the player
@@ -47,16 +53,17 @@ export function clean(text, theme) {
   return { data: encode(d), thumb: thumb(d) };
 }
 
-const row = r => ({ id: r.id, name: r.name, theme: r.theme, plays: r.plays, likes: r.likes, by: r.by, mine: !!r.mine, created: r.created });
-export async function save(owner, id, name, theme, w) {
+const row = r => ({ id: r.id, name: r.name, theme: r.theme, plays: r.plays, likes: r.likes, by: r.by, mine: !!r.mine, saved: !!r.saved, listed: r.listed !== false, created: r.created });
+// publish = put it in the list for everyone; otherwise it is kept safe on the server, only for its builder (and anyone with the link)
+export async function save(owner, id, name, theme, w, publish) {
   if (db) {
-    if (id) { const r = await db.query('update worlds set name=$3, theme=$4, data=$5, thumb=$6, updated=now() where id=$1 and owner=$2 returning id', [id, owner, name, theme, w.data, w.thumb]); return r.rows[0]?.id || null; }
+    if (id) { const r = await db.query('update worlds set name=$3, theme=$4, data=$5, thumb=$6, listed = listed or $7, updated=now() where id=$1 and owner=$2 returning id', [id, owner, name, theme, w.data, w.thumb, !!publish]); return r.rows[0]?.id || null; }
     const n = await db.query('select count(*)::int as n from worlds where owner=$1', [owner]); if (n.rows[0].n >= MAX_OWN) return -1;
-    const r = await db.query('insert into worlds (owner, name, theme, data, thumb) values ($1,$2,$3,$4,$5) returning id', [owner, name, theme, w.data, w.thumb]); return r.rows[0].id;
+    const r = await db.query('insert into worlds (owner, name, theme, data, thumb, listed) values ($1,$2,$3,$4,$5,$6) returning id', [owner, name, theme, w.data, w.thumb, !!publish]); return r.rows[0].id;
   }
-  if (id) { const x = mem.worlds.get(id); if (!x || x.owner !== owner) return null; Object.assign(x, { name, theme, data: w.data, thumb: w.thumb }); return id; }
+  if (id) { const x = mem.worlds.get(id); if (!x || x.owner !== owner) return null; Object.assign(x, { name, theme, data: w.data, thumb: w.thumb, listed: x.listed || !!publish }); return id; }
   if ([...mem.worlds.values()].filter(x => x.owner === owner).length >= MAX_OWN) return -1;
-  const x = { id: mem.nextId++, owner, name, theme, data: w.data, thumb: w.thumb, plays: 0, likes: 0, reports: 0, hidden: false, created: new Date() };
+  const x = { id: mem.nextId++, owner, name, theme, data: w.data, thumb: w.thumb, listed: !!publish, plays: 0, likes: 0, reports: 0, hidden: false, created: new Date() };
   mem.worlds.set(x.id, x); return x.id;
 }
 export async function remove(owner, id) {
@@ -65,15 +72,29 @@ export async function remove(owner, id) {
 }
 export async function list(sort, me) {
   if (db) {
-    const order = sort === 'new' ? 'w.created desc' : 'w.plays desc, w.likes desc';
-    const r = await db.query(`select w.id, w.name, w.theme, w.plays, w.likes, w.created, a.name as by, (w.owner = $1) as mine from worlds w join accounts a on a.id = w.owner
-      where not w.hidden or w.owner = $1 order by ${sort === 'mine' ? 'w.updated desc' : order} limit 60`, [me || 0]);
-    return r.rows.filter(x => sort !== 'mine' || x.mine).map(row);
+    const order = sort === 'new' ? 'w.created desc' : sort === 'mine' ? 'w.updated desc' : sort === 'saved' ? 's.at desc' : 'w.plays desc, w.likes desc';
+    const where = sort === 'mine' ? 'w.owner = $1' : sort === 'saved' ? 's.acct is not null and not w.hidden' : 'not w.hidden and w.listed';
+    const r = await db.query(`select w.id, w.name, w.theme, w.plays, w.likes, w.created, w.listed, a.name as by, (w.owner = $1) as mine, (s.acct is not null) as saved
+      from worlds w join accounts a on a.id = w.owner left join world_saves s on s.world = w.id and s.acct = $1
+      where ${where} order by ${order} limit 60`, [me || 0]);
+    return r.rows.map(row);
   }
-  let l = [...mem.worlds.values()].filter(x => !x.hidden || x.owner === me).map(x => ({ ...x, by: 'لاعب', mine: x.owner === me }));
-  if (sort === 'mine') l = l.filter(x => x.mine);
+  let l = [...mem.worlds.values()].map(x => ({ ...x, by: 'لاعب', mine: x.owner === me, saved: mem.saves.has(x.id + ':' + me) }));
+  l = l.filter(sort === 'mine' ? x => x.mine : sort === 'saved' ? x => x.saved && !x.hidden : x => !x.hidden && x.listed);
   l.sort(sort === 'new' ? (a, b) => b.id - a.id : (a, b) => b.plays - a.plays || b.likes - a.likes);
   return l.slice(0, 60).map(row);
+}
+export async function isSaved(id, acct) {
+  if (db) return (await db.query('select 1 from world_saves where world=$1 and acct=$2', [id, acct])).rowCount > 0;
+  return mem.saves.has(id + ':' + acct);
+}
+// keep a world in "saved" so it is easy to find again (tap again to take it out)
+export async function toggleSave(id, acct) {
+  if (db) {
+    const d = await db.query('delete from world_saves where world=$1 and acct=$2', [id, acct]); if (d.rowCount) return false;
+    await db.query('insert into world_saves (world, acct) values ($1,$2) on conflict do nothing', [id, acct]); return true;
+  }
+  const k = id + ':' + acct; if (mem.saves.has(k)) { mem.saves.delete(k); return false; } mem.saves.add(k); return true;
 }
 export async function get(id) {
   if (db) { const r = await db.query('select id, owner, name, theme, data, hidden from worlds where id=$1', [id]); return r.rows[0] || null; }
@@ -101,8 +122,10 @@ export async function like(id, acct) {
   const w = mem.worlds.get(id); if (w) w.likes++;
 }
 // enough different players reported it: hidden from the list until someone looks at it
-export async function report(id, acct) {
-  if (db) { const r = await db.query('insert into world_reports values ($1,$2) on conflict do nothing', [id, acct]); if (r.rowCount) await db.query('update worlds set reports = reports + 1, hidden = (reports + 1 >= $2) where id=$1', [id, HIDE_AT]); return; }
+// note: what the player wrote, only read by us (never shown to other players)
+export async function report(id, acct, reason, note) {
+  reason = REASONS.includes(reason) ? reason : 'other'; note = String(note || '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 300) || null;
+  if (db) { const r = await db.query('insert into world_reports (world, acct, reason, note) values ($1,$2,$3,$4) on conflict do nothing', [id, acct, reason, note]); if (r.rowCount) await db.query('update worlds set reports = reports + 1, hidden = (reports + 1 >= $2) where id=$1', [id, HIDE_AT]); return; }
   const w = mem.worlds.get(id); if (w && ++w.reports >= HIDE_AT) w.hidden = true;
 }
 // the week starts on Monday (UTC); its name is the date of that Monday

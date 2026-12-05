@@ -45,6 +45,7 @@ select{font:inherit;font-size:13px;font-weight:900;height:36px;border-radius:8px
   <select id="theme" aria-label="الأرض"></select>
   <div class="grow"></div>
   <button class="bt" id="undo">رجّع</button>
+  <button class="bt" id="save">احفظ</button>
   <button class="bt" id="test">جرّب</button>
   <button class="bt pri" id="pub">انشر</button>
 </div>
@@ -217,16 +218,18 @@ $('put').addEventListener('touchstart', e => { e.preventDefault(); act(false); }
 $('rm').addEventListener('touchstart', e => { e.preventDefault(); act(true); });
 
 // ---------------------------------------------------------------- try it, publish
-$('test').onclick = async () => { const id = await publish(true); if (id) location.href = '../games/war/?world=u' + id + '&private'; };
-$('pub').onclick = () => publish(false);
-async function publish(quiet) {
+$('test').onclick = async () => { const id = await publish('test'); if (id) location.href = '../games/war/?world=u' + id + '&private'; };
+$('save').onclick = async () => { if (await publish('save')) toast('انحفظ عالسيرفر · بتلاقيه بـ«عوالمي»'); };
+$('pub').onclick = () => publish('publish');
+// save: kept safe on our server, only for you; publish: also shown to everyone in the worlds list
+async function publish(kind) {
   const name = $('na').value + ' ' + $('nb').value;
   $('pub').disabled = true;
   try {
     await sync(me);
-    const r = await api('worlds', 'POST', { id: worldId || undefined, name, theme, data: encode(world.data) });
+    const r = await api('worlds', 'POST', { id: worldId || undefined, name, theme, data: encode(world.data), publish: kind === 'publish' });
     worldId = r.id; saveDraft();
-    if (!quiet) { $('dtitle').textContent = 'انتشر عالمك!'; $('dtext').textContent = name + ' صار بقائمة العوالم. كل ما حدا جديد يلعب فيه بتربح جواهر.'; $('done').hidden = false; }
+    if (kind === 'publish') { $('dtitle').textContent = 'انتشر عالمك!'; $('dtext').textContent = name + ' صار بقائمة العوالم. كل ما حدا جديد يلعب فيه بتربح جواهر.'; $('done').hidden = false; }
     return worldId;
   } catch (e) {
     const err = e.body?.error || e.error;
@@ -286,7 +289,7 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 start();
-window.__build = { act, setCells, get world() { return world; }, pos, setView(y, p) { yaw = y; pitch = p; }, publish };
+window.__build = { act, setCells, get world() { return world; }, pos, setView(y, p) { yaw = y; pitch = p; }, publish: q => publish(q === true ? 'test' : q || 'publish') };
 </script>
 </body>
 </html>

@@ -173,13 +173,14 @@ html,body{background:#000;touch-action:none;overscroll-behavior:none}
 <div class="ov" id="tut" hidden><div class="box tut"><h2>كيف بتلعب</h2><p id="tutgoal"></p><div class="tips" id="tips"></div><button class="bt pri" id="tutok">فهمت · يلا</button></div></div>
 <div class="ov" id="countdown" hidden style="background:transparent;backdrop-filter:none;pointer-events:none"><div class="count num" id="cnum">3</div></div>
 <div class="ov dead" id="dead" hidden><div class="box"><h2>طيّرك <b id="killer"></b></h2><p>بترجع بعد <span class="num" id="rsp">4</span> ثواني</p></div></div>
-<div class="ov" id="paused" hidden><div class="box">
+<div class="ov" id="paused" hidden><div class="box" style="position:relative"><button id="wwarn" hidden aria-label="بلّغ عن هالعالم" title="بلّغ عن هالعالم" style="position:absolute;top:10px;left:10px;width:34px;height:34px;border-radius:8px;background:#FFFFFF14;display:flex;align-items:center;justify-content:center"></button>
   <h2>وقفة</h2><p id="mapname"></p><p id="room" style="font-size:12px"></p><div class="plist" id="plist"></div>
   <div class="slider">الحساسية <input type="range" id="sens" min="0.3" max="2.5" step="0.1"></div>
   <div class="slider">الصوت <input type="range" id="vol" min="0" max="1" step="0.05"></div>
   <div class="slider">الموسيقى <input type="range" id="mus" min="0" max="1" step="0.05"></div>
   <div class="slider">الرسوم <span style="display:flex;gap:4px"><button class="bt q" data-q="low" style="width:auto;height:30px;margin:0">خفيفة</button><button class="bt q" data-q="high" style="width:auto;height:30px;margin:0">عالية</button></span></div>
   <button class="bt pri" id="resume">كمّل</button>
+  <div id="wacts" hidden><div class="fbk" style="grid-template-columns:1fr 1fr;margin-top:6px"><button class="bt" id="wsave">احفظ العالم</button><button class="bt" id="wshare">ابعتو لصاحبك</button></div></div>
   <button class="bt" id="fbopen">في مشكلة؟ خبّرنا</button>
   <div id="fb" hidden><p style="font-size:12px;margin:6px 0">شو صار؟</p><div class="fbk">
     <button class="bt" data-k="stuck">علّقت</button><button class="bt" data-k="slow">بطيئة</button><button class="bt" data-k="button">زر ما بيشتغل</button>
