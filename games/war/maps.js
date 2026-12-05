@@ -671,72 +671,100 @@ export const MAPS = { dock, towers, valley, resort, refinery, airfield, souk, st
 // Every number gives a different (but always fair, mirrored) map in one of four themes.
 const THEMES = [
   { id: 'city', name: 'حي', ground: B.CONC2, road: B.ASPHALT, walls: [B.CONC, B.BRICK, B.TEAL, B.WHITE, B.CONC2], sky: 'day', trees: 'round' },
-  { id: 'industry', name: 'المنطقة الصناعية', ground: B.CONC2, road: B.ASPHALT, walls: [B.RUST, B.STEEL, B.OLIVE, B.TEAL], sky: 'dusk', trees: 'none' },
+  { id: 'industry', name: 'مصانع', ground: B.CONC2, road: B.ASPHALT, walls: [B.RUST, B.STEEL, B.OLIVE, B.TEAL], sky: 'dusk', trees: 'none' },
   { id: 'desert', name: 'واحة', ground: B.SAND, road: B.DIRT, walls: [B.SAND, B.WOOD, B.WHITE, B.CRATE], sky: 'morning', trees: 'palm' },
-  { id: 'winter', name: 'قاعدة التلج', ground: B.WHITE, road: B.CONC2, walls: [B.CONC, B.STEEL, B.WOOD, B.DARK], sky: 'morning', trees: 'pine' },
+  { id: 'winter', name: 'معسكر', ground: B.WHITE, road: B.CONC2, walls: [B.CONC, B.STEEL, B.WOOD, B.DARK], sky: 'morning', trees: 'pine' },
+  { id: 'forest', name: 'غابة', ground: B.GRASS, road: B.DIRT, walls: [B.WOOD, B.BRICK, B.WHITE], sky: 'day', trees: 'round' },
+  { id: 'ruins', name: 'أطلال', ground: B.DIRT, road: B.CONC2, walls: [B.CONC, B.BRICK, B.SAND, B.CONC2], sky: 'dusk', trees: 'none' },
 ];
-const ORD = ['', 'الأول', 'التاني', 'التالت', 'الرابع', 'الخامس', 'السادس', 'السابع', 'التامن', 'التاسع', 'العاشر'];
+const PLACES = ['الياسمين', 'الزيتون', 'النخيل', 'السنديان', 'الصنوبر', 'الصخر', 'الريح', 'الشمس', 'القمر', 'المنارة', 'الجسر', 'القلعة', 'الوادي', 'التلّة', 'النهر', 'البحيرة', 'الحصن', 'السهل', 'الغيم', 'الفجر'];
+const DESC = { city: 'شوارع · بنايات · ساحة', industry: 'مخازن · رافعات · حديد', desert: 'رمل · نخل · بيوت طين', winter: 'تلج · صنوبر · ثكنات', forest: 'شجر كثيف · كبائن · بحيرة', ruins: 'بنايات مهدّمة · ركام · ممرّات' };
+const SIZES = [144, 160, 176];
 export function genInfo(n) {
-  const t = THEMES[n % THEMES.length], k = Math.floor(n / THEMES.length) + 1;
-  return { id: 'g' + n, name: `${t.name} ${k <= 10 ? ORD[k] : k}`, desc: { city: 'شوارع · بنايات · ساحة', industry: 'مخازن · رافعات · حديد', desert: 'رمل · نخل · بيوت طين', winter: 'تلج · صنوبر · ثكنات' }[t.id], theme: t.id };
+  const t = THEMES[n % THEMES.length], k = Math.floor(n / THEMES.length), S = SIZES[Math.floor(n / THEMES.length) % SIZES.length];
+  return { id: 'g' + n, name: `${t.name} ${PLACES[k % PLACES.length]}${k >= PLACES.length ? ' ' + (Math.floor(k / PLACES.length) + 1) : ''}`, desc: DESC[t.id] + (S >= 176 ? ' · كبيرة جداً' : ' · كبيرة'), theme: t.id, size: S };
 }
 function generated(n) {
-  const t = THEMES[n % THEMES.length], R = rng(1000 + n * 7919), info = genInfo(n);
-  const w = new VoxelWorld(112, 48, 112);
+  const t = THEMES[n % THEMES.length], R = rng(1000 + n * 7919), info = genInfo(n), S = info.size, C = S / 2, E = S - 1;
+  const w = new VoxelWorld(S, 48, S);
   ground(w, t.ground);
   const one = new Build(w);
   // roads: a cross through the middle plus a ring
-  one.box(53, 3, 0, 58, 3, 111, t.road); one.box(0, 3, 53, 111, 3, 58, t.road);
-  const ring = 20 + Math.floor(R() * 10);
-  one.walls(ring, 3, ring, 111 - ring, 3, 111 - ring, t.road); one.walls(ring + 1, 3, ring + 1, 110 - ring, 3, 110 - ring, t.road);
+  one.box(C - 3, 3, 0, C + 2, 3, E, t.road); one.box(0, 3, C - 3, E, 3, C + 2, t.road);
+  const ring = Math.round(S * 0.2) + Math.floor(R() * 8);
+  one.walls(ring, 3, ring, E - ring, 3, E - ring, t.road); one.walls(ring + 1, 3, ring + 1, E - 1 - ring, 3, E - 1 - ring, t.road);
   // centre objective: a monument plaza (fountain / statue / clock tower)
-  one.box(44, 3, 44, 67, 3, 67, t.id === 'winter' ? B.CONC : B.TILE);
+  one.box(C - 12, 3, C - 12, C + 11, 3, C + 11, t.id === 'winter' ? B.CONC : t.id === 'forest' ? B.DIRT : B.TILE);
   const mon = Math.floor(R() * 3);
-  if (mon === 0) { one.walls(51, G, 51, 60, G, 60, B.CONC); one.box(52, 3, 52, 59, 3, 59, B.WATER); one.box(55, G, 55, 56, G + 4, 56, B.WHITE); }
-  else if (mon === 1) { one.box(53, G, 53, 58, G + 1, 58, B.CONC); one.box(55, G + 2, 55, 56, G + 7, 56, B.STEEL); one.box(54, G + 8, 54, 57, G + 9, 57, B.YELLOW); }
-  else { one.walls(53, G, 53, 58, G + 16, 58, t.walls[0]); one.box(53, G + 17, 53, 58, G + 17, 58, B.ROOF); for (const [x, z] of [[55, 53], [56, 58], [53, 55], [58, 56]]) one.box(x, G, z, x, G + 2, z, B.AIR); for (let s = 0; s < 16; s++) one.setRaw(54 + (s % 4 < 2 ? s % 2 : 3), G + s, 54 + (s % 4 >= 2 ? 3 : 0), B.WOOD); one.box(54, G + 13, 52, 57, G + 15, 52, B.WHITE); }
-  for (const [x, z] of [[46, 46], [64, 46], [46, 64], [64, 64]]) one.box(x, G, z, x + 1, G + 1, z + 1, B.SANDBAG);
+  if (mon === 0) { one.walls(C - 5, G, C - 5, C + 4, G, C + 4, B.CONC); one.box(C - 4, 3, C - 4, C + 3, 3, C + 3, B.WATER); one.box(C - 1, G, C - 1, C, G + 4, C, B.WHITE); }
+  else if (mon === 1) { one.box(C - 3, G, C - 3, C + 2, G + 1, C + 2, B.CONC); one.box(C - 1, G + 2, C - 1, C, G + 7, C, B.STEEL); one.box(C - 2, G + 8, C - 2, C + 1, G + 9, C + 1, B.YELLOW); }
+  else {
+    const a = C - 3, z = C + 2;
+    one.walls(a, G, a, z, G + 16, z, t.walls[0]); one.box(a, G + 17, a, z, G + 17, z, B.ROOF);
+    for (const [x, zz] of [[C - 1, a], [C, z], [a, C - 1], [z, C]]) one.box(x, G, zz, x, G + 2, zz, B.AIR);
+    for (let s = 0; s < 16; s++) one.setRaw(a + 1 + (s % 4 < 2 ? s % 2 : 3), G + s, a + 1 + (s % 4 >= 2 ? 3 : 0), B.WOOD);
+    one.box(a + 1, G + 13, a - 1, a + 4, G + 15, a - 1, B.WHITE);
+  }
+  for (const [x, z] of [[C - 10, C - 10], [C + 8, C - 10], [C - 10, C + 8], [C + 8, C + 8]]) one.box(x, G, z, x + 1, G + 1, z + 1, B.SANDBAG);
+  const half = C - 6;                                                   // each team builds on z < half
   for (const m of [false, true]) {
     const b = new Build(w, m);
-    b.box(40, 3, 1, 71, 3, 12, B.CONC2); b.walls(40, G, 1, 71, G + 1, 12, B.CONC); b.box(50, G, 12, 61, G + 1, 12, B.AIR);
-    b.beacon(42, 3); b.beacon(69, 3);
-    // buildings on a loose grid on this half (z < 50), never on the roads
-    const lots = [];
-    for (let gz = 0; gz < 3; gz++) for (let gx = 0; gx < 5; gx++) lots.push([4 + gx * 22, 14 + gz * 12]);
-    for (const [lx, lz] of lots) {
-      if (R() < 0.3) continue;
-      const wdt = 8 + Math.floor(R() * 8), dep = 7 + Math.floor(R() * 4);
-      let x0 = lx + Math.floor(R() * 4), z0 = lz;
-      if (x0 + wdt > 52 && x0 < 60) continue;                       // keep the main road clear
-      if (z0 < 13 && x0 + wdt > 38 && x0 < 74) continue;             // and the base
-      if (z0 + dep > 50) continue;
+    b.box(C - 16, 3, 1, C + 15, 3, 12, B.CONC2); b.walls(C - 16, G, 1, C + 15, G + 1, 12, B.CONC); b.box(C - 6, G, 12, C + 5, G + 1, 12, B.AIR);
+    b.beacon(C - 14, 3); b.beacon(C + 13, 3);
+    const clear = (x0, z0, x1, z1) => {                                 // nothing on the roads or the base
+      if (x1 > C - 5 && x0 < C + 4) return false;
+      if (z0 < 14 && x1 > C - 18 && x0 < C + 18) return false;
+      for (const r of [ring, ring + 1]) if ((z0 <= r && z1 >= r) || (x0 <= r && x1 >= r) || (x0 <= E - r && x1 >= E - r)) return false;
+      return z1 < half;
+    };
+    // buildings on a loose grid
+    for (let lz = 14; lz < half - 6; lz += 13) for (let lx = 4; lx < S - 12; lx += 18) {
+      if (R() < 0.18) continue;
+      const wdt = 8 + Math.floor(R() * 9), dep = 7 + Math.floor(R() * 4), x0 = lx + Math.floor(R() * 4), z0 = lz;
+      if (!clear(x0 - 1, z0 - 1, x0 + wdt + 1, z0 + dep + 1)) continue;
       const wall = t.walls[Math.floor(R() * t.walls.length)], tall = t.id === 'city' ? 1 + Math.floor(R() * 5) : 1 + Math.floor(R() * 2);
       if (t.id === 'industry' && R() < 0.5) {
         b.walls(x0, G, z0, x0 + wdt, G + 6, z0 + dep, wall); b.box(x0, G + 7, z0, x0 + wdt, G + 7, z0 + dep, B.ROOF);
         b.box(x0 + 2, G, z0 + dep, x0 + wdt - 2, G + 4, z0 + dep, B.AIR); b.box(x0 + 2, G, z0, x0 + 4, G + 2, z0, B.AIR);
-      } else b.building(x0, z0, wdt, dep, tall, wall, { roof: t.id === 'desert' ? B.WOOD : B.ROOF, glass: t.id !== 'desert' });
+        if (R() < 0.5) b.cyl(x0 + wdt + 4, z0 + 4, 3, G, G + 8 + Math.floor(R() * 6), B.STEEL, true);
+      } else if (t.id === 'forest') {
+        b.walls(x0, G, z0, x0 + 7, G + 3, z0 + 6, B.WOOD); for (let k = 0; k < 4; k++) b.box(x0, G + 4 + k, z0 + k, x0 + 7, G + 4 + k, z0 + 6 - k, k === 3 ? B.ROOF : B.WOOD);
+        b.box(x0 + 3, G, z0 + 6, x0 + 4, G + 2, z0 + 6, B.AIR); b.box(x0 + 1, G + 1, z0, x0 + 2, G + 2, z0, B.GLASS); b.box(x0 + 5, G + 1, z0, x0 + 6, G + 2, z0, B.GLASS);
+      } else b.building(x0, z0, wdt, dep, tall, wall, { roof: t.id === 'desert' ? B.WOOD : B.ROOF, glass: t.id !== 'desert' && t.id !== 'ruins' });
+      if (t.id === 'ruins') {                                            // knock holes in it and leave rubble about
+        for (let k = 0; k < 3; k++) { const hx = x0 + Math.floor(R() * wdt), hz = z0 + Math.floor(R() * dep), hy = G + 2 + Math.floor(R() * tall * 4), r = 2 + Math.floor(R() * 2);
+          for (let y = -r; y <= r; y++) for (let z = -r; z <= r; z++) for (let x = -r; x <= r; x++) if (x * x + y * y + z * z <= r * r && hy + y > 3) b.setRaw(hx + x, hy + y, hz + z, B.AIR); }
+        for (let k = 0; k < 6; k++) { const rx = x0 - 2 + Math.floor(R() * (wdt + 4)), rz = z0 - 2 + Math.floor(R() * (dep + 4)); if (b.get(rx, G, rz) === B.AIR) b.setRaw(rx, G, rz, wall); }
+      }
     }
+    // a pond in the forest
+    if (t.id === 'forest') { const px = 10 + Math.floor(R() * (C - 30)), pz = 16 + Math.floor(R() * (half - 30)); if (clear(px - 7, pz - 7, px + 7, pz + 7)) for (let z = -6; z <= 6; z++) for (let x = -7; x <= 7; x++) if (x * x / 49 + z * z / 36 <= 1) b.setRaw(px + x, 3, pz + z, B.WATER); }
+    // dunes in the desert, snow banks in winter
+    if (t.id === 'desert' || t.id === 'winter') for (let i = 0; i < Math.round(S / 30); i++) { const dx = 6 + Math.floor(R() * (S - 12)), dz = 16 + Math.floor(R() * (half - 22)), r = 3 + Math.floor(R() * 3); if (!clear(dx - r, dz - r, dx + r, dz + r)) continue; for (let k = 0; k <= r >> 1; k++) b.cyl(dx, dz, r - k * 2, G + k, G + k, t.ground); }
     // props
-    for (let i = 0; i < 10; i++) {
-      const x = 4 + Math.floor(R() * 100), z = 14 + Math.floor(R() * 34), kind = Math.floor(R() * 5);
-      if (b.get(x, G, z) !== B.AIR || b.get(x + 4, G, z + 4) !== B.AIR) continue;
+    const nProps = Math.round(10 * (S / 112) ** 2);
+    for (let i = 0; i < nProps; i++) {
+      const x = 4 + Math.floor(R() * (S - 12)), z = 14 + Math.floor(R() * (half - 16)), kind = Math.floor(R() * 5);
+      if (!clear(x, z, x + 6, z + 6) || b.get(x, G, z) !== B.AIR || b.get(x + 4, G, z + 4) !== B.AIR) continue;
       if (kind === 0) b.container(x, G, z, 6, R() < 0.5, [B.RUST, B.TEAL, B.OLIVE][i % 3]);
-      else if (kind === 1 && t.id !== 'desert') b.car(x, z, R() < 0.5, [B.WHITE, B.BLUE, B.ORANGE, B.DARK][i % 4]);
+      else if (kind === 1 && t.id !== 'desert' && t.id !== 'forest') b.car(x, z, R() < 0.5, [B.WHITE, B.BLUE, B.ORANGE, B.DARK][i % 4]);
       else if (kind === 2) b.sandbags(x, z, 4 + Math.floor(R() * 3), R() < 0.5);
       else b.box(x, G, z, x + 1, G + Math.floor(R() * 2), z + 1, B.CRATE);
     }
-    for (let i = 0; i < 12; i++) {
-      const x = 2 + Math.floor(R() * 106), z = 2 + Math.floor(R() * 46);
-      if (b.get(x, G, z) !== B.AIR || b.get(x, 3, z) === t.road || (z < 14 && x > 36 && x < 76)) continue;
-      if (t.trees === 'palm') b.palm(x, z, 6); else if (t.trees === 'round') b.tree(x, z, 5); else if (t.trees === 'pine') b.tree(x, z, 5, true);
+    const nTrees = Math.round((t.id === 'forest' ? 60 : 12) * (S / 112) ** 2);
+    for (let i = 0; i < nTrees; i++) {
+      const x = 2 + Math.floor(R() * (S - 6)), z = 2 + Math.floor(R() * (half - 2));
+      if (b.get(x, G, z) !== B.AIR || b.get(x, 3, z) === t.road || b.get(x, 3, z) === B.WATER || (z < 14 && x > C - 20 && x < C + 20) || (x > C - 5 && x < C + 4)) continue;
+      if (t.trees === 'palm') b.palm(x, z, 6); else if (t.trees === 'round') b.tree(x, z, 4 + Math.floor(R() * 3)); else if (t.trees === 'pine') b.tree(x, z, 5, true);
+      else if (t.id === 'ruins') b.box(x, G, z, x + Math.floor(R() * 2), G + Math.floor(R() * 2), z + 1, B.CONC2);
       else { b.box(x, G, z, x, G + 4, z, B.DARK); b.setRaw(x, G + 5, z, B.YELLOW); }
     }
-    b.sandbags(46, 16, 6, true); b.sandbags(60, 16, 6, true);
-    for (const z of [18, 34]) { b.lamp(51, z); b.lamp(60, z); }
+    b.sandbags(C - 10, 16, 6, true); b.sandbags(C + 4, 16, 6, true);
+    for (let z = 18; z < half; z += 16) { b.lamp(C - 5, z); b.lamp(C + 4, z); }
   }
-  return { w, name: info.name, id: info.id, sky: t.sky, theme: t.id, spawns: spawns(w, [[46, 4], [50, 7], [55, 4], [60, 7], [65, 4], [48, 10], [63, 10]]) };
+  return { w, name: info.name, id: info.id, sky: t.sky, theme: t.id, spawns: spawns(w, [[C - 10, 4], [C - 6, 7], [C - 1, 4], [C + 4, 7], [C + 9, 4], [C - 8, 10], [C + 7, 10]]) };
 }
-export const GEN_COUNT = 40;
+export const GEN_COUNT = 100;
 export function getMap(id) {
   if (MAPS[id]) return MAPS[id]();
   const n = /^g(\d{1,3})$/.exec(id); if (n && +n[1] < GEN_COUNT) return generated(+n[1]);
