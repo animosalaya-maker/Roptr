@@ -37,6 +37,11 @@ h1{margin:0;font-size:20px;font-weight:900}
 .sheet button.warn{color:#FF8A8A}
 .wb{position:absolute;top:5px;left:5px;z-index:3;width:30px;height:30px;border-radius:7px;background:#0B0E14C8;display:flex;align-items:center;justify-content:center}
 .sheet .pic{position:relative}
+.srch{grid-column:1/-1;display:flex;align-items:center;gap:8px;height:42px;padding:0 12px;border-radius:10px;background:#0B0E14;border:1px solid #FFFFFF26}
+.srch input{flex:1;min-width:0;height:100%;background:none;border:0;outline:0;color:var(--txt);font:inherit;font-size:14px;-webkit-user-select:text;user-select:text}
+.srch:focus-within{border-color:#FF7A33}
+.grid.mp{grid-auto-rows:auto}.grid.mp .card{height:150px}
+.sub{grid-column:1/-1;font-size:12.5px;font-weight:900;color:var(--dim);margin-top:4px}
 .fl{grid-column:1/-1;display:flex;gap:5px;flex-wrap:wrap}
 .fl span{height:26px;padding:0 10px;display:flex;align-items:center;font-size:11.5px;font-weight:900;border-radius:7px;background:#FFFFFF0F;color:var(--dim);cursor:pointer}
 .fl span.on{background:#FFFFFF2A;color:var(--txt)}
@@ -103,7 +108,7 @@ const auth = () => token() ? { Authorization: 'Bearer ' + token() } : {};
 const T = '../assets/thumbs/';
 $('feat').innerHTML = `
   <div class="im" style="background-image:url(${T}war-dock.png)"><span class="tg n">لعبتنا</span></div>
-  <div class="in"><b>حرب المكعّبات</b><div class="meta"><span class="on"><i class="dot"></i><span class="num" id="online">0</span> أونلاين</span><span>212 ماب</span></div>
+  <div class="in"><b>حرب المكعّبات</b><div class="meta"><span class="on"><i class="dot"></i><span class="num" id="online">0</span> أونلاين</span><span>${MAP_LIST.length} ماب</span></div>
   <p>فريقين، 5 ضد 5. اهدم حيطانهن، ابنِ حيطانك، واحتلّ النص. كل شي بالماب بينكسر.</p>
   <div class="btns"><button class="pl" onclick="location.href='../games/war/'"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 1l10 6-10 6z" fill="#10162B"/></svg>العب</button><button class="jn" onclick="location.href='../games/war/?private'">مع صحابي</button></div>
   <div class="servers"><span>…</span></div>
@@ -134,10 +139,28 @@ const GENBG = { city: 'linear-gradient(160deg,#6FA8DC,#B9B4AA 60%,#46484E)', ind
 const KINDS = [['all', 'الكل'], ['hand', 'المميّزة'], ['city', 'حي'], ['industry', 'مصانع'], ['desert', 'واحة'], ['winter', 'معسكر'], ['forest', 'غابة'], ['ruins', 'أطلال'], ['beach', 'شاطئ'], ['mountain', 'جبال']];
 let kind = 'all';
 const mapBg = m => m.gen ? GENBG[m.theme] : `url(${T}war-${m.id}.png) center/cover`;
+// search: letters that look alike count as the same (أ إ آ ا, ة ه, ى ي) and marks are ignored
+const norm = t => String(t).toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').trim();
+let mq = '', mqT = 0, mqN = 0;
 function showMaps() {
-  const l = MAP_LIST.filter(m => kind === 'all' || (kind === 'hand' ? !m.gen : m.theme === kind));
-  $('grid').innerHTML = `<div class="fl">${KINDS.map(([k, n]) => `<span data-k="${k}" class="${k === kind ? 'on' : ''}">${n}</span>`).join('')}</div>` +
-    l.map(m => `<div class="card" data-map="${m.id}"><div class="im" style="background:${mapBg(m)}">${m.gen ? '' : '<span class="tg n">مميّزة</span>'}</div><div class="in"><b>${esc(m.name)}</b><div class="meta"><span>${esc(m.desc)}</span></div></div></div>`).join('');
+  $('grid').innerHTML = `<label class="srch"><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="7.5" cy="7.5" r="5.5" stroke="#EDEAE3A6" stroke-width="2" fill="none"/><path d="M12 12l4.5 4.5" stroke="#EDEAE3A6" stroke-width="2.2" stroke-linecap="round"/></svg><input id="mq" type="search" placeholder="دوّر على ماب أو عالم… (اسم، بحر، نهر، تلج…)" value="${esc(mq)}" autocomplete="off"></label>
+    <div class="fl">${KINDS.map(([k, n]) => `<span data-k="${k}" class="${k === kind ? 'on' : ''}">${n}</span>`).join('')}</div><div id="mres" style="display:contents"></div>`;
+  const inp = $('mq');
+  inp.oninput = () => { mq = inp.value; mapResults(); };
+  inp.onkeydown = e => { if (e.key === 'Enter') inp.blur(); };
+  mapResults();
+}
+function mapResults() {
+  const q = norm(mq), words = q.split(/\s+/).filter(Boolean);
+  const l = MAP_LIST.filter(m => (kind === 'all' || (kind === 'hand' ? !m.gen : m.theme === kind)) && words.every(w => norm(m.name + ' ' + m.desc).includes(w)));
+  const mapCard = m => `<div class="card" data-map="${m.id}"><div class="im" style="background:${mapBg(m)}">${m.gen ? '' : '<span class="tg n">مميّزة</span>'}</div><div class="in"><b>${esc(m.name)}</b><div class="meta"><span>${esc(m.desc)}</span></div></div></div>`;
+  $('mres').innerHTML = (q ? `<div class="sub">${l.length ? l.length + ' ماب' : 'ما في ماب بهالاسم'}</div>` : '') + l.map(mapCard).join('') + (q ? '<div id="ures" style="display:contents"></div>' : '');
+  clearTimeout(mqT); if (!q) return;
+  const n = ++mqN;
+  mqT = setTimeout(async () => {   // worlds players built, from the server
+    try { const r = await fetch('../api/worlds?sort=top&q=' + encodeURIComponent(mq.trim())).then(r => r.json()); if (n !== mqN || !$('ures')) return; r.worlds.forEach(w => shown.set(w.id, w));
+      $('ures').innerHTML = r.worlds.length ? `<div class="sub">عوالم بناها لاعبين (${r.worlds.length})</div>` + r.worlds.map(card).join('') : ''; } catch (e) {}
+  }, 300);
 }
 function openMap(m) {
   $('spic').style.background = mapBg(m); $('spic').innerHTML = '';
@@ -156,7 +179,7 @@ function openMap(m) {
 async function show(t) {
   tab = t; for (const s of $('tabs').children) s.classList.toggle('on', s.dataset.t === t);
   const g = $('grid'); g.style.gridAutoRows = t === 'cup' ? 'min-content' : '';
-  g.style.gridTemplateRows = t === 'maps' ? 'auto' : '';
+  g.style.gridTemplateRows = ''; g.classList.toggle('mp', t === 'maps');
   if (t === 'maps') return showMaps();
   if (t === 'cup') {
     const c = contest || await fetch('../api/contest').then(r => r.json()).catch(() => null);

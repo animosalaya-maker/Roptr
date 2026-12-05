@@ -72,16 +72,19 @@ export async function remove(owner, id) {
   if (db) return db.query('delete from worlds where id=$1 and owner=$2', [id, owner]);
   const x = mem.worlds.get(id); if (x && x.owner === owner) mem.worlds.delete(id);
 }
-export async function list(sort, me) {
+export async function list(sort, me, q = '') {
+  q = String(q || '').trim().slice(0, 30);
   if (db) {
     const order = sort === 'new' ? 'w.created desc' : sort === 'mine' ? 'w.updated desc' : sort === 'saved' ? 's.at desc' : 'w.plays desc, w.likes desc';
     const where = sort === 'mine' ? 'w.owner = $1' : sort === 'saved' ? 's.acct is not null and not w.hidden' : 'not w.hidden and w.listed';
     const r = await db.query(`select w.id, w.name, w.theme, w.plays, w.likes, w.created, w.listed, a.name as by, (w.owner = $1) as mine, (s.acct is not null) as saved
       from worlds w join accounts a on a.id = w.owner left join world_saves s on s.world = w.id and s.acct = $1
-      where ${where} order by ${order} limit 60`, [me || 0]);
+      where ${where} and ($2 = '' or translate(w.name, 'أإآةى', 'اااهي') ilike '%' || translate($2, 'أإآةى', 'اااهي') || '%' or translate(a.name, 'أإآةى', 'اااهي') ilike '%' || translate($2, 'أإآةى', 'اااهي') || '%' or w.id::text = ltrim(lower($2), 'u'))
+      order by ${order} limit 60`, [me || 0, q]);
     return r.rows.map(row);
   }
   let l = [...mem.worlds.values()].map(x => ({ ...x, by: 'لاعب', mine: x.owner === me, saved: mem.saves.has(x.id + ':' + me) }));
+  if (q) l = l.filter(x => x.name.includes(q));
   l = l.filter(sort === 'mine' ? x => x.mine : sort === 'saved' ? x => x.saved && !x.hidden : x => !x.hidden && x.listed);
   l.sort(sort === 'new' ? (a, b) => b.id - a.id : (a, b) => b.plays - a.plays || b.likes - a.likes);
   return l.slice(0, 60).map(row);

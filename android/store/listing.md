@@ -18,7 +18,7 @@
 • 5 ضد 5 مع لاعبين حقيقيين، والآليين بيكمّلوا الفرق.
 • كل حيط وكل بناية بينكسروا، وبتبني سواتر بالمطرقة.
 • 3 أوضاع: «احتلال» امسكوا النقطة بالنص، «هدم» كسّروا نواة الفريق التاني، و«اشتباك» أول فريق بيوصل 30 إقصاء.
-• 212 خريطة: ميناء، مصفاة، مطار، منتجع، سوق، محطة قطار، مزرعة، ورشة بناء، مقلع، ملعب، وأحياء وغابات وأطلال وصحرا وتلج وشواطئ وجبال. وفيك تبني عالمك بنفسك.
+• 312 خريطة: ميناء، مصفاة، مطار، منتجع، سوق، محطة قطار، مزرعة، ورشة بناء، مقلع، ملعب، وأحياء وغابات وأطلال وصحرا وتلج وشواطئ وجبال، وأنهار بجسور وحصون بسور وأبراج مراقبة. وفيك تبني عالمك بنفسك.
 • جيب بمقعد لرفيقك، وهليكوبتر بصواريخ.
 • أدوات كرتونية بتنفتح مع المستوى وبتتطوّرها بالجواهر اللي بتجمعها من اللعب.
 • لبّس شخصيتك من المتجر بالجواهر.
@@ -37,7 +37,7 @@ Roptr is an online team battle game in a block world where everything can be des
 • 5 vs 5 with real players; bots fill the teams.
 • Break any wall or building, and build cover with your hammer.
 • Three modes: Capture (hold the middle), Demolition (break the other team's core) and Clash (first team to 30 eliminations).
-• 212 maps: docks, refinery, airfield, resort, market, rail station, farm, building site, quarry, stadium, plus towns, forests, ruins, desert, snow, beaches and mountains. You can also build your own world.
+• 312 maps: docks, refinery, airfield, resort, market, rail station, farm, building site, quarry, stadium, plus towns, forests, ruins, desert, snow, beaches mountains, rivers with bridges, walled towns and watch towers. You can also build your own world.
 • A jeep with a seat for your friend, and a helicopter with rockets.
 • Cartoon tools that unlock as you level up and upgrade with gems you earn by playing.
 • Dress your character from the shop.

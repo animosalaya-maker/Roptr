@@ -120,7 +120,7 @@ async function api(req, res, url) {
   }
   // ---- worlds built by players (public reads)
   let wm;
-  if (url.pathname === '/api/worlds' && req.method === 'GET') { const me = token ? await acc.byToken(token) : null; return json(res, 200, { worlds: await worlds.list(url.searchParams.get('sort'), me?.id) }); }
+  if (url.pathname === '/api/worlds' && req.method === 'GET') { const me = token ? await acc.byToken(token) : null; return json(res, 200, { worlds: await worlds.list(url.searchParams.get('sort'), me?.id, url.searchParams.get('q')) }); }
   if ((wm = /^\/api\/worlds\/(\d{1,7})\.png$/.exec(url.pathname))) {
     const png = await worlds.picture(+wm[1]); if (!png) return json(res, 404, {});
     res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=300' }); return res.end(png);

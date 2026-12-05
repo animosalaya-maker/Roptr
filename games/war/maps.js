@@ -682,11 +682,20 @@ const THEMES = [
 ];
 // maps 0..99 keep the first six themes (so their ids never change); from 100 on all eight take turns
 const OLD = 6, NEW_FROM = 100;
-const themeOf = n => n < NEW_FROM ? THEMES[n % OLD] : THEMES[(n - NEW_FROM) % THEMES.length];
+const themeOf = n => n < NEW_FROM ? THEMES[n % OLD] : n < MORE_FROM ? THEMES[(n - NEW_FROM) % THEMES.length] : THEMES[(n - MORE_FROM + Math.floor((n - MORE_FROM) / 32)) % THEMES.length];
+// maps 200 and up also change the layout: rivers with bridges, a walled town, or watch towers
+const MORE_FROM = 200, LAYOUTS = ['', 'river', 'fort', 'towers'];
+const layoutOf = n => n < MORE_FROM ? '' : LAYOUTS[Math.floor((n - MORE_FROM) / 8) % 4];
+const PLACES2 = ['العنبر', 'الليمون', 'الرمّان', 'الكرز', 'اللوز', 'التين', 'الأرز', 'البلّوط', 'الفيروز', 'المرجان', 'اللؤلؤ', 'الصدى', 'النسيم'];
+const LAYDESC = { '': '', river: ' · نهر وجسور', fort: ' · سور وبوابات', towers: ' · أبراج مراقبة' };
 const PLACES = ['الياسمين', 'الزيتون', 'النخيل', 'السنديان', 'الصنوبر', 'الصخر', 'الريح', 'الشمس', 'القمر', 'المنارة', 'الجسر', 'القلعة', 'الوادي', 'التلّة', 'النهر', 'البحيرة', 'الحصن', 'السهل', 'الغيم', 'الفجر'];
 const DESC = { beach: 'بحر · نخل · مراكب', mountain: 'تلال · صخر · صنوبر', city: 'شوارع · بنايات · ساحة', industry: 'مخازن · رافعات · حديد', desert: 'رمل · نخل · بيوت طين', winter: 'تلج · صنوبر · ثكنات', forest: 'شجر · كبائن · بحيرة', ruins: 'ركام · بنايات مهدّمة' };
 const SIZES = [144, 160, 176];
 export function genInfo(n) {
+  if (n >= MORE_FROM) {
+    const t = themeOf(n), k = Math.floor((n - MORE_FROM) / 8), S = SIZES[(n + k) % SIZES.length], L = layoutOf(n);
+    return { id: 'g' + n, name: `${t.name} ${PLACES2[k % PLACES2.length]}`, desc: DESC[t.id] + LAYDESC[L] + (S >= 176 ? ' · كبيرة جداً' : ' · كبيرة'), theme: t.id, size: S, layout: L };
+  }
   const t = themeOf(n), k = n < NEW_FROM ? Math.floor(n / OLD) : 17 + Math.floor((n - NEW_FROM) / THEMES.length), S = SIZES[k % SIZES.length];
   return { id: 'g' + n, name: `${t.name} ${PLACES[k % PLACES.length]}${k >= PLACES.length ? ' ' + (Math.floor(k / PLACES.length) + 1) : ''}`, desc: DESC[t.id] + (S >= 176 ? ' · كبيرة جداً' : ' · كبيرة'), theme: t.id, size: S };
 }
@@ -784,10 +793,32 @@ function generated(n) {
     }
     b.sandbags(C - 10, 16, 6, true); b.sandbags(C + 4, 16, 6, true);
     for (let z = 18; z < half; z += 16) { b.lamp(C - 5, z); b.lamp(C + 4, z); }
+    // layouts of the newer maps
+    const L = info.layout;
+    if (L === 'river') {                                                 // a river across each half, three bridges over it
+      const z0 = half - 14, z1 = half - 10;
+      b.box(0, G, z0 - 1, E, 47, z1 + 1, B.AIR); b.box(0, 1, z0, E, 3, z1, B.AIR); b.box(0, 1, z0, E, 2, z1, B.WATER);
+      for (const bx of [C - 3, ring + 4, E - ring - 9]) { b.box(bx, 3, z0 - 1, bx + 5, 3, z1 + 1, B.WOOD); b.box(bx - 1, G, z0 - 1, bx - 1, G, z1 + 1, B.WOOD); b.box(bx + 6, G, z0 - 1, bx + 6, G, z1 + 1, B.WOOD); }
+    } else if (L === 'fort') {                                           // a town wall with three gates and lookouts on top
+      const zw = half - 12;
+      b.box(0, G, zw - 2, E, 47, zw + 2, B.AIR); b.box(2, G, zw, E - 2, G + 4, zw + 1, t.walls[0]);
+      for (let x = 2; x <= E - 2; x += 3) b.box(x, G + 5, zw, x, G + 5, zw + 1, t.walls[0]);
+      for (const gx of [C - 4, ring + 2, E - ring - 8]) b.box(gx, G, zw, gx + 7, G + 3, zw + 1, B.AIR);
+      for (const sx of [ring - 4, E - ring + 1]) if (sx > 3 && sx < E - 3) for (let k = 0; k < 5; k++) b.box(sx, G + k, zw - 2 - (4 - k), sx + 1, G + k, zw - 2 - (4 - k), B.CONC2);   // steps up to the wall
+    } else if (L === 'towers') {                                         // watch towers with ladders, good for snipers
+      for (const [tx, tz] of [[Math.round(S * 0.16), half - 16], [Math.round(S * 0.78), half - 22], [C - 14, half - 6]]) {
+        b.box(tx - 3, G, tz - 3, tx + 3, 47, tz + 3, B.AIR);
+        for (const [cx, cz] of [[tx - 2, tz - 2], [tx + 2, tz - 2], [tx - 2, tz + 2], [tx + 2, tz + 2]]) b.box(cx, G, cz, cx, G + 9, cz, B.WOOD);
+        b.box(tx - 2, G + 10, tz - 2, tx + 2, G + 10, tz + 2, B.WOOD); b.walls(tx - 2, G + 11, tz - 2, tx + 2, G + 11, tz + 2, B.SANDBAG);
+        b.box(tx - 1, G + 13, tz - 1, tx + 1, G + 13, tz + 1, B.ROOF); for (const [cx, cz] of [[tx - 2, tz - 2], [tx + 2, tz + 2]]) b.box(cx, G + 11, cz, cx, G + 12, cz, B.WOOD);
+        for (let y = 0; y <= 10; y++) b.setRaw(tx, G + y, tz - 3, y % 2 ? B.WOOD : B.CRATE);   // a ladder of steps on the front
+        b.box(tx, G + 10, tz - 2, tx, G + 12, tz - 2, B.AIR); b.box(tx, G + 11, tz - 2, tx, G + 12, tz - 2, B.AIR);
+      }
+    }
   }
   return { w, name: info.name, id: info.id, sky: t.sky, theme: t.id, spawns: spawns(w, [[C - 10, 4], [C - 6, 7], [C - 1, 4], [C + 4, 7], [C + 9, 4], [C - 8, 10], [C + 7, 10]]) };
 }
-export const GEN_COUNT = 200;
+export const GEN_COUNT = 300;
 // worlds built by players: fetched from the server before the round, kept here by id ('u' + number)
 export const userWorlds = new Map();
 function userMap(id) {
