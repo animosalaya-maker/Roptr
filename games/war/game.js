@@ -1009,10 +1009,11 @@ const VR = 1.25, VH = 1.7;
 function makeVehicles() {
   for (const v of vehicles) drop(v.mesh);
   vehicles = [];
-  for (const team of ['A', 'B']) for (const kind of ['jeep', 'heli']) {
+  // big maps get a second jeep per team so the long way to the middle is not a walk
+  for (const team of ['A', 'B']) for (const [kind, slot] of world.sx > 120 ? [['jeep', 0], ['jeep', 1], ['heli', 0]] : [['jeep', 0], ['heli', 0]]) {
     const mesh = kind === 'jeep' ? jeep(tc(team)) : heli(tc(team)); mesh.scale.setScalar(kind === 'jeep' ? 0.85 : 0.8); mesh.traverse(o => { if (o.isMesh) o.castShadow = true; });
     scene.add(mesh);
-    const v = { id: (kind === 'jeep' ? 'v' : 'h') + team, kind, team, mesh, rotor: kind === 'heli' ? mesh.children.find(c => c.isGroup) : null,
+    const v = { id: (kind === 'jeep' ? (slot ? 'w' : 'v') : 'h') + team, kind, team, slot, mesh, rotor: kind === 'heli' ? mesh.children.find(c => c.isGroup) : null,
       pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, speed: 0, vy: 0, hp: kind === 'jeep' ? 300 : 400, driver: null, dead: 0, net: null, cool: 0 };
     placeVehicle(v); vehicles.push(v);
   }
@@ -1021,7 +1022,7 @@ function placeVehicle(v) {
   const s = map.spawns[v.team], cx = s.reduce((a, b) => a + b[0], 0) / s.length, cz = s.reduce((a, b) => a + b[1], 0) / s.length;
   // in front of the base, on the first free spot
   const dir = cz < world.sz / 2 ? 1 : -1;
-  const far = v.kind === 'heli' ? 22 : 14, off = v.kind === 'heli' ? (v.team === 'A' ? -14 : 14) : 0, R0 = v.kind === 'heli' ? 2.2 : VR;
+  const far = v.kind === 'heli' ? 22 : 14, off = v.kind === 'heli' ? (v.team === 'A' ? -14 : 14) : v.slot ? (v.team === 'A' ? 9 : -9) : 0, R0 = v.kind === 'heli' ? 2.2 : VR;
   let x = cx + off, z = cz + far * dir;
   search: for (let r = 0; r < 20; r++) for (const dx of [0, r, -r]) for (const dz of [0, r, -r]) {
     const tx = cx + off + dx, tz = cz + far * dir + dz, ty = findStand(tx, tz);
