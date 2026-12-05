@@ -22,7 +22,12 @@ h1{margin:0;font-size:20px}h2{font-size:16px;margin:18px 0 8px}
 .rep{font-size:12.5px;background:#0B0E14;border-radius:6px;padding:5px 8px;margin-top:4px;line-height:1.6;overflow-wrap:anywhere}
 .btns{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
 .btns button{height:32px;padding:0 12px;border-radius:7px;font-size:12.5px;font-weight:900;background:#FFFFFF14;border:1px solid var(--edge)}
-.btns .ok{background:#4BD37B;color:#0B0E14}.btns .no{background:#FFB020;color:#0B0E14}.btns .del{color:#FF8A8A}
+.btns a button{color:#EDEAE3}.btns .ok{background:#4BD37B;color:#0B0E14}.btns .no{background:#FFB020;color:#0B0E14}.btns .del{color:#FF8A8A}
+.w textarea{width:100%;box-sizing:border-box;height:54px;resize:vertical;border-radius:7px;border:1px solid var(--edge);background:#0B0E14;color:inherit;font:inherit;font-size:12.5px;padding:6px 8px;margin-top:5px}
+.ans{margin-top:4px;padding:4px 8px;border-inline-start:3px solid #4BD37B;background:#4BD37B14;border-radius:4px}
+.rr{display:flex;gap:6px;align-items:flex-start}.rr textarea{flex:1}.rr button{height:54px;margin-top:5px}
+.cl{margin-top:8px;padding:8px;border-radius:8px;background:#FFB02012;border:1px solid #FFB02040}
+.w .pic{cursor:pointer}
 table{width:100%;border-collapse:collapse;font-size:12px}td{border-bottom:1px solid var(--edge);padding:5px 4px;vertical-align:top}
 .code{font-family:"Cairo";font-weight:900;font-size:26px;letter-spacing:4px;direction:ltr;display:inline-block;background:#0B0E14;border-radius:8px;padding:2px 14px;color:var(--gem)}
 </style>
@@ -51,23 +56,35 @@ async function show() {
   const d = await r.json();
   $('out').innerHTML = `
     <h2>عوالم انبلّغ عنها (${d.worlds.length})</h2>
-    ${d.worlds.map(w => `<div class="w"><div class="pic" style="background-image:url(/api/worlds/${w.id}.png)"></div><div class="r">
-      <b>${esc(w.name)}</b> ${w.hidden ? '<span class="tag" style="background:#FFB020;color:#0B0E14">مخفي</span>' : '<span class="tag" style="background:#4BD37B;color:#0B0E14">ظاهر</span>'}
-      <div class="m">بناه ${esc(w.by)}${w.by_code ? ' · ' + esc(w.by_code) : ''} · ${w.plays} لعبوا · ${w.reports} تبليغ</div>
-      ${(w.list || []).slice(0, 8).map(x => `<div class="rep"><b>${esc(REASON[x.reason] || x.reason || 'بلا سبب')}</b>${x.note ? ' · ' + esc(x.note) : ''} <span style="color:var(--dim)">· ${when(x.at)}</span></div>`).join('')}
-      <div class="btns">${w.hidden ? `<button class="ok" data-show="${w.id}">رجّعو يبيّن</button>` : `<button class="no" data-hide="${w.id}">خبّيه</button>`}<button class="del" data-del="${w.id}">امسحو نهائي</button></div>
+    <div class="note" style="margin-bottom:8px">كبّس على الصورة أو «شوف العالم» لتفوت عليه وتتفرّج (ما بيتغيّر شي). فيك تردّ على كل تبليغ، والرد بيوصل للاعب أول ما يفتح اللعبة. «سكّر الماب» بيخبّيه عن الكل وبيبعت رسالتك لصاحبو.</div>
+    ${d.worlds.map(w => `<div class="w"><a class="pic" href="../build/?id=${w.id}&view=1" target="_blank" style="background-image:url(/api/worlds/${w.id}.png)"></a><div class="r">
+      <b>${esc(w.name)}</b> <span style="color:var(--dim);font-size:12px">#${w.id}</span> ${w.hidden ? '<span class="tag" style="background:#FFB020;color:#0B0E14">مسكّر</span>' : '<span class="tag" style="background:#4BD37B;color:#0B0E14">مفتوح</span>'}
+      <div class="m">بناه <b>${esc(w.by)}</b>${w.by_code ? ' · كود ' + esc(w.by_code) : ''}${w.created ? ' · انعمل ' + when(w.created) : ''}${w.updated ? ' · آخر تعديل ' + when(w.updated) : ''}<br>${w.plays} لعبوا · ${w.likes || 0} عجبهن · ${(w.list || []).length} تبليغ (${w.reports} جديد)</div>
+      <div class="btns"><a href="../build/?id=${w.id}&view=1" target="_blank"><button>شوف العالم</button></a>${w.hidden ? `<button class="ok" data-open="${w.id}">افتحو من جديد</button>` : ''}<button class="del" data-del="${w.id}">امسحو نهائي</button></div>
+      ${w.hidden ? '' : `<div class="cl"><b style="font-size:13px">سكّر الماب</b><textarea maxlength="600" data-msg="${w.id}" placeholder="رسالة لصاحب العالم: ليش سكّرناه وشو لازم يصلّح (مش ضروري)"></textarea><div class="btns" style="margin-top:4px"><button class="no" data-close="${w.id}">سكّرو وابعت الرسالة</button></div></div>`}
+      ${(w.list || []).map(x => `<div class="rep"><b>${esc(REASON[x.reason] || x.reason || 'بلا سبب')}</b>${x.note ? '<div>' + esc(x.note) + '</div>' : ''}
+        <div style="color:var(--dim);font-size:11.5px">من ${esc(x.who || 'لاعب')}${x.code ? ' · كود ' + esc(x.code) : ''} · ${when(x.at)}</div>
+        ${x.reply ? `<div class="ans"><b>ردّك:</b> ${esc(x.reply)} <span style="color:var(--dim);font-size:11px">· ${when(x.replied)}</span></div>` : ''}
+        ${x.acct ? `<div class="rr"><textarea maxlength="600" data-rt="${w.id}-${x.acct}" placeholder="${x.reply ? 'ردّ كمان مرة' : 'ردّ على هالتبليغ'}"></textarea><button class="ok" data-reply="${w.id}-${x.acct}">ابعت</button></div>` : ''}</div>`).join('')}
     </div></div>`).join('') || '<div class="note">ما في تبليغات على عوالم.</div>'}
     <h2>لاعبين انبلّغ عنهن باللعب</h2>
     ${d.players.length ? `<table>${d.players.map(p => `<tr><td>${esc(p.name)}</td><td>${p.n} تبليغ</td><td>غرفة ${esc(p.room)}</td><td>${when(p.at)}</td></tr>`).join('')}</table>` : '<div class="note">ما في.</div>'}
     <h2>مشاكل بعتوها اللاعبين</h2>
     ${d.feedback.length ? `<table>${d.feedback.map(f => `<tr><td><b>${esc(KIND[f.info.kind] || f.info.kind)}</b></td><td>${esc(f.info.map)} · ${esc(f.info.mode)}</td><td>${f.info.fps} صورة/ثانية · ${f.info.touch ? 'تلفون' : 'كمبيوتر'} · ${esc(f.info.screen)}</td><td>${when(f.at)}</td></tr>`).join('')}</table>` : '<div class="note">ما في.</div>'}`;
 }
+const qs = sel => document.querySelector(sel);
 $('out').onclick = async e => {
-  const h = e.target.closest('[data-hide]'), s = e.target.closest('[data-show]'), d = e.target.closest('[data-del]');
-  if (h) await call('worlds/' + h.dataset.hide, 'POST', { hidden: true });
-  else if (s) await call('worlds/' + s.dataset.show, 'POST', { hidden: false });
-  else if (d) { if (!confirm('أكيد؟ العالم رح ينمسح نهائي وما بيرجع.')) return; await call('worlds/' + d.dataset.del, 'DELETE'); }
-  else return;
+  const t = e.target.closest('[data-open],[data-close],[data-del],[data-reply]'); if (!t) return;
+  let r;
+  if (t.dataset.open) r = await call('worlds/' + t.dataset.open, 'POST', { hidden: false, message: '' });
+  else if (t.dataset.close) r = await call('worlds/' + t.dataset.close, 'POST', { hidden: true, message: qs(`[data-msg="${t.dataset.close}"]`).value });
+  else if (t.dataset.del) { if (!confirm('أكيد؟ العالم رح ينمسح نهائي وما بيرجع.')) return; r = await call('worlds/' + t.dataset.del, 'DELETE'); }
+  else {
+    const [world, acct] = t.dataset.reply.split('-'), text = qs(`[data-rt="${t.dataset.reply}"]`).value.trim();
+    if (!text) return alert('اكتب الرد أول');
+    r = await call('reply', 'POST', { world: +world, acct: +acct, text });
+  }
+  if (!r?.ok) alert('ما زبط · جرّب كمان مرة');
   show();
 };
 show();

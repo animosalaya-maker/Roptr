@@ -21,7 +21,8 @@ export async function init() {
       name text not null, profile jsonb not null default '{}', created timestamptz default now(), seen timestamptz default now());
     create table if not exists friends (a int not null, b int not null, primary key (a, b));
     create table if not exists reports (id serial primary key, by_acct int, target_acct int, target_name text, room text, at timestamptz default now());
-    create table if not exists feedback (id serial primary key, info jsonb not null, at timestamptz default now());`);
+    create table if not exists feedback (id serial primary key, info jsonb not null, at timestamptz default now());
+    create table if not exists inbox (id serial primary key, acct int not null, title text not null, body text not null, at timestamptz default now(), seen bool not null default false);`);
   console.log('accounts: postgres');
 }
 
@@ -64,6 +65,19 @@ export async function giveGems(id, n) {
 // problem reports from testers (kind of problem and device facts only)
 export async function addFeedback(info) {
   if (db) return db.query('insert into feedback (info) values ($1)', [info]);
+}
+// messages from the team to one player (answers to reports, a closed world); shown once on the home page
+export async function sendInbox(acct, title, body) {
+  if (db) return db.query('insert into inbox (acct, title, body) values ($1,$2,$3)', [acct, String(title).slice(0, 80), String(body).slice(0, 600)]);
+  (mem.inbox ??= []).push({ id: mem.inbox.length + 1, acct, title, body, at: new Date(), seen: false });
+}
+export async function inbox(acct) {
+  if (db) return (await db.query('select id, title, body, at from inbox where acct=$1 and not seen order by id limit 20', [acct])).rows;
+  return (mem.inbox || []).filter(m => m.acct === acct && !m.seen);
+}
+export async function inboxSeen(acct) {
+  if (db) return db.query('update inbox set seen=true where acct=$1', [acct]);
+  for (const m of mem.inbox || []) if (m.acct === acct) m.seen = true;
 }
 // for the team (admin page): latest problem reports and reported players
 export async function adminLists() {

@@ -34,6 +34,8 @@ select{font:inherit;font-size:13px;font-weight:900;height:36px;border-radius:8px
 .toast{position:fixed;top:92px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--edge);border-radius:8px;padding:6px 14px;font-size:13px;font-weight:900;z-index:30;opacity:0;transition:opacity .2s}
 .toast.show{opacity:1}
 @media (pointer:fine){.joy,.acts,.updn{display:none!important}}
+body.view .tools,body.view .pal,body.view #na,body.view #nb,body.view #theme,body.view #undo,body.view #save,body.view #test,body.view #pub,body.view #put,body.view #rm,body.view #cross{display:none!important}
+#vbar{display:none}body.view #vbar{display:block;font-size:13px;font-weight:900;background:#FFB020;color:#10162B;border-radius:7px;padding:4px 10px;max-width:60vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </head>
 <body>
@@ -43,6 +45,7 @@ select{font:inherit;font-size:13px;font-weight:900;height:36px;border-radius:8px
   <a class="back p" href="../worlds/" aria-label="رجوع"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M5 2l6 6-6 6" stroke="#EDEAE3" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
   <select id="na" aria-label="اسم العالم"></select><select id="nb" aria-label="اسم العالم"></select>
   <select id="theme" aria-label="الأرض"></select>
+  <span id="vbar">وضع المشاهدة</span>
   <div class="grow"></div>
   <button class="bt" id="undo">رجّع</button>
   <button class="bt" id="save">احفظ</button>
@@ -78,7 +81,7 @@ select{font:inherit;font-size:13px;font-weight:900;height:36px;border-radius:8px
 import * as THREE from '../lib/three.module.min.js';
 import { VoxelWorld, COLOR } from '../games/war/voxel.js';
 import { WSX, WSY, WSZ, WG, PALETTE, THEMES, NAME_A, NAME_B, SPAWN_A, inSpawn, inZone, flatWorld, tidy, encode, decode } from '../core/worldcode.js';
-import { load, sync, api } from '../core/profile.js';
+import { load, sync, api, token } from '../core/profile.js';
 
 const $ = id => document.getElementById(id);
 const Q = new URLSearchParams(location.search), touch = matchMedia('(pointer:coarse)').matches;
@@ -148,7 +151,8 @@ function setCells(cells, v) {   // cells: [[x,y,z]...]; returns how many changed
 }
 $('undo').onclick = () => { const s = undo.pop(); if (!s) return toast('ما في شي ترجّعو'); for (const [x, y, z, v] of s.reverse()) world.set(x, y, z, v); saveDraft(); };
 let draftT = 0;
-function saveDraft() { clearTimeout(draftT); draftT = setTimeout(() => { try { localStorage.setItem(DRAFT, JSON.stringify({ id: worldId, theme, name: $('na').value + ' ' + $('nb').value, data: encode(world.data) })); } catch (e) {} }, 600); }
+function saveDraft() {
+  if (VIEW) return; clearTimeout(draftT); draftT = setTimeout(() => { try { localStorage.setItem(DRAFT, JSON.stringify({ id: worldId, theme, name: $('na').value + ' ' + $('nb').value, data: encode(world.data) })); } catch (e) {} }, 600); }
 $('na').onchange = $('nb').onchange = saveDraft;
 
 // ---------------------------------------------------------------- aiming and tools
@@ -167,6 +171,7 @@ function target(del) {
   return del ? [h.x, h.y, h.z] : [h.x + h.nx, h.y + h.ny, h.z + h.nz];
 }
 function act(del) {
+  if (VIEW) return;
   const t = target(del || tool === 'del'); if (!t) return;
   if (tool === 'box') {
     if (!corner) { corner = t; hint(); return toast('هلّق صوّب عالزاوية التانية'); }
@@ -223,6 +228,7 @@ $('save').onclick = async () => { if (await publish('save')) toast('انحفظ �
 $('pub').onclick = () => publish('publish');
 // save: kept safe on our server, only for you; publish: also shown to everyone in the worlds list
 async function publish(kind) {
+  if (VIEW) return;
   const name = $('na').value + ' ' + $('nb').value;
   $('pub').disabled = true;
   try {
@@ -245,11 +251,14 @@ $('dshare').onclick = async () => {
 };
 
 // ---------------------------------------------------------------- start: an existing world, the draft, or a fresh one
+const VIEW = Q.has('view');
+if (VIEW) document.body.classList.add('view');
 async function start() {
   let d = null, name = null;
   const id = +Q.get('id') || 0;
-  if (id) { try { const r = await fetch('/api/worlds/' + id).then(r => r.ok ? r.json() : null); if (r) { d = decode(r.data); theme = r.theme; name = r.name; worldId = id; } } catch (e) {} }
-  if (!d && !Q.has('new')) { try { const s = JSON.parse(localStorage.getItem(DRAFT) || 'null'); if (s) { d = decode(s.data); theme = s.theme; name = s.name; worldId = s.id || 0; } } catch (e) {} }
+  if (id) { try { const r = await fetch('/api/worlds/' + id, { headers: { Authorization: 'Bearer ' + (token() || '') } }).then(r => r.ok ? r.json() : null); if (r) { d = decode(r.data); theme = r.theme; name = r.name; worldId = id; if (VIEW) $('vbar').textContent = 'وضع المشاهدة · ' + r.name + (r.hidden ? ' · مسكّر' : ''); } } catch (e) {} }
+  if (VIEW && !d) { $('vbar').textContent = 'ما لقينا هالعالم'; }
+  if (!d && !Q.has('new') && !VIEW) { try { const s = JSON.parse(localStorage.getItem(DRAFT) || 'null'); if (s) { d = decode(s.data); theme = s.theme; name = s.name; worldId = s.id || 0; } } catch (e) {} }
   if (!d) { d = flatWorld(theme); worldId = 0; }
   tidy(d, theme);
   if (name) { const [a, b] = name.split(' '); $('na').value = a; $('nb').value = b; }
@@ -257,7 +266,7 @@ async function start() {
   $('theme').value = theme; sky();
   setWorld(d); hint();
   $('helpkeys').textContent = touch ? 'اسحب بإصبعك لتتطلّع، الجويستك لتطير، «لفوق» و«لتحت» للارتفاع، «حطّ» و«شيل» للمكعّبات.' : 'كبّس عالشاشة لتمسك الماوس. WASD لتطير، Space لفوق، Shift لتحت، كبسة شمال بتحط وكبسة يمين بتشيل، الأرقام والعجلة لتغيّر اللون، Ctrl+Z بترجّع.';
-  if (!localStorage.getItem('roptr_build_help')) { $('help').hidden = false; }
+  if (!VIEW && !localStorage.getItem('roptr_build_help')) { $('help').hidden = false; }
   document.body.dataset.ready = 1;
 }
 $('helpok').onclick = () => { $('help').hidden = true; try { localStorage.setItem('roptr_build_help', '1'); } catch (e) {} };

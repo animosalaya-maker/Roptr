@@ -120,8 +120,23 @@ function friendsStrip(list) {
 if (!demo) sync(me).then(p => {
   document.getElementById('nm').textContent = p.name; document.getElementById('lv').textContent = p.level; document.getElementById('gems').textContent = fmt(p.gems);
   document.getElementById('xp').style.width = Math.round(p.xp / xpForLevel(p.level) * 100) + '%';
+  inboxShow();
   return api('friends');
 }).then(r => friendsStrip(r.friends.filter(f => f.online))).catch(() => {});
+// messages from the Roptr team (an answer to a report, a world that was closed): shown once, then marked as read
+async function inboxShow() {
+  let m; try { m = (await api('inbox')).messages; } catch (e) { return; }
+  if (!m?.length) return;
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;inset:0;z-index:90;background:#05070CC8;display:flex;align-items:center;justify-content:center';
+  ov.innerHTML = `<div style="width:min(440px,92vw);max-height:calc(100% - 24px);overflow:auto;background:#11151FF6;border:1px solid #FFFFFF1F;border-radius:12px;padding:14px;color:#EDEAE3;text-align:right">
+    <div style="font-size:17px;font-weight:900;margin-bottom:8px">رسالة من فريق Roptr</div>
+    ${m.map(x => `<div style="background:#0B0E14;border-radius:8px;padding:8px 10px;margin-bottom:6px"><b style="font-size:13.5px">${esc(x.title)}</b><div style="font-size:13px;line-height:1.7;margin-top:3px;overflow-wrap:anywhere">${esc(x.body)}</div></div>`).join('')}
+    <button id="inok" style="font:inherit;font-weight:900;width:100%;height:40px;border-radius:8px;border:0;background:#FF7A33;color:#10162B;margin-top:4px">تمام</button></div>`;
+  document.body.append(ov);
+  ov.querySelector('#inok').onclick = () => { ov.remove(); api('inbox/seen', 'POST', {}).catch(() => {}); };
+}
 document.getElementById('friends').innerHTML = friends.map(([n, w], i) => `
   <div class="fr p"><div class="av"><svg width="16" height="16"><rect x="3" y="2" width="10" height="6" fill="#C99472"/><rect x="2" y="1" width="12" height="3" fill="#2B2E28"/><rect x="3" y="4" width="10" height="2" fill="#151515"/><rect x="3" y="9" width="10" height="7" fill="#3B3F36"/></svg></div>
   <div>${n}<small>${w}</small></div>${i < 2 ? '<button>الحق</button>' : ''}</div>`).join('');

@@ -81,6 +81,8 @@ function leave(p) {
 
 // ---------------------------------------------------------------- accounts api
 const json = (res, code, body) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(body)); };
+// the team: accounts whose code is in the ROPTR_ADMINS setting (set on the server, never in the code)
+const isAdmin = a => !!a && String(process.env.ROPTR_ADMINS || '').split(',').map(x => x.trim().toUpperCase()).filter(Boolean).includes(a.code);
 const readBody = (req, max = 65536) => new Promise((ok, bad) => { let b = ''; req.on('data', c => { b += c; if (b.length > max) { bad(new Error('big')); req.destroy(); } }); req.on('end', () => { try { ok(b ? JSON.parse(b) : {}); } catch (e) { ok({}); } }); });
 const BAD = /(كلب|حمار|زفت|خرا|سكس|fuck|shit|sex|bitch)/i;
 const safeName = n => { const v = clean(n, 14); return BAD.test(v) ? 'لاعب' : v; };
@@ -120,9 +122,9 @@ async function api(req, res, url) {
     res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=300' }); return res.end(png);
   }
   if ((wm = /^\/api\/worlds\/(\d{1,7})$/.exec(url.pathname)) && req.method === 'GET') {
-    const w = await worlds.get(+wm[1]); if (!w || w.hidden) return json(res, 404, {});
     const me = token ? await acc.byToken(token) : null;
-    return json(res, 200, { id: w.id, name: w.name, theme: w.theme, data: w.data, saved: me ? await worlds.isSaved(w.id, me.id) : false });
+    const w = await worlds.get(+wm[1]); if (!w || (w.hidden && !isAdmin(me))) return json(res, 404, {});   // the team can still open a closed world to look
+    return json(res, 200, { id: w.id, name: w.name, theme: w.theme, data: w.data, hidden: !!w.hidden, saved: me ? await worlds.isSaved(w.id, me.id) : false });
   }
   if (url.pathname === '/api/contest') {
     const wk = worlds.weekOf(), top = await worlds.contest(wk);
@@ -132,14 +134,29 @@ async function api(req, res, url) {
   if (!me) return json(res, 401, { error: 'login' });
   // ---- the team's page: only accounts whose code is in the ROPTR_ADMINS setting (set on the server, not in the code)
   if (url.pathname.startsWith('/api/admin/')) {
-    const admins = String(process.env.ROPTR_ADMINS || '').split(',').map(x => x.trim().toUpperCase()).filter(Boolean);
-    if (!admins.includes(me.code)) return json(res, 403, { error: 'admin' });
+    if (!isAdmin(me)) return json(res, 403, { error: 'admin' });
     if (url.pathname === '/api/admin/overview' && req.method === 'GET') return json(res, 200, { worlds: await worlds.reported(), ...(await acc.adminLists()) });
     const am = /^\/api\/admin\/worlds\/(\d{1,7})$/.exec(url.pathname);
-    if (am && req.method === 'POST') { const b = await readBody(req); await worlds.setHidden(+am[1], b.hidden); console.log('admin', me.code, b.hidden ? 'hid' : 'showed', am[1]); return json(res, 200, {}); }
+    if (am && req.method === 'POST') {
+      const b = await readBody(req), id = +am[1], w = await worlds.get(id); if (!w) return json(res, 404, {});
+      await worlds.setHidden(id, b.hidden); console.log('admin', me.code, b.hidden ? 'closed' : 'opened', id);
+      const msg = String(b.message || '').trim();
+      if (b.hidden || msg) await acc.sendInbox(w.owner, b.hidden ? `سكّرنا عالمك «${w.name}»` : `رجّعنا عالمك «${w.name}»`, msg || (b.hidden ? 'انبلّغ عنه وشفناه، وسكّرناه. فيك تعدّلو من «عوالمي» وتبعتلنا.' : 'رجع يبيّن بقائمة العوالم.'));
+      return json(res, 200, {});
+    }
+    if (url.pathname === '/api/admin/reply' && req.method === 'POST') {
+      const b = await readBody(req), text = String(b.text || '').trim().slice(0, 600), w = await worlds.get(+b.world);
+      if (!text || !w || !(+b.acct)) return json(res, 400, {});
+      await worlds.replyReport(+b.world, +b.acct, text);
+      await acc.sendInbox(+b.acct, `ردّ على تبليغك عن «${w.name}»`, text);
+      return json(res, 200, {});
+    }
     if (am && req.method === 'DELETE') { await worlds.adminRemove(+am[1]); console.log('admin', me.code, 'deleted', am[1]); return json(res, 200, {}); }
     return json(res, 404, {});
   }
+  // ---- messages from the team
+  if (url.pathname === '/api/inbox' && req.method === 'GET') return json(res, 200, { messages: await acc.inbox(me.id) });
+  if (url.pathname === '/api/inbox/seen' && req.method === 'POST') { await acc.inboxSeen(me.id); return json(res, 200, {}); }
   // ---- worlds (signed in)
   if (url.pathname === '/api/worlds' && req.method === 'POST') {
     const b = await readBody(req, 800000);

@@ -23,7 +23,9 @@ export async function init(pool) {
     alter table worlds add column if not exists listed bool not null default true;
     alter table world_reports add column if not exists reason text;
     alter table world_reports add column if not exists note text;
-    alter table world_reports add column if not exists at timestamptz default now();`);
+    alter table world_reports add column if not exists at timestamptz default now();
+    alter table world_reports add column if not exists reply text;
+    alter table world_reports add column if not exists replied_at timestamptz;`);
 }
 
 // a small top-down picture (one pixel per column, lit a little by height), drawn here from the blocks, not sent by the player
@@ -152,15 +154,22 @@ export async function payContest(giveGems) {
 // ---- for the team (admin page): reported worlds with what people said, and hiding or bringing one back
 export async function reported() {
   if (db) {
-    const r = await db.query(`select w.id, w.name, w.hidden, w.reports, w.plays, a.name as by, a.code as by_code,
-        coalesce(json_agg(json_build_object('reason', r.reason, 'note', r.note, 'at', r.at) order by r.at desc) filter (where r.world is not null), '[]') as list
-      from worlds w join accounts a on a.id = w.owner left join world_reports r on r.world = w.id
-      where w.reports > 0 or w.hidden group by w.id, a.name, a.code order by w.hidden desc, w.reports desc limit 100`);
+    const r = await db.query(`select w.id, w.name, w.hidden, w.reports, w.plays, w.likes, w.created, w.updated, a.name as by, a.code as by_code,
+        coalesce(json_agg(json_build_object('acct', r.acct, 'who', ra.name, 'code', ra.code, 'reason', r.reason, 'note', r.note, 'at', r.at, 'reply', r.reply, 'replied', r.replied_at) order by r.at desc) filter (where r.world is not null), '[]') as list
+      from worlds w join accounts a on a.id = w.owner left join world_reports r on r.world = w.id left join accounts ra on ra.id = r.acct
+      group by w.id, a.name, a.code having count(r.world) > 0 or w.hidden
+      order by w.hidden desc, bool_or(r.reply is null and r.world is not null) desc, max(r.at) desc nulls last limit 100`);
     return r.rows;
   }
-  return [...mem.worlds.values()].filter(w => w.reports || w.hidden).map(w => ({ id: w.id, name: w.name, hidden: w.hidden, reports: w.reports, plays: w.plays, by: 'لاعب', list: [] }));
+  return [...mem.worlds.values()].filter(w => w.reports || w.hidden).map(w => ({ id: w.id, name: w.name, hidden: w.hidden, reports: w.reports, plays: w.plays, likes: w.likes, by: 'لاعب', list: [] }));
 }
+// the team answers one report: saved with it, and the answer goes to the player's messages
+export async function replyReport(world, acct, text) {
+  if (db) await db.query('update world_reports set reply=$3, replied_at=now() where world=$1 and acct=$2', [world, acct, text]);
+}
+export async function ownerOf(id) { const w = await get(id); return w ? w.owner : null; }
 export async function setHidden(id, hidden) {
+  // opening again starts the count of new reports from zero (the old reports stay listed for the team)
   if (db) return db.query('update worlds set hidden=$2, reports = case when $2 then reports else 0 end where id=$1', [id, !!hidden]);
   const w = mem.worlds.get(id); if (w) { w.hidden = !!hidden; if (!hidden) w.reports = 0; }
 }
