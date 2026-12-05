@@ -34,7 +34,8 @@ function pickRoom(want, not) {
   for (const r of rooms.values()) if (r !== not && !r.priv && r.players.size < MAX_PLAYERS && (!best || r.players.size > best.players.size)) best = r;
   return best || makeRoom(false);
 }
-const send = (ws, m) => { if (ws.readyState === 1) ws.send(typeof m === 'string' ? m : JSON.stringify(m)); };
+// a client that stops reading (bad network) gets dropped instead of filling the server's memory
+const send = (ws, m) => { if (ws.readyState !== 1) return; if (ws.bufferedAmount > 2e6) return ws.terminate(); ws.send(typeof m === 'string' ? m : JSON.stringify(m)); };
 const toRoom = (r, m, except) => { const s = JSON.stringify(m); for (const p of r.players.values()) if (p.ws !== except) send(p.ws, s); };
 function teamFor(r) { let a = 0, b = 0; for (const p of r.players.values()) p.team === 'A' ? a++ : b++; return a <= b ? 'A' : 'B'; }
 const clean = (s, n) => String(s || '').replace(/[^\p{L}\p{N}_ ]/gu, '').trim().slice(0, n) || 'لاعب';
@@ -76,7 +77,7 @@ const hits = new Map();   // simple per-address limit for new accounts
 async function api(req, res, url) {
   const token = (req.headers.authorization || '').replace(/^Bearer /, '');
   if (url.pathname === '/api/guest' && req.method === 'POST') {
-    const ip = req.headers['x-forwarded-for']?.split(',')[0] || req.socket.remoteAddress, n = (hits.get(ip) || 0) + 1; hits.set(ip, n);
+    const ip = req.headers['x-forwarded-for']?.split(',').pop().trim() || req.socket.remoteAddress, n = (hits.get(ip) || 0) + 1; hits.set(ip, n);
     if (n > 20) return json(res, 429, { error: 'slow' });
     const b = await readBody(req), p = acc.mergeProfile({ level: 1, xp: 0, gems: 0, wardrobe: ['field', 'urban', 'dark'] }, b.profile || {});
     const a = await acc.createGuest(safeName(b.name), p);
@@ -145,9 +146,14 @@ const server = http.createServer((req, res) => {
 });
 
 // ---------------------------------------------------------------- websocket rooms
+const MAX_CONN = 2000, MAX_PER_IP = 8, perIp = new Map();
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 64 * 1024 });
 wss.on('connection', (ws, req) => {
-  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+  // the last address is the one our proxy saw; earlier ones are whatever the client claimed
+  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',').pop().trim();
+  // keep one machine or a crowd from taking the whole server
+  if (wss.clients.size > MAX_CONN || (perIp.get(ip) || 0) >= MAX_PER_IP) return ws.close(1013, 'busy');
+  perIp.set(ip, (perIp.get(ip) || 0) + 1); ws.on('close', () => { const n = perIp.get(ip) - 1; n > 0 ? perIp.set(ip, n) : perIp.delete(ip); });
   const p = { id: 'p' + (nextId++), ws, ip, room: null, name: 'لاعب', team: 'A', outfit: {}, msgs: 0, t0: Date.now() };
   ws.on('message', raw => {
     // simple flood guard: max ~60 messages a second on average
