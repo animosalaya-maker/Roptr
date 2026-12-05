@@ -481,7 +481,7 @@ function damage(u, amount, by, how, head = false) {
     if (by?.isPlayer && !TEST) { hitMarker(u.hp - amount <= 0); popDmg(u, amount, head); sfx.hit(); }
     nsend({ t: 'hit', id: u.id, d: amount, how, head, by: by?.id }); return;
   }
-  u.hp -= amount; u.lastHit = by;
+  u.hp -= amount; u.lastHit = by; u.calmT = 0;
   if (by?.isPlayer && !TEST) { hitMarker(u.hp <= 0); popDmg(u, amount, head); sfx.hit(); }
   if (u.isPlayer) { sfx.hurt(); hurtFx(); }
   if (u.bot && by) { u.ai.target = by; u.ai.react = Math.min(u.ai.react, 0.2); }
@@ -1469,6 +1469,8 @@ function step(dt) {
       continue;
     }
     u.prot -= dt; u.cool -= dt;
+    // out of the fight for a few seconds: health slowly comes back
+    u.calmT = (u.calmT || 0) + dt; if (u.calmT > 5 && u.hp < 100) { const was = u.hp; u.hp = Math.min(100, u.hp + 14 * dt); if (u.isPlayer && was < 35 && u.hp >= 35) $('vign').style.opacity = 0; }
     if (u.reloadT > 0) { u.reloadT -= dt; if (u.reloadT <= 0) finishReload(u); }
     let wish = new THREE.Vector3(), jump = false, fireNow = false;
     if (u.bot && live) {
