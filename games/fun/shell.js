@@ -184,7 +184,7 @@ export function createShell({ sky = 'day', ground = null, fogFar = 220, groundSh
     if (on) u.tag.style.transform = `translate(${(tagV.x + 1) / 2 * innerWidth}px,${(1 - tagV.y) / 2 * innerHeight}px) translate(-50%,-100%)`; } };
   S.onFrame = fn => S.frames.push(fn);
   let last = performance.now();
-  const frame = now => {
+  const frame = (now, draw = true) => {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (!S.paused) {
       S.time += dt;
@@ -204,11 +204,11 @@ export function createShell({ sky = 'day', ground = null, fogFar = 220, groundSh
     }
     updateCamera(dt); updateTags();
     if (S.world) S.world.update(4);
-    renderer.render(scene, camera);
-    if (!TEST || S.keepRunning) requestAnimationFrame(frame);
+    if (draw) renderer.render(scene, camera);
+    if ((!TEST || S.keepRunning) && draw) requestAnimationFrame(frame);
   };
   S.start = () => { document.body.dataset.ready = 1; requestAnimationFrame(frame); };
-  S.step = (n = 1, dt = 1 / 30) => { for (let i = 0; i < n; i++) frame(last + dt * 1000); };   // for tests
+  S.step = (n = 1, dt = 1 / 30) => { for (let i = 0; i < n; i++) frame(last + dt * 1000, i === n - 1); };   // for tests
   return S;
 }
 
