@@ -1,0 +1,35 @@
+/* shared screen of the fun games */
+html,body{background:#000;touch-action:none;overscroll-behavior:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hud{position:fixed;inset:0;pointer-events:none;z-index:2}
+.hud button,.hud a,.hud [data-act]{pointer-events:auto}
+#top{position:absolute;top:8px;left:50%;transform:translateX(-50%);display:flex;gap:6px;align-items:stretch;white-space:nowrap}
+#top .p{padding:4px 12px;font-size:15px;font-weight:900;display:flex;align-items:center;gap:6px}
+#top .num{font-size:18px}
+.topr{position:absolute;top:8px;right:10px;display:flex;gap:6px}
+.ib{width:38px;height:38px;display:flex;align-items:center;justify-content:center}
+#tags{position:fixed;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+.tag{position:absolute;left:0;top:0;font-size:11px;font-weight:900;color:#fff;text-shadow:0 1px 2px #000,0 0 4px #000;white-space:nowrap}
+.toast{position:absolute;top:58px;left:50%;transform:translateX(-50%);background:#0B0E14D8;border:1px solid var(--edge);border-radius:8px;padding:6px 14px;font-size:13.5px;font-weight:900;opacity:0;transition:opacity .2s;white-space:nowrap}
+.toast.on{opacity:1}
+#big{position:absolute;top:30%;left:50%;transform:translate(-50%,-50%);text-align:center;opacity:0;pointer-events:none}
+#big b{display:block;font-size:38px;font-weight:900;color:#fff;text-shadow:0 3px 0 #0006,0 0 18px #0008}
+#big small{display:block;font-size:15px;font-weight:700;color:#fff;text-shadow:0 2px 4px #000}
+#big.on{animation:bigin 1.6s ease forwards}
+@keyframes bigin{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}12%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}20%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0}}
+.joy{position:absolute;width:110px;height:110px;border-radius:50%;border:2px solid #FFFFFF30;background:#0B0E1440;left:30px;bottom:24px}
+.joy i{position:absolute;left:31px;top:31px;width:46px;height:46px;border-radius:50%;background:#EDEAE3B0}
+.act{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid #FFFFFF40;background:#0B0E1460;color:#fff;font-weight:900;font-size:13px}
+.act.down{background:#FFFFFF30}
+.jump{right:28px;bottom:28px;width:84px;height:84px;border-color:var(--a);background:#FF7A3333}
+#actbtn{right:124px;bottom:44px;width:74px;height:74px;border-color:#3FE0C5;background:#3FE0C533;font-size:12.5px;text-align:center;line-height:1.2;padding:4px}
+#acthint{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);font-size:13px;font-weight:900;background:#0B0E14C8;border:1px solid var(--edge);border-radius:8px;padding:5px 12px}
+.notouch .joy,.notouch .act{display:none!important}
+.keys{position:absolute;bottom:12px;right:12px;font-size:11px;color:#EDEAE3B0;text-align:left;line-height:1.6;direction:rtl}
+.touchmode .keys{display:none}
+.ov{position:fixed;inset:0;z-index:20;background:#05070CC0;display:flex;align-items:center;justify-content:center;padding:12px}
+.ov .box{width:min(460px,96vw);max-height:calc(100% - 10px);overflow:auto;background:#11151FF4;border:1px solid var(--edge);border-radius:14px;padding:16px;text-align:center}
+.ov h2{margin:0 0 6px;font-size:22px}.ov p{margin:4px 0 10px;font-size:13.5px;color:var(--dim);line-height:1.7}
+.ov .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+.bt{height:44px;padding:0 18px;border-radius:10px;font-size:15px;font-weight:900;background:#FFFFFF14;border:1px solid var(--edge);color:var(--txt);text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.bt.pri{background:var(--a);color:#10162B;border-color:transparent}
