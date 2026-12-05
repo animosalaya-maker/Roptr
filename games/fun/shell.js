@@ -22,7 +22,7 @@ const SKY = {
   night: { top: '#0B1230', mid: '#1C2A55', hor: '#3B4A78', fog: '#26345C', sun: '#B8C8FF', si: 1.1, hemi: ['#7A8CC8', '#20202A', 0.9], dir: [40, 60, -30] },
 };
 
-export function createShell({ sky = 'day', ground = null, fogFar = 220, groundShadow = true } = {}) {
+export function createShell({ sky = 'day', ground = null, fogFar = 220, groundShadow = true, groundY = -0.02 } = {}) {
   const canvas = $('c');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: TEST });
   renderer.setPixelRatio(Math.min(devicePixelRatio, TEST ? 1 : 1.75));
@@ -41,7 +41,7 @@ export function createShell({ sky = 'day', ground = null, fogFar = 220, groundSh
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false })); m.renderOrder = -1; scene.add(m); m.userData.sky = true;
     scene.userData.dome = m; }
   scene.fog = new THREE.Fog(s.fog, 60, fogFar);
-  if (ground) { const o = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), new THREE.MeshStandardMaterial({ color: ground, roughness: 0.95 })); o.rotation.x = -Math.PI / 2; o.position.y = -0.02; o.receiveShadow = groundShadow; scene.add(o); }
+  if (ground) { const o = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), new THREE.MeshStandardMaterial({ color: ground, roughness: 0.95 })); o.rotation.x = -Math.PI / 2; o.position.y = groundY; o.receiveShadow = groundShadow; scene.add(o); }
   const resize = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
   addEventListener('resize', resize); resize();
   setVolume(profile.settings?.sound ?? 0.8);

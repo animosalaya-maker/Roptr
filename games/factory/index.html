@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Roptr · ابنِ مصنعك</title>
+<meta name="theme-color" content="#10162B">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" href="../../icons/icon-192.png">
+<link rel="stylesheet" href="../../core/ui.css">
+<link rel="stylesheet" href="../fun/fun.css">
+<style>
+.ptag{background:rgba(16,22,43,.88);color:#EDEAE3;font:700 13px system-ui;padding:5px 10px;border-radius:10px;text-align:center;display:flex;flex-direction:column;align-items:center;white-space:nowrap}
+.ptag b{color:#FF8A80}.ptag b.ok{color:#4BD37B}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="tags"></div>
+<div class="hud">
+  <div id="top"></div>
+  <div class="topr"><button class="ib p" id="pbtn" aria-label="وقّف"><svg width="16" height="16" viewBox="0 0 16 16"><rect x="3" y="2" width="3.5" height="12" fill="#EDEAE3"/><rect x="9.5" y="2" width="3.5" height="12" fill="#EDEAE3"/></svg></button></div>
+  <div class="toast" id="toast"></div>
+  <div id="big"></div>
+  <div class="joy" id="joy"><i id="knob"></i></div>
+  <button class="act jump" data-act="jump" aria-label="نط"><svg width="34" height="34" viewBox="0 0 34 34"><path d="M17 6l10 11h-6v10h-8V17H7z" fill="#fff"/></svg></button>
+  <button class="act" id="actbtn" data-act="act" hidden></button>
+  <div id="acthint" hidden></div>
+  <div class="keys">WASD تمشي · E تكبس الزر · وقّف عالدواير لتشتري · الماوس للكاميرا · Esc وقّف</div>
+</div>
+<div class="ov" id="pause" hidden><div class="box">
+  <h2>واقف</h2>
+  <div class="row"><button class="bt pri" id="resume">كمّل</button><button class="bt" id="reset">من الصفر</button></div>
+  <div class="row"><a class="bt" href="../../worlds/?tab=games">برّا</a></div>
+</div></div>
+<div class="ov" id="end" hidden data-x><div class="box">
+  <h2 id="endt"></h2><p id="endp"></p>
+  <div class="row"><button class="bt pri" id="again" onclick="location.reload()">العب كمان مرة</button><a class="bt" href="../../worlds/?tab=games">برّا</a></div>
+</div></div>
+<script type="module" src="factory.js"></script>
+</body>
+</html>

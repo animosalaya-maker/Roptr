@@ -4,7 +4,7 @@
 import { createShell, rng, THREE, VoxelWorld, B, sfx, profile } from '../fun/shell.js';
 import { save, sync } from '../../core/profile.js';
 
-const S = createShell({ sky: 'day', ground: '#5E9A45' });
+const S = createShell({ sky: 'day', ground: '#5E9A45', groundY: 2.97 });
 const W = 64, H = 24, D = 100, G = 3, WAVES = 20, LIVES = 20;
 const $ = id => document.getElementById(id);
 
