@@ -90,7 +90,7 @@ const isAdmin = a => !!a && String(process.env.ROPTR_ADMINS || '').split(',').ma
 const readBody = (req, max = 65536) => new Promise((ok, bad) => { let b = ''; req.on('data', c => { b += c; if (b.length > max) { bad(new Error('big')); req.destroy(); } }); req.on('end', () => { try { ok(b ? JSON.parse(b) : {}); } catch (e) { ok({}); } }); });
 const BAD = /(كلب|حمار|زفت|خرا|سكس|fuck|shit|sex|bitch)/i;
 const safeName = n => { const v = clean(n, 14); return BAD.test(v) ? 'لاعب' : v; };
-let topCache = null;
+const boardCache = {}; let topCache = null;
 const FEEDBACK = ['stuck', 'slow', 'button', 'net', 'map', 'other'];
 const hits = new Map();   // simple per-address limit for new accounts
 async function api(req, res, url) {
@@ -112,6 +112,11 @@ async function api(req, res, url) {
     const b = await readBody(req), p = acc.mergeProfile({ level: 1, xp: 0, gems: 0, wardrobe: ['field', 'urban', 'dark'] }, b.profile || {});
     const a = await acc.createGuest(safeName(b.name), p);
     return json(res, 200, { token: a.token, code: a.code, name: a.name, profile: a.profile });
+  }
+  if (url.pathname === '/api/top' && req.method === 'GET' && url.searchParams.get('game')) {   // the best in one of the small games
+    const g = url.searchParams.get('game'), k = 'b:' + g; boardCache[k] = boardCache[k]?.t > Date.now() - 60000 ? boardCache[k] : { t: Date.now(), list: await acc.board(g, 30) };
+    const me = token ? await acc.byToken(token) : null;
+    return json(res, 200, { top: boardCache[k].list.map(r => ({ code: r.code, name: r.name, level: r.level, a: r.a, b: r.b, me: !!me && r.id === me.id })) });
   }
   if (url.pathname === '/api/top' && req.method === 'GET') {
     if (!topCache || Date.now() - topCache.t > 60000) topCache = { t: Date.now(), list: await acc.top(30) };

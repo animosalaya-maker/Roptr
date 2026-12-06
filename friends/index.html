@@ -33,6 +33,7 @@ input{flex:1;min-width:0;height:36px;border-radius:8px;border:1px solid var(--ed
 .toast.on{opacity:1}
 .tabs{display:flex;gap:4px;margin-inline-start:12px}.tabs button{height:32px;padding:0 12px;border-radius:8px;background:#FFFFFF10;font-weight:900;font-size:13px;color:var(--txt)}.tabs button.on{background:var(--a);color:#10162B}
 .rk{width:30px;text-align:center;font-weight:900;font-size:16px;color:var(--dim)}.rk.gold{color:var(--gold)}.fr.me{outline:2px solid var(--a)}
+.gchips{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}.gchips button{height:30px;padding:0 10px;border-radius:8px;background:#FFFFFF10;font-weight:900;font-size:12px;color:var(--txt)}.gchips button.on{background:var(--gold);color:#10162B}
 </style>
 </head>
 <body>
@@ -45,7 +46,7 @@ input{flex:1;min-width:0;height:36px;border-radius:8px;border:1px solid var(--ed
   <div class="list p" id="list"><div class="empty">عم نجيب أصحابك...</div></div>
   <div class="side">
     <div class="card p"><h3>كودك</h3><p>ابعتو لصاحبك ليضيفك، أو ابعتلو الرابط.</p><div class="code" id="code">······</div><button class="bt" id="share" style="width:100%">ابعت رابط الإضافة</button></div>
-    <div class="card p"><h3>ضيف صاحب</h3><p>اكتب كود صاحبك (6 حروف).</p><div class="row"><input id="add" maxlength="6" placeholder="ABC123"><button class="bt" id="addbt">ضيف</button></div></div>
+    <div class="card p"><h3>ضيف صاحب</h3><p>اكتب كود صاحبك (6 حروف).</p><div class="row"><input id="add" maxlength="6" placeholder="ABC123"><button class="bt" id="addbt">ضيفو</button></div></div>
     <div class="card p"><h3>العبوا سوا</h3><p>افتح غرفة خاصة وادعي صحابك عليها.</p><a class="bt b" href="../games/war/?private" style="display:flex;align-items:center;justify-content:center">افتح غرفة</a></div>
   </div>
 </div>
@@ -78,13 +79,27 @@ $('addbt').onclick = () => { const c = $('add').value.trim().toUpperCase(); if (
 $('list').onclick = async e => { const b = e.target.closest('[data-rm]'); if (b) { await api('friends/' + b.dataset.rm, 'DELETE').catch(() => {}); list(); } };
 // the strongest players on the server
 let view = 'friends';
+const GAMES = [['', 'حرب المكعّبات'], ['obby', 'سباق العقبات'], ['hide', 'الغمّيضة'], ['defend', 'دافع عن قلعتك'], ['factory', 'ابنِ مصنعك'], ['city', 'حياة المدينة']];
+let game = new URLSearchParams(location.search).get('game') || '';
+const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const RESULT = {
+  '': p => `${p.wins} فوز · ${p.kills} إقصاء`,
+  obby: p => `<span class="num">${p.a}</span>/50 مرحلة${p.b ? ` · أسرع وقت <span class="num">${mmss(p.b)}</span>` : ''}`,
+  hide: p => `<span class="num">${p.a}</span> فوز من <span class="num">${p.b}</span> جولة`,
+  defend: p => `وصل للموجة <span class="num">${p.a}</span>/20${p.b ? ` · انتصارات <span class="num">${p.b}</span>` : ''}`,
+  factory: p => `<span class="num">${p.a}</span>/18 بالمصنع · <span class="num">${fmtN(p.b)}</span> مكعّب`,
+  city: p => `<span class="num">${p.a}</span> شغلة${p.b ? ' · عندو بيت' : ''}`,
+};
+const fmtN = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'K' : String(n);
 async function top() {
+  const chips = `<div class="gchips">${GAMES.map(([k, n]) => `<button class="${k === game ? 'on' : ''}" data-g="${k}">${n}</button>`).join('')}</div>`;
   try {
-    const { top } = await api('top');
-    $('list').innerHTML = top.length ? top.map((p, i) => `<div class="fr${p.me ? ' me' : ''}"><div class="rk${i < 3 ? ' gold' : ''} num">${i + 1}</div>
-      <div class="g"><b>${p.code ? `<a href="../player/?c=${p.code}" style="color:inherit">${esc(p.name)}</a>` : esc(p.name)} <span class="num" style="font-size:11px;color:var(--gold)">مستوى ${p.level}</span></b><small>${p.wins} فوز · ${p.kills} إقصاء</small></div></div>`).join('')
-      : '<div class="empty">لسّا ما في لاعبين.</div>';
-  } catch (e) { $('list').innerHTML = '<div class="empty">ما في اتصال بالسيرفر هلّق.</div>'; }
+    const { top } = await api('top' + (game ? '?game=' + game : ''));
+    $('list').innerHTML = chips + (top.length ? top.map((p, i) => `<div class="fr${p.me ? ' me' : ''}"><div class="rk${i < 3 ? ' gold' : ''} num">${i + 1}</div>
+      <div class="g"><b>${p.code ? `<a href="../player/?c=${p.code}" style="color:inherit">${esc(p.name)}</a>` : esc(p.name)} <span class="num" style="font-size:11px;color:var(--gold)">مستوى ${p.level}</span></b><small>${RESULT[game](p)}</small></div></div>`).join('')
+      : `<div class="empty">لسّا ما حدا لعب هاللعبة. كون الأول!</div>`);
+  } catch (e) { $('list').innerHTML = chips + '<div class="empty">ما في اتصال بالسيرفر هلّق.</div>'; }
+  for (const b of $('list').querySelectorAll('[data-g]')) b.onclick = () => { game = b.dataset.g; top(); };
 }
 document.querySelector('.tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; view = b.dataset.v; for (const x of document.querySelectorAll('.tabs button')) x.classList.toggle('on', x === b); view === 'top' ? top() : list(); };
 $('refresh').onclick = () => view === 'top' ? top() : list();
@@ -93,7 +108,7 @@ $('share').onclick = async () => {
   try { if (navigator.share) await navigator.share({ title: 'Roptr', text: 'ضيفني على روبتر', url }); else { await navigator.clipboard.writeText(url); toast('انسخ الرابط'); } } catch (e) {}
 };
 const pre = new URLSearchParams(location.search).get('add'); if (pre) add(pre.toUpperCase());
-list(); setInterval(() => view === 'top' ? top() : list(), 15000);
+if (new URLSearchParams(location.search).get('v') === 'top') document.querySelector('[data-v=top]').click(); else list(); setInterval(() => view === 'top' ? top() : list(), 15000);
 document.fonts.ready.then(() => setTimeout(() => document.body.dataset.ready = 1, 300));
 </script>
 </body>

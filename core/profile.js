@@ -49,6 +49,11 @@ export async function api(path, method = 'GET', body) {
 function adopt(p, r) {
   const s = r.profile; Object.assign(p, { name: r.name, code: r.code, level: s.level, xp: s.xp, gems: s.gems, gifts: s.gifts || 0, wardrobe: s.wardrobe || p.wardrobe, upgrades: s.upgrades || p.upgrades || {}, stats: s.stats || p.stats, badges: s.badges || p.badges || [] });
   if (s.outfit) p.outfit = { ...p.outfit, ...s.outfit };
+  // the small games: a new phone gets the progress back; best results from the server are kept
+  for (const k of ['obby', 'hide', 'defend', 'factory', 'city']) if (s[k]) {
+    if (!p[k]) p[k] = { ...s[k] };
+    else for (const f of ['best', 'wins', 'rounds', 'jobs', 'made', 'top']) if ((s[k][f] || 0) > (p[k][f] || 0)) p[k][f] = s[k][f];
+  }
   try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) {}
 }
 // make sure this phone has an account, then take the server's copy. Works offline (keeps local).

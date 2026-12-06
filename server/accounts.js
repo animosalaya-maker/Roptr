@@ -180,6 +180,29 @@ export async function friendsOf(id) {
 const PRICE = new Map([...SUITS.map(x => [x.id, x.price]), ...HELMETS.map(x => ['h_' + x.id, x.price])]);
 const STATS = { rounds: 5, wins: 5, kills: 300, broke: 20000, built: 8000 };              // the most one save may add
 const BADGE_NEED = { rounds: [10, 50, 200], wins: [5, 25, 100], kills: [25, 250, 1000], broke: [500, 5000, 25000], built: [200, 2000, 10000] }, BADGE_GEMS = [20, 60, 150];
+const up = (int, o, i, cap, step) => { const a = int(o, 0); return Math.max(a, Math.min(int(i, a), cap, a + step)); };
+const GAMES = {
+  obby: (o, i, int) => { const won = !!(o.won || (i.won && int(i.best, 0) >= 50)), t0 = +o.bestTime > 0 ? +o.bestTime : 0, t1 = +i.bestTime;
+    return { best: up(int, o.best, i.best, 50, 50), stage: Math.min(50, int(i.stage, 0)), won, bestTime: won && t1 >= 90 && (!t0 || t1 < t0) ? Math.round(t1 * 10) / 10 : t0 }; },
+  hide: (o, i, int) => ({ rounds: up(int, o.rounds, i.rounds, 1e6, 5), wins: Math.min(up(int, o.wins, i.wins, 1e6, 5), up(int, o.rounds, i.rounds, 1e6, 5)) }),
+  defend: (o, i, int) => ({ best: up(int, o.best, i.best, 20, 20), wins: up(int, o.wins, i.wins, 1e6, 2) }),
+  factory: (o, i, int) => ({ own: Math.min(18, int(i.own, 0)), cash: Math.min(1e9, int(i.cash, 0)), made: up(int, o.made, i.made, 1e9, 5e4), top: Math.max(int(o.top, 0), Math.min(18, int(i.own, 0))) }),
+  city: (o, i, int) => ({ coins: Math.min(1e7, int(i.coins, 0)), house: Number.isInteger(+i.house) ? Math.max(-1, Math.min(15, +i.house)) : -1, paint: Number.isInteger(i.paint) ? i.paint : null, jobs: up(int, o.jobs, i.jobs, 1e6, 10) }),
+};
+// the leaderboard of one game: who did best (player page link, name, level and the result)
+const BOARDS = {
+  obby: { order: `coalesce((profile->'obby'->>'best')::int, 0) desc, nullif((profile->'obby'->>'bestTime')::float, 0) asc nulls last`, where: `(profile->'obby'->>'best')::int > 0`, val: p => ({ a: p.obby?.best || 0, b: p.obby?.bestTime || 0 }) },
+  hide: { order: `coalesce((profile->'hide'->>'wins')::int, 0) desc, coalesce((profile->'hide'->>'rounds')::int, 0) asc`, where: `(profile->'hide'->>'wins')::int > 0`, val: p => ({ a: p.hide?.wins || 0, b: p.hide?.rounds || 0 }) },
+  defend: { order: `coalesce((profile->'defend'->>'best')::int, 0) desc, coalesce((profile->'defend'->>'wins')::int, 0) desc`, where: `(profile->'defend'->>'best')::int > 0`, val: p => ({ a: p.defend?.best || 0, b: p.defend?.wins || 0 }) },
+  factory: { order: `coalesce((profile->'factory'->>'top')::int, 0) desc, coalesce((profile->'factory'->>'made')::bigint, 0) desc`, where: `(profile->'factory'->>'top')::int > 0`, val: p => ({ a: p.factory?.top || 0, b: p.factory?.made || 0 }) },
+  city: { order: `coalesce((profile->'city'->>'jobs')::int, 0) desc`, where: `(profile->'city'->>'jobs')::int > 0`, val: p => ({ a: p.city?.jobs || 0, b: (p.city?.house ?? -1) >= 0 ? 1 : 0 }) },
+};
+export async function board(game, n = 30) {
+  const B = BOARDS[game]; if (!B) return [];
+  if (db) { const r = await db.query(`select id, code, name, profile from accounts where ${B.where} and (banned_until is null or banned_until < now()) order by ${B.order} limit $1`, [n]);
+    return r.rows.map(x => ({ id: x.id, code: x.code, name: x.name, level: x.profile.level || 1, ...B.val(x.profile) })); }
+  return [...mem.accounts.values()].map(a => ({ id: a.id, code: a.code, name: a.name, level: a.profile.level || 1, ...B.val(a.profile) })).filter(x => x.a > 0).sort((x, y) => y.a - x.a || (game === 'obby' ? (x.b || 1e9) - (y.b || 1e9) : y.b - x.b)).slice(0, n);
+}
 export function mergeProfile(old, inc) {
   const n = { ...old };
   const num = (v, d) => Number.isFinite(+v) ? +v : d, int = (v, d) => Math.max(0, Math.floor(num(v, d)));
@@ -221,6 +244,9 @@ export function mergeProfile(old, inc) {
   n.wardrobe = wardrobe; n.upgrades = upgrades; n.gems = g1 + missed;
   n._gT = g1 > g0 ? now : num(old._gT, 0);
   n.daily = inc.daily && typeof inc.daily === 'object' ? inc.daily : old.daily;
+  // progress in the other games: kept so it follows the account to a new phone and feeds the rankings.
+  // best results never go down (a restart of the game only resets the current run) and grow at a sane pace
+  for (const k in GAMES) { const o = old[k] && typeof old[k] === 'object' ? old[k] : {}, i = inc[k] && typeof inc[k] === 'object' ? inc[k] : null; if (i || old[k]) n[k] = GAMES[k](o, i || o, int); }
   return n;
 }
 

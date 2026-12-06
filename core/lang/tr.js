@@ -10,7 +10,7 @@ export default {
 "احفظ": "Kaydet",
 "جرّب": "Dene",
 "انشر": "Yayınla",
-"مكعّب": "Blok",
+"مكعّب": "küp",
 "مستطيل": "Dikdörtgen",
 "مسح": "Sil",
 "لفوق": "yukarı",
@@ -1113,5 +1113,18 @@ export default {
 "اكتب كود لاعب فوق لتشوف صفحتو": "Sayfasını görmek için yukarıya bir oyuncu kodu yaz",
 "عم يلعب هلّق": "Şu an oynuyor",
 "آخر مرة": "Son görülme",
-"معنا من": "Katıldı:"
+"معنا من": "Katıldı:",
+"مرحلة": "bölüm",
+"فوز من": "galibiyet /",
+"وصل للموجة": "Ulaştığı dalga",
+"بالمصنع": "fabrikada",
+"شغلة": "iş",
+"عندو بيت": "evi var",
+"أسرع وقت": "en iyi süre",
+"لسّا ما حدا لعب هاللعبة. كون الأول!": "Bu oyunu henüz kimse oynamadı. İlk sen ol!",
+"لسّا ما حدا لعب هاللعبة. كون الأول": "Bu oyunu henüz kimse oynamadı. İlk sen ol",
+"🏆 الترتيب": "🏆 Sıralama",
+"الترتيب": "Sıralama",
+"انتصارات": "galibiyet",
+"ضيفو": "Ekle"
 };
