@@ -220,7 +220,7 @@ function open(w) {
   $('spic').style.background = ''; $('spic').style.backgroundImage = `url(../api/worlds/${w.id}.png)`;
   $('spic').innerHTML = w.mine ? '' : `<button class="wb" data-rep="${w.id}" aria-label="بلّغ" title="بلّغ عن هالعالم">${WARN_ICON}</button>`;
   const body = $('sbody');
-  body.innerHTML = `<h2>${esc(w.name)}</h2><div class="meta"><span>${esc(w.by || '')}</span><span class="num">${fmt(w.plays)} لعبوا</span><span class="num">${fmt(w.likes)} عجبهم</span></div>
+  body.innerHTML = `<h2>${esc(w.name)}</h2><div class="meta"><span>${w.byCode ? `<a href="../player/?c=${w.byCode}" style="color:var(--a)">${esc(w.by || '')}</a>` : esc(w.by || '')}</span><span class="num">${fmt(w.plays)} لعبوا</span><span class="num">${fmt(w.likes)} عجبهم</span></div>
     <button class="pri" data-a="play">العب</button>
     <div class="b2"><button data-a="save" class="${w.saved ? 'on' : ''}">${w.saved ? 'محفوظ ✓' : 'احفظ'}</button><button data-a="share">ابعتو لصاحبك</button></div>
     ${w.mine ? '<div class="b2"><button data-a="edit">عدّل</button><button data-a="del" class="warn">امسح</button></div>' : ''}

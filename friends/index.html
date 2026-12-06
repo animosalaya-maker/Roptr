@@ -65,7 +65,7 @@ async function list() {
     friends.sort((a, b) => b.online - a.online);
     $('list').innerHTML = friends.length ? friends.map(f => `
       <div class="fr"><div class="av"><svg width="18" height="18"><rect x="4" y="3" width="10" height="6" fill="#C99472"/><rect x="3" y="2" width="12" height="3" fill="#2B2E28"/><rect x="4" y="5" width="10" height="2" fill="#151515"/><rect x="4" y="10" width="10" height="8" fill="#55604A"/></svg><i class="${f.online ? 'on' : ''}"></i></div>
-      <div class="g"><b>${esc(f.name)} <span class="num" style="font-size:11px;color:var(--gold)">مستوى ${f.level}</span></b><small>${f.online ? (f.room ? `عم يلعب · ${mapName(f.map)} · ${f.players}/10` : 'أونلاين') : 'مش أونلاين'}</small></div>
+      <div class="g"><b><a href="../player/?c=${f.code}" style="color:inherit">${esc(f.name)}</a> <span class="num" style="font-size:11px;color:var(--gold)">مستوى ${f.level}</span></b><small>${f.online ? (f.room ? `عم يلعب · ${mapName(f.map)} · ${f.players}/10` : 'أونلاين') : 'مش أونلاين'}</small></div>
       ${f.room ? `<a class="bt" href="../games/war/?room=${f.room}">الحق</a>` : ''}<button class="bt s" data-rm="${f.code}">شيل</button></div>`).join('')
       : '<div class="empty">لسّا ما عندك أصحاب.<br>ابعت كودك لصاحبك، أو ضيف كوده من هون.</div>';
   } catch (e) { $('list').innerHTML = '<div class="empty">ما في اتصال بالسيرفر هلّق.</div>'; }
@@ -82,7 +82,7 @@ async function top() {
   try {
     const { top } = await api('top');
     $('list').innerHTML = top.length ? top.map((p, i) => `<div class="fr${p.me ? ' me' : ''}"><div class="rk${i < 3 ? ' gold' : ''} num">${i + 1}</div>
-      <div class="g"><b>${esc(p.name)} <span class="num" style="font-size:11px;color:var(--gold)">مستوى ${p.level}</span></b><small>${p.wins} فوز · ${p.kills} إقصاء</small></div></div>`).join('')
+      <div class="g"><b>${p.code ? `<a href="../player/?c=${p.code}" style="color:inherit">${esc(p.name)}</a>` : esc(p.name)} <span class="num" style="font-size:11px;color:var(--gold)">مستوى ${p.level}</span></b><small>${p.wins} فوز · ${p.kills} إقصاء</small></div></div>`).join('')
       : '<div class="empty">لسّا ما في لاعبين.</div>';
   } catch (e) { $('list').innerHTML = '<div class="empty">ما في اتصال بالسيرفر هلّق.</div>'; }
 }

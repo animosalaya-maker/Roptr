@@ -154,9 +154,9 @@ export async function deleteAccount(id) {
 }
 // the strongest players (by level, then XP); names and levels only
 export async function top(n = 30) {
-  if (db) { const r = await db.query(`select id, name, (profile->>'level')::int as level, coalesce((profile->'stats'->>'wins')::int, 0) as wins, coalesce((profile->'stats'->>'kills')::int, 0) as kills
+  if (db) { const r = await db.query(`select id, code, name, (profile->>'level')::int as level, coalesce((profile->'stats'->>'wins')::int, 0) as wins, coalesce((profile->'stats'->>'kills')::int, 0) as kills
       from accounts order by (profile->>'level')::int desc nulls last, (profile->>'xp')::int desc nulls last limit $1`, [n]); return r.rows; }
-  return [...mem.accounts.values()].map(a => ({ id: a.id, name: a.name, level: a.profile.level || 1, wins: a.profile.stats?.wins || 0, kills: a.profile.stats?.kills || 0, xp: a.profile.xp || 0 }))
+  return [...mem.accounts.values()].map(a => ({ id: a.id, code: a.code, name: a.name, level: a.profile.level || 1, wins: a.profile.stats?.wins || 0, kills: a.profile.stats?.kills || 0, xp: a.profile.xp || 0 }))
     .sort((a, b) => b.level - a.level || b.xp - a.xp).slice(0, n);
 }
 export async function addFriend(a, b) {
@@ -222,4 +222,24 @@ export function mergeProfile(old, inc) {
   n._gT = g1 > g0 ? now : num(old._gT, 0);
   n.daily = inc.daily && typeof inc.daily === 'object' ? inc.daily : old.daily;
   return n;
+}
+
+// what anyone may see about a player on their page (no gems, no token, no reports)
+export async function publicPlayer(code) {
+  code = String(code || '').toUpperCase().trim(); if (!/^[A-Z0-9]{4,8}$/.test(code)) return null;
+  let a;
+  if (db) { const r = await db.query('select id, code, name, profile, created, seen, banned_until from accounts where code = $1', [code]); a = r.rows[0]; }
+  else a = [...mem.accounts.values()].find(x => x.code === code);
+  if (!a) return null;
+  const p = a.profile || {}, s = p.stats || {}, o = p.outfit || {};
+  return { id: a.id, code: a.code, name: a.name, level: p.level || 1, created: a.created || null, seen: a.seen || null,
+    outfit: { skin: o.skin, suit: o.suit, vest: o.vest, helmet: o.helmet, light: o.light },
+    badges: Array.isArray(p.badges) ? p.badges.slice(0, 60) : [],
+    stats: { rounds: s.rounds || 0, wins: s.wins || 0, kills: s.kills || 0, broke: s.broke || 0, built: s.built || 0 },
+    banned: !!(a.banned_until && new Date(a.banned_until) > new Date()) };
+}
+export async function isFriend(a, b) {
+  if (!a || !b) return false;
+  if (db) { const r = await db.query('select 1 from friends where a = $1 and b = $2', [a, b]); return r.rowCount > 0; }
+  return mem.friends.has(a + ':' + b);
 }

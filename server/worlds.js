@@ -55,7 +55,7 @@ export function clean(text, theme) {
   return { data: encode(d), thumb: thumb(d) };
 }
 
-const row = r => ({ id: r.id, name: r.name, theme: r.theme, plays: r.plays, likes: r.likes, by: r.by, mine: !!r.mine, saved: !!r.saved, listed: r.listed !== false, created: r.created });
+const row = r => ({ id: r.id, name: r.name, theme: r.theme, plays: r.plays, likes: r.likes, by: r.by, byCode: r.by_code, mine: !!r.mine, saved: !!r.saved, listed: r.listed !== false, created: r.created });
 // publish = put it in the list for everyone; otherwise it is kept safe on the server, only for its builder (and anyone with the link)
 export async function save(owner, id, name, theme, w, publish) {
   if (db) {
@@ -77,7 +77,7 @@ export async function list(sort, me, q = '') {
   if (db) {
     const order = sort === 'new' ? 'w.created desc' : sort === 'mine' ? 'w.updated desc' : sort === 'saved' ? 's.at desc' : 'w.plays desc, w.likes desc';
     const where = sort === 'mine' ? 'w.owner = $1' : sort === 'saved' ? 's.acct is not null and not w.hidden' : 'not w.hidden and w.listed';
-    const r = await db.query(`select w.id, w.name, w.theme, w.plays, w.likes, w.created, w.listed, a.name as by, (w.owner = $1) as mine, (s.acct is not null) as saved
+    const r = await db.query(`select w.id, w.name, w.theme, w.plays, w.likes, w.created, w.listed, a.name as by, a.code as by_code, (w.owner = $1) as mine, (s.acct is not null) as saved
       from worlds w join accounts a on a.id = w.owner left join world_saves s on s.world = w.id and s.acct = $1
       where ${where} and ($2 = '' or translate(w.name, 'أإآةى', 'اااهي') ilike '%' || translate($2, 'أإآةى', 'اااهي') || '%' or translate(a.name, 'أإآةى', 'اااهي') ilike '%' || translate($2, 'أإآةى', 'اااهي') || '%' or w.id::text = ltrim(lower($2), 'u'))
       order by ${order} limit 60`, [me || 0, q]);
@@ -185,4 +185,10 @@ export async function setHidden(id, hidden) {
 export async function adminRemove(id) {
   if (db) { for (const t of ['world_plays', 'world_likes', 'world_reports', 'world_saves']) await db.query(`delete from ${t} where world=$1`, [id]); return db.query('delete from worlds where id=$1', [id]); }
   mem.worlds.delete(id);
+}
+
+// a player's published worlds, for their page
+export async function byOwner(owner) {
+  if (db) { const r = await db.query('select w.id, w.name, w.theme, w.plays, w.likes, w.created, w.listed from worlds w where w.owner = $1 and not w.hidden and w.listed order by w.plays desc, w.created desc limit 30', [owner]); return r.rows.map(row); }
+  return [...mem.worlds.values()].filter(x => x.owner === owner && !x.hidden && x.listed !== false).map(row);
 }

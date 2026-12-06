@@ -144,7 +144,7 @@ function render() {
     P.innerHTML = `
       <h3>اللغة</h3>
       <div class="langs" data-noi18n>${LANGS.map(([k, n]) => `<button class="bt ${k === lang ? '' : 'g'}" data-lang="${k}">${n}</button>`).join('')}</div>
-      <h3>اسمك باللعبة <small>كودك: <b class="num" style="color:var(--gem);letter-spacing:2px;direction:ltr;display:inline-block">${esc(me.code || '— —')}</b> · كل لاعب إلو كود ما بيتكرّر</small></h3>
+      <h3>اسمك باللعبة <small>كودك: <b class="num" style="color:var(--gem);letter-spacing:2px;direction:ltr;display:inline-block">${esc(me.code || '— —')}</b> · كل لاعب إلو كود ما بيتكرّر · <a href="../player/" style="color:var(--a)">صفحتي</a></small></h3>
       <div class="name"><input id="nameIn" maxlength="14" value="${esc(me.name)}"><button class="bt" id="saveName">حفظ</button></div>
       <div class="stats"><div><small>جولات</small><b class="num">${s.rounds || 0}</b></div><div><small>ربحت</small><b class="num">${s.wins || 0}</b></div><div><small>إقصاءات</small><b class="num">${s.kills || 0}</b></div><div><small>كسّرت</small><b class="num">${fmt(s.broke || 0)}</b></div><div><small>بنيت</small><b class="num">${fmt(s.built || 0)}</b></div></div>
       <h3>أوسمتك <small>${(me.badges || []).length}/${BADGES.length} · كل وسام بيعطيك جواهر مرّة وحدة</small></h3>

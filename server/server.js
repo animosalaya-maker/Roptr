@@ -16,7 +16,7 @@ import { validName, THEMES } from '../core/worldcode.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = +process.env.PORT || 8080;
-const PUBLIC = ['privacy', 'friends', 'index.html', 'manifest.webmanifest', 'sw.js', 'core', 'engine', 'games', 'worlds', 'build', 'admin', 'locker', 'lib', 'icons', 'assets'];
+const PUBLIC = ['privacy', 'player', 'friends', 'index.html', 'manifest.webmanifest', 'sw.js', 'core', 'engine', 'games', 'worlds', 'build', 'admin', 'locker', 'lib', 'icons', 'assets'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 // the hand-built map ids are read from the game's own map file, so a new map never gets forgotten here
 const MAPS = (/export const MAPS = \{([^}]*)\}/.exec(fs.readFileSync(path.join(ROOT, 'games/war/maps.js'), 'utf8'))?.[1] || 'dock').split(',').map(x => x.trim()).filter(Boolean);
@@ -116,7 +116,7 @@ async function api(req, res, url) {
   if (url.pathname === '/api/top' && req.method === 'GET') {
     if (!topCache || Date.now() - topCache.t > 60000) topCache = { t: Date.now(), list: await acc.top(30) };
     const me = token ? await acc.byToken(token) : null;
-    return json(res, 200, { top: topCache.list.map(r => ({ name: r.name, level: r.level || 1, wins: r.wins, kills: r.kills, me: !!me && r.id === me.id })) });
+    return json(res, 200, { top: topCache.list.map(r => ({ code: r.code, name: r.name, level: r.level || 1, wins: r.wins, kills: r.kills, me: !!me && r.id === me.id })) });
   }
   // ---- worlds built by players (public reads)
   let wm;
@@ -129,6 +129,12 @@ async function api(req, res, url) {
     const me = token ? await acc.byToken(token) : null;
     const w = await worlds.get(+wm[1]); if (!w || (w.hidden && !isAdmin(me))) return json(res, 404, {});   // the team can still open a closed world to look
     return json(res, 200, { id: w.id, name: w.name, theme: w.theme, data: w.data, hidden: !!w.hidden, saved: me ? await worlds.isSaved(w.id, me.id) : false });
+  }
+  if ((wm = /^\/api\/players\/([A-Za-z0-9]{4,8})$/.exec(url.pathname)) && req.method === 'GET') {   // a player's public page
+    const p = await acc.publicPlayer(wm[1]); if (!p) return json(res, 404, { error: 'nocode' });
+    const me = token ? await acc.byToken(token) : null, on = online.get(p.id), r = on?.room;
+    const out = { ...p, online: !!on, room: r && !r.priv ? r.code : null, worlds: p.banned ? [] : await worlds.byOwner(p.id), me: !!me && me.id === p.id, friend: me ? await acc.isFriend(me.id, p.id) : false };
+    delete out.id; return json(res, 200, out);
   }
   if (url.pathname === '/api/news' && req.method === 'GET') return json(res, 200, { news: await acc.news() });
   if (url.pathname === '/api/contest') {
