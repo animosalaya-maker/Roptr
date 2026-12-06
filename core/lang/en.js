@@ -1201,5 +1201,10 @@ export default {
 "هاللون بيجي من «باس روبتر» بس": "This colour only comes from the Roptr Pass",
 "اشتري ب $#": "Buy for $#",
 "اشتري ب $": "Buy for $",
-"الشراء بالمصاري بيفتح قريباً": "Buying with money opens soon"
+"الشراء بالمصاري بيفتح قريباً": "Buying with money opens soon",
+"بـمُطلق الطاقة": "with the Energy Blaster",
+"بـالقنّاص": "with the Longshot",
+"بـالقاذف": "with the Launcher",
+"بـعبوة الهدم": "with the Demo Charge",
+"بـمطرقة البناء": "with the Build Hammer"
 };

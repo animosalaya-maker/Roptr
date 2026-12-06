@@ -1201,5 +1201,10 @@ export default {
 "هاللون بيجي من «باس روبتر» بس": "Bu renk sadece Roptr Pass ile gelir",
 "اشتري ب $#": "$# ile satın al",
 "اشتري ب $": "Satın al $",
-"الشراء بالمصاري بيفتح قريباً": "Parayla satın alma yakında açılıyor"
+"الشراء بالمصاري بيفتح قريباً": "Parayla satın alma yakında açılıyor",
+"بـمُطلق الطاقة": "Enerji Tabancası ile",
+"بـالقنّاص": "Keskin Nişancı ile",
+"بـالقاذف": "Fırlatıcı ile",
+"بـعبوة الهدم": "Yıkım Paketi ile",
+"بـمطرقة البناء": "İnşa Çekici ile"
 };

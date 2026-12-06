@@ -30,15 +30,17 @@ html,body{background:#000;touch-action:none;overscroll-behavior:none}
 .feed div.e{border-right-color:var(--b)} .feed div.c{border-right-color:#EDEAE3}
 .feed .a{color:var(--a)} .feed .b{color:var(--b)}
 .notes{position:absolute;top:62px;right:12px;width:min(230px,46vw);display:flex;flex-direction:column;align-items:flex-end;gap:4px;pointer-events:none;z-index:5}
-.nt{display:flex;gap:6px;align-items:center;max-width:100%;padding:4px 9px 4px 5px;border-radius:10px;background:rgba(24,28,42,.86);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 3px 10px #0006,inset 0 0 0 1px #FFFFFF14;border-inline-start:3px solid var(--c);animation:ntin .35s cubic-bezier(.2,1.3,.4,1)}
-.nt.mine{box-shadow:0 3px 10px #0006,inset 0 0 0 1.5px var(--c)}
-.nt>i{flex:none;width:18px;height:18px;border-radius:5px;background:var(--c);color:#fff;font-style:normal;font-weight:900;font-size:10px;display:flex;align-items:center;justify-content:center;text-shadow:0 1px 2px #0006}
-.nt>div{min-width:0;flex:1}.nt .h{display:flex;justify-content:space-between;font-size:10px;font-weight:700;color:#EDEAE399}
-.nt .t{font-size:11px;font-weight:700;color:#EDEAE3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nt .t b{font-weight:900}.nt .t small{color:#EDEAE399;font-weight:700;margin-inline-start:5px}
+.nt{--cd:color-mix(in srgb,var(--c) 72%,#000);--ic:#fff;position:relative;display:inline-flex;align-items:center;gap:6px;height:26px;max-width:100%;padding:0 9px 0 7px;border-radius:6px;background:rgba(24,28,42,.86);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid #FFFFFF17;box-shadow:0 3px 10px #0000005a,inset 0 1px 0 #FFFFFF12;overflow:hidden;white-space:nowrap;animation:ntin .45s cubic-bezier(.22,1,.36,1)}
+.nt::before{content:"";position:absolute;top:3px;bottom:3px;right:0;width:3px;border-radius:3px 0 0 3px;background:linear-gradient(180deg,var(--c),var(--cd))}
+.nt.mine{border-color:color-mix(in srgb,var(--c) 85%,#fff);box-shadow:0 0 0 1px color-mix(in srgb,var(--c) 38%,transparent),0 4px 12px #0000006b,inset 0 0 10px color-mix(in srgb,var(--c) 16%,transparent)}
+.nt>i{flex:0 0 18px;width:18px;height:18px;border-radius:4px;background:var(--c);box-shadow:inset 0 -2.5px 0 var(--cd),inset 0 1px 0 #FFFFFF47;display:grid;place-items:center;font-style:normal}
+.nt>i svg{width:12px;height:12px;display:block;color:var(--ic)}
+.nt .t{font-size:11px;font-weight:800;line-height:1;color:#DCE2F0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.nt .t b{font-weight:900}.nt .t small{color:#9BA6BE;font-weight:700;font-size:11px}
+.nt .v{color:#9BA6BE;font-weight:700}
 .nt .a{color:var(--a)}.nt .b{color:var(--b)}
 .nt.out{animation:ntout .35s forwards}
-@keyframes ntin{from{transform:translateX(40%);opacity:0}to{transform:none;opacity:1}}
-@keyframes ntout{to{transform:translateX(30%);opacity:0}}
+@keyframes ntin{0%{opacity:0;transform:translateX(110%) scale(.95)}70%{opacity:1;transform:translateX(-2px) scale(1)}100%{opacity:1;transform:none}}
+@keyframes ntout{to{transform:translateX(40%) scale(.96);opacity:0}}
 @keyframes fin{from{opacity:0;transform:translateX(-10px)}}
 .topr{position:absolute;top:8px;right:10px;display:flex;gap:5px}
 .ib{width:36px;height:36px;display:flex;align-items:center;justify-content:center}

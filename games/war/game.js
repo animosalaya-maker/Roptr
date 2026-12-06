@@ -734,16 +734,27 @@ for (const b of document.querySelectorAll('[data-act]')) {
 
 // ------------------------------------------------------------------ HUD
 const feedEl = $('feed');
-const ICON = { blaster: '◀', longshot: '◀◀', launcher: '✸', charge: '✹', hammer: '▣', fall: '↓', crush: '▼', jeep: '▬' };
+const ICON = { blaster: '<rect x="2" y="5" width="8.5" height="4.5" rx="1.2" fill="currentColor" stroke="none"/><path d="M5 9.5L4 13M11.5 7.2H14M12.5 5.2L13.5 4.2"/>',
+  longshot: '<path d="M1.5 8.5H14.5M5.5 5.5H9.5M7.5 5.5V8.5M4.5 8.5L3.5 11.5"/>',
+  launcher: '<rect x="2" y="5.5" width="9.5" height="4.5" rx="1" fill="currentColor" stroke="none"/><path d="M11.5 4.5L14 5.5V10L11.5 11M5.5 10V13"/>',
+  charge: '<rect x="3.5" y="6" width="9" height="8" rx="2.5" fill="currentColor" stroke="none"/><path d="M8 6V3.5C8 2.5 9.5 2 10.5 2.5M12 2L13 3"/>',
+  hammer: '<rect x="3" y="2.5" width="10" height="4.8" rx="1.2" fill="currentColor" stroke="none"/><path d="M8 7.3V13.5"/>',
+  fall: '<rect x="5.5" y="2" width="5" height="5" rx="1" fill="currentColor" stroke="none"/><path d="M8 9V14M5.5 11.5L8 14L10.5 11.5"/>',
+  crush: '<rect x="2.5" y="3" width="11" height="4" rx="1" fill="currentColor" stroke="none"/><rect x="2.5" y="8.5" width="5" height="4" rx="1" fill="currentColor" stroke="none"/><rect x="8.5" y="8.5" width="5" height="4" rx="1" fill="currentColor" stroke="none"/>',
+  jeep: '<path d="M2 10.5V7.5L4.2 5H11.2L13.8 7.5V10.5H2Z" fill="currentColor" stroke="none"/><circle cx="4.8" cy="11.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="11.2" cy="11.5" r="1.4" fill="currentColor" stroke="none"/>' };
+const icon = how => `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ICON[how] || ICON.fall}</svg>`;
+// light packs get a dark symbol so it stays readable
+const light = hex => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 150; };
 // an elimination shows as a phone-style notification, in the colour of the tool that did it
 const HOW = { blaster: 'مُطلق الطاقة', longshot: 'القنّاص', launcher: 'القاذف', charge: 'عبوة الهدم', hammer: 'مطرقة البناء' };
 function feed(by, u, how) {
   const d = document.createElement('div'), mine = by?.isPlayer || u.isPlayer;
-  const col = (by && by !== u && (gunPack(by.outfit?.gun)?.main || tc(by.team))) || '#9AA1A8';
-  d.className = 'nt' + (mine ? ' mine' : ''); d.style.setProperty('--c', col);
-  const what = by && by !== u ? `<b class="${cl(by.team)}">${esc(by.name)}</b> أقصى <b class="${cl(u.team)}">${esc(u.name)}</b>${HOW[how] ? `<small>بـ${HOW[how]}</small>` : ''}`
-    : `<b class="${cl(u.team)}">${esc(u.name)}</b> ${how === 'fall' ? 'وقع من فوق' : how === 'crush' ? 'وقعت عليه حيطة' : how === 'jeep' ? 'خبطتو سيارة' : 'طلع من الجولة'}`;
-  d.innerHTML = `<i>${ICON[how] || '↓'}</i><div><div class="t">${what}</div></div>`;
+  const killer = by && by !== u, pk = killer ? gunPack(by.outfit?.gun) : null;
+  const col = killer ? (pk?.main || '#2C2F33') : '#2C2F33', dark = killer ? (pk?.dark || '#3A3E44') : '#3A3E44';
+  d.className = 'nt' + (mine ? ' mine' : ''); d.style.setProperty('--c', col); d.style.setProperty('--cd', dark); if (light(col)) d.style.setProperty('--ic', '#181C2A');
+  const what = killer ? `<b class="${cl(by.team)}">${esc(by.name)}</b> <span class="v">أقصى</span> <b class="${cl(u.team)}">${esc(u.name)}</b>${HOW[how] ? ` <small>بـ${HOW[how]}</small>` : ''}`
+    : `<b class="${cl(u.team)}">${esc(u.name)}</b> <span class="v">${how === 'fall' ? 'وقع من فوق' : how === 'crush' ? 'وقعت عليه حيطة' : how === 'jeep' ? 'خبطتو سيارة' : 'طلع من الجولة'}</span>`;
+  d.innerHTML = `<i>${icon(how)}</i><div class="t">${what}</div>`;
   noteEl.prepend(d); while (noteEl.children.length > 3) noteEl.lastChild.remove();
   if (mine && !TEST) sfx.ui();
   setTimeout(() => { d.classList.add('out'); setTimeout(() => d.remove(), 350); }, 3600);
