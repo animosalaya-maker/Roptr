@@ -2,6 +2,7 @@
 // Walk or drive, take jobs (pizza delivery, taxi) for coins, buy a house and paint it. Saved on the device.
 import { createShell, rng, THREE, VoxelWorld, B, sfx, profile } from '../fun/shell.js';
 import { save, sync } from '../../core/profile.js';
+import { together } from '../fun/net.js';
 
 const S = createShell({ sky: 'day', ground: '#5E9A45', groundY: 2.97, fogFar: 260 });
 const $ = id => document.getElementById(id);
@@ -115,7 +116,7 @@ S.setWorld(w);
 // ---------------------------------------------------------------- cars
 const cars = [];
 const CAR_COLORS = ['#3DA5FF', '#E8B53A', '#4BD37B', '#E87AB8', '#EDEAE3', '#FF7A33'];
-function makeCar(x, z, yaw, color, taxi) {
+function carMesh(color, taxi) {
   const g = new THREE.Group(); S.scene.add(g);
   box(2.2, 0.9, 4.2, color, 0, 0.75, 0, g); box(2, 0.8, 2.2, color, 0, 1.6, -0.3, g);
   const glass = new THREE.MeshStandardMaterial({ color: '#9FD8F0', roughness: 0.1, metalness: 0.2 });
@@ -123,7 +124,11 @@ function makeCar(x, z, yaw, color, taxi) {
   for (const [x, zz] of [[-1.05, 1.3], [1.05, 1.3], [-1.05, -1.3], [1.05, -1.3]]) box(0.35, 0.7, 0.7, '#2B2E33', x, 0.35, zz, g);
   for (const x of [-0.65, 0.65]) box(0.4, 0.25, 0.05, new THREE.MeshBasicMaterial({ color: '#FFF3C4' }), x, 0.85, 2.11, g);
   if (taxi) { box(0.9, 0.35, 0.5, '#10162B', 0, 2.17, -0.3, g); }
-  const c = { g, pos: new THREE.Vector3(x, G, z), yaw, speed: 0, taxi }; cars.push(c); place(c); return c;
+  return g;
+}
+function makeCar(x, z, yaw, color, taxi) {
+  const g = carMesh(color, taxi);
+  const c = { g, pos: new THREE.Vector3(x, G, z), yaw, speed: 0, taxi, color }; cars.push(c); place(c); return c;
 }
 function place(c) { c.g.position.copy(c.pos); c.g.rotation.y = c.yaw; }
 const carHits = (x, z, yaw) => {
@@ -281,7 +286,7 @@ function hud() {
   let jobTxt = '';
   if (job) { const to = job.kind === 'taxi' && job.stage === 'pick' ? job.from : job.to, d = Math.round(Math.hypot(to.x - me.pos.x, to.z - me.pos.z));
     jobTxt = `<div class="p">${job.kind === 'pizza' ? '🍕' : '🚕'} <span class="num">${d}</span>م${job.t < 900 ? ` · <span class="num">${Math.max(0, Math.ceil(job.t))}</span>ث` : ''}</div>`; }
-  const h = `<div class="p">🪙 <span class="num">${Math.floor(coins)}</span></div>${jobTxt}${car ? `<div class="p">🚗 <span class="num">${Math.abs(Math.round(car.speed * 4))}</span></div>` : ''}`;
+  const h = `<div class="p">🪙 <span class="num">${Math.floor(coins)}</span></div>${jobTxt}${net?.count ? `<div class="p">👥 <span class="num">${net.count + 1}</span></div>` : ''}${car ? `<div class="p">🚗 <span class="num">${Math.abs(Math.round(car.speed * 4))}</span></div>` : ''}`;
   if (h !== lastHud) { lastHud = h; S.setTop(h); }
 }
 addEventListener('visibilitychange', () => { if (document.hidden) keep(); });
@@ -290,4 +295,15 @@ $('reset').onclick = () => { if (!confirm('بدك تبلّش من الصفر؟ �
 
 S.big('حياة المدينة', st.house >= 0 ? 'أهلا بالبيت!' : 'اشتغل بالبيتزا والتاكسي واشتري بيت', 3);
 window.__city = { S, me, cars, houses, people, pizza, taxiStand, forSale, enter, leave, startPizza, startTaxi, pickAction, get job() { return job; }, get car() { return car; }, get coins() { return coins; }, set coins(v) { coins = v; } };
+// other players in the same town: walking, or driving a car of their colour
+const net = together(S, 'city', {
+  extra: () => car ? { car: CAR_COLORS.indexOf(car.color) < 0 ? 9 : CAR_COLORS.indexOf(car.color), taxi: car.taxi ? 1 : 0, cy: +car.yaw.toFixed(2), hide: 1 } : {},
+  onPeer: (p, d) => {
+    if (d.car != null && !p.car) p.car = carMesh(d.taxi ? '#E8B53A' : CAR_COLORS[d.car] || '#EDEAE3', !!d.taxi);
+    if (d.car == null && p.car) { S.scene.remove(p.car); p.car = null; }
+    if (p.car) p.carYaw = d.cy || 0;
+  },
+  onLeave: p => { if (p.car) S.scene.remove(p.car); },
+});
+S.onFrame(() => { for (const p of net.peers.values()) if (p.car) { p.car.position.set(p.u.pos.x, G, p.u.pos.z); p.car.rotation.y = p.carYaw; } });
 hud(); S.start();

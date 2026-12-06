@@ -33,18 +33,27 @@ function makeRoom(priv = false) {
 }
 // a public room playing this player-built world, or a new one
 function worldRoom(wid) {
-  for (const r of rooms.values()) if (r.world === wid && !r.priv && r.players.size < MAX_PLAYERS) return r;
+  for (const r of rooms.values()) if (r.world === wid && !r.priv && !r.game && r.players.size < MAX_PLAYERS) return r;
   const r = makeRoom(false); r.map = wid; r.world = wid; return r;
 }
 // a public room on the map (and mode) the player picked from the list, or a new one
 function mapRoom(id, mode) {
-  for (const r of rooms.values()) if (r.map === id && r.mode === mode && !r.priv && !r.world && r.players.size < MAX_PLAYERS) return r;
+  for (const r of rooms.values()) if (r.map === id && r.mode === mode && !r.priv && !r.world && !r.game && r.players.size < MAX_PLAYERS) return r;
   const r = makeRoom(false); r.map = id; r.mode = mode; return r;
 }
-function pickRoom(want, not) {
-  if (want) { const r = rooms.get(String(want).toUpperCase()); if (r && r.players.size < MAX_PLAYERS) return r; }
+// the small games played together: everyone in the room just sees the others moving (up to 16)
+const FUN = ['obby', 'city'], FUN_MAX = 16;
+function funRoom(game, want) {
+  if (want) { const r = rooms.get(String(want).toUpperCase()); if (r && r.game === game && r.players.size < FUN_MAX) return r; }
   let best = null;
-  for (const r of rooms.values()) if (r !== not && !r.priv && !r.world && r.players.size < MAX_PLAYERS && (!best || r.players.size > best.players.size)) best = r;
+  for (const r of rooms.values()) if (r.game === game && !r.priv && r.players.size < FUN_MAX && (!best || r.players.size > best.players.size)) best = r;
+  if (best) return best;
+  const r = makeRoom(false); r.game = game; r.map = game; return r;
+}
+function pickRoom(want, not) {
+  if (want) { const r = rooms.get(String(want).toUpperCase()); if (r && !r.game && r.players.size < MAX_PLAYERS) return r; }
+  let best = null;
+  for (const r of rooms.values()) if (r !== not && !r.priv && !r.world && !r.game && r.players.size < MAX_PLAYERS && (!best || r.players.size > best.players.size)) best = r;
   return best || makeRoom(false);
 }
 // a client that stops reading (bad network) gets dropped instead of filling the server's memory
@@ -138,7 +147,7 @@ async function api(req, res, url) {
   if ((wm = /^\/api\/players\/([A-Za-z0-9]{4,8})$/.exec(url.pathname)) && req.method === 'GET') {   // a player's public page
     const p = await acc.publicPlayer(wm[1]); if (!p) return json(res, 404, { error: 'nocode' });
     const me = token ? await acc.byToken(token) : null, on = online.get(p.id), r = on?.room;
-    const out = { ...p, online: !!on, room: r && !r.priv ? r.code : null, worlds: p.banned ? [] : await worlds.byOwner(p.id), me: !!me && me.id === p.id, friend: me ? await acc.isFriend(me.id, p.id) : false };
+    const out = { ...p, online: !!on, room: r && !r.priv ? r.code : null, game: r?.game || null, worlds: p.banned ? [] : await worlds.byOwner(p.id), me: !!me && me.id === p.id, friend: me ? await acc.isFriend(me.id, p.id) : false };
     delete out.id; return json(res, 200, out);
   }
   if (url.pathname === '/api/news' && req.method === 'GET') return json(res, 200, { news: await acc.news() });
@@ -247,7 +256,7 @@ async function api(req, res, url) {
   if (url.pathname === '/api/me' && req.method === 'DELETE') { await acc.deleteAccount(me.id); return json(res, 200, {}); }   // the player can erase everything
   if (url.pathname === '/api/friends' && req.method === 'GET') {
     const list = (await acc.friendsOf(me.id)).map(f => { const p = online.get(f.id), r = p?.room;
-      return { code: f.code, name: f.name, level: f.level || 1, online: !!p, room: r ? r.code : null, map: r ? r.map : null, players: r ? r.players.size : 0 }; });
+      return { code: f.code, name: f.name, level: f.level || 1, online: !!p, room: r ? r.code : null, map: r ? r.map : null, game: r?.game || null, players: r ? r.players.size : 0 }; });
     return json(res, 200, { friends: list });
   }
   if (url.pathname === '/api/friends' && req.method === 'POST') {
@@ -316,10 +325,11 @@ wss.on('connection', (ws, req) => {
       }).catch(() => {});
       const wid = /^u\d{1,7}$/.test(m.world) ? m.world : null;
       const mid = !wid && (MAPS.includes(m.map) || /^g\d{1,3}$/.test(m.map)) ? m.map : null, mmode = m.mode === 'core' || m.mode === 'tdm' ? m.mode : 'zone';
-      let r = m.create ? makeRoom(true) : m.room ? pickRoom(m.room) : wid ? worldRoom(wid) : mid ? mapRoom(mid, mmode) : pickRoom(null);
+      const fun = FUN.includes(m.game) ? m.game : null;
+      let r = fun ? funRoom(fun, m.room) : m.create ? makeRoom(true) : m.room ? pickRoom(m.room) : wid ? worldRoom(wid) : mid ? mapRoom(mid, mmode) : pickRoom(null);
       if (m.create && mid) { r.map = mid; r.mode = mmode; }
       if (m.create && wid) { r.map = wid; r.world = wid; }
-      if (r.banned.has(p.ip)) r = pickRoom(null, r);       // removed from this room by reports: send them elsewhere
+      if (r.banned.has(p.ip)) r = fun ? (() => { const x = makeRoom(false); x.game = fun; x.map = fun; return x; })() : pickRoom(null, r);       // removed from this room by reports: send them elsewhere
       p.name = safeName(m.name); p.team = teamFor(r);
       const o = m.outfit || {}; p.outfit = { suit: color(o.suit), vest: color(o.vest), skin: color(o.skin), helmet: color(o.helmet) };
       r.players.set(p.id, p); p.room = r; if (!r.host) r.host = p.id;
@@ -330,6 +340,7 @@ wss.on('connection', (ws, req) => {
     }
     if (m.t === 'report') return report(p, m.id);
     const r = p.room; if (!r || !RELAY.has(m.t)) return;
+    if (r.game && m.t !== 'st') return;               // the small games only share where everyone is
     if (HOST_ONLY.has(m.t) && r.host !== p.id) return;
     // sanity checks on what decides fights: damage per hit and hits per second are capped
     if (m.t === 'hit') { const now = Date.now(); if (now - (p.hitT || 0) > 1000) { p.hitT = now; p.hitN = 0; } if (++p.hitN > 25 || !(m.d > 0) || m.d > 140) return; }

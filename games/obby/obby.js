@@ -2,6 +2,7 @@
 // blocks, ride the moving platforms. Every stage starts on a green pad that saves where you got to.
 import { createShell, rng, fmtTime, THREE, VoxelWorld, B, sfx, profile } from '../fun/shell.js';
 import { save, sync } from '../../core/profile.js';
+import { together } from '../fun/net.js';
 
 const STAGES = 50, W = 40, H = 96, CX = 20;
 const S = createShell({ sky: 'day', ground: '#2F7FA8', fogFar: 260, groundShadow: false });
@@ -103,13 +104,13 @@ S.setWorld(world);
 
 // ---------------------------------------------------------------- you
 const saved = profile.obby || { best: 0, stage: 0, bestTime: 0 };
-let stage = Math.min(saved.stage || 0, STAGES - 1), runT = 0, done = false, falls = 0;
+let stage = Math.min(saved.stage || 0, STAGES - 1), runT = 0, done = false, falls = 0, net = { count: 0 };
 const me = S.player = S.addUnit({ name: profile.name, speed: 7.5, jumpV: 10.6 });
 function toCheckpoint() { const c = cps[stage]; me.pos.set(c.x, c.y + 0.01, c.z); me.vel.set(0, 0, 0); me.yaw = 0; S.cam.yaw = 0; }
 toCheckpoint();
 const gems = n => { profile.gems += n; save(profile); sync(profile).catch(() => {}); };
 function keep() { profile.obby = { best: Math.max(saved.best, stage), stage, bestTime: saved.bestTime }; save(profile); }
-function top() { S.setTop(`<div class="p">المرحلة <span class="num">${Math.min(stage + 1, STAGES)}</span><span style="opacity:.6">/${STAGES}</span></div><div class="p num">${fmtTime(runT)}</div><div class="p">وقعت <span class="num">${falls}</span></div>`); }
+function top() { S.setTop(`<div class="p">المرحلة <span class="num">${Math.min(stage + 1, STAGES)}</span><span style="opacity:.6">/${STAGES}</span></div><div class="p num">${fmtTime(runT)}</div><div class="p">وقعت <span class="num">${falls}</span></div>${net.count ? `<div class="p">👥 <span class="num">${net.count + 1}</span></div>` : ''}`); }
 function fall() { falls++; if (!S.test) sfx.hurt(); toCheckpoint(); }
 
 S.onFrame(dt => {
@@ -152,5 +153,6 @@ document.getElementById('restart').onclick = () => { if (!confirm('ترجع لأ
 document.getElementById('back1').onclick = () => { if (stage > 0) { stage--; keep(); } toCheckpoint(); S.setPause(false); };
 if (stage > 0) S.toast('كمّلت من المرحلة ' + (stage + 1), 3); else S.big('سباق العقبات', 'وصل لآخر مرحلة · لا تدعس عالبرتقاني', 3);
 top();
+net = together(S, 'obby', { extra: () => ({ s: stage + 1 }), tag: (p, d) => d.s ? `${p.name} · ${d.s}` : p.name });
 window.__obby = { S, me, cps, goal, get stage() { return stage; }, set stage(v) { stage = v; toCheckpoint(); }, world };
 S.start();

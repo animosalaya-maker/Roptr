@@ -104,7 +104,7 @@ function buttons() {
   if (p.me) b.push(`<a class="bt" href="../locker/?tab=me">غيّر شكلك واسمك</a><span class="empty" style="align-self:center">هيك بيشوفوا الناس صفحتك</span>`);
   else if (p.friend) b.push(`<span class="bt s" style="cursor:default">✓ صاحبك</span>`);
   else b.push(`<button class="bt" id="addf">ضيفو صاحب</button>`);
-  if (p.room && !p.me) b.push(`<a class="bt b" href="../games/war/?room=${esc(p.room)}">الحق عليه</a>`);
+  if (p.room && !p.me) b.push(`<a class="bt b" href="../games/${p.game || 'war'}/?room=${esc(p.room)}">الحق عليه</a>`);
   b.push(`<button class="bt s" id="share">ابعت الصفحة</button>`);
   $('btns').innerHTML = b.join('');
   $('addf') && ($('addf').onclick = async () => {
