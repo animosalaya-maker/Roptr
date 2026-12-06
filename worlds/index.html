@@ -166,11 +166,11 @@ function mapResults() {
 // all our games: each one is a different kind of fun
 const GAMES = [
   { href: '../games/war/', pic: 'war-dock.png', name: 'حرب المكعّبات', desc: 'فريقين 5 ضد 5 · اهدم وابني واحتلّ النص', tag: 'أونلاين' },
-  { href: '../games/obby/', pic: 'obby.png', name: 'سباق العقبات', desc: '50 مرحلة فوق البحر · نطّ ولا تدعس عالبرتقاني', tag: 'جديد' },
+  { href: '../games/obby/', pic: 'obby.png', name: 'سباق العقبات', desc: '50 مرحلة فوق البحر · نطّ ولا تدعس عالبرتقاني', tag: 'أونلاين' },
   { href: '../games/hide/', pic: 'hide.png', name: 'الغمّيضة', desc: 'بيت كبير وجنينة · مرة بتتخبّى ومرة بتدوّر', tag: 'جديد' },
   { href: '../games/defend/', pic: 'defend.png', name: 'دافع عن قلعتك', desc: '20 موجة روبوتات · ابنِ أبراج وطوّرها', tag: 'جديد' },
   { href: '../games/factory/', pic: 'factory.png', name: 'ابنِ مصنعك', desc: 'آلات وسير ومضاعِفات · مصنعك بينحفظ', tag: 'جديد' },
-  { href: '../games/city/', pic: 'city.png', name: 'حياة المدينة', desc: 'سوق سيارات · وصّل بيتزا · اشتري بيتك ولوّنو', tag: 'جديد' },
+  { href: '../games/city/', pic: 'city.png', name: 'حياة المدينة', desc: 'سوق سيارات · وصّل بيتزا · اشتري بيتك ولوّنو', tag: 'أونلاين' },
 ];
 function showGames() {
   $('grid').innerHTML = GAMES.map(g => `<a class="card" href="${g.href}" style="text-decoration:none;color:inherit;height:190px"><div class="im" style="background-image:url(${T}${g.pic})"><span class="tg ${g.tag === 'جديد' ? '' : 'n'}" style="${g.tag === 'جديد' ? 'background:#3FE0C5;color:#10162B' : ''}">${g.tag}</span></div><div class="in"><b>${g.name}</b><div class="meta"><span>${g.desc}</span></div></div></a>`).join('');
