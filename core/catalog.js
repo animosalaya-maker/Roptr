@@ -13,6 +13,14 @@ export const SUITS = [
   { id: 'sand', name: 'رمل', suit: '#B8A27A', vest: '#8A7552', price: 320 },
   { id: 'royal', name: 'ملكي', suit: '#3E3358', vest: '#29213D', price: 480 },
   { id: 'gold', name: 'ذهبي', suit: '#3A3428', vest: '#B8902E', price: 900, lvl: 10 },
+  { id: 'coffee', name: 'قهوة', suit: '#5C4433', vest: '#3B2A1F', price: 200 },
+  { id: 'sky', name: 'سما', suit: '#5D86A8', vest: '#3C5D7A', price: 280 },
+  { id: 'mint', name: 'نعنع', suit: '#5E9C86', vest: '#3B6B5A', price: 300 },
+  { id: 'cherry', name: 'كرز', suit: '#7A2E3A', vest: '#4F1C25', price: 340 },
+  { id: 'teal', name: 'فيروزي', suit: '#2F7272', vest: '#1C4A4A', price: 380 },
+  { id: 'ice', name: 'جليد', suit: '#BFD8E6', vest: '#7FA6BF', price: 420, lvl: 3 },
+  { id: 'ocean', name: 'محيط', suit: '#1F3F66', vest: '#3FA0C8', price: 560, lvl: 5 },
+  { id: 'lava', name: 'بركان', suit: '#2B2224', vest: '#C8541F', price: 750, lvl: 7 },
 ];
 export const HELMETS = [
   { id: 'dark', name: 'غامق', color: '#2B2E28', price: 0 },
@@ -23,5 +31,11 @@ export const HELMETS = [
   { id: 'black', name: 'أسود', color: '#151619', price: 140 },
   { id: 'copper', name: 'نحاسي', color: '#9A5B34', price: 260, lvl: 4 },
   { id: 'gold', name: 'ذهبي', color: '#C9A13A', price: 700, lvl: 8 },
+  { id: 'teal', name: 'فيروزي', color: '#2F8A8A', price: 120 },
+  { id: 'red', name: 'أحمر', color: '#9A2F2F', price: 120 },
+  { id: 'blue', name: 'أزرق', color: '#2F5A9A', price: 120 },
+  { id: 'orange', name: 'برتقاني', color: '#D0662B', price: 180 },
+  { id: 'mint', name: 'نعنعي', color: '#6FB59B', price: 180 },
+  { id: 'pearl', name: 'لؤلؤي', color: '#E9E4DA', price: 320, lvl: 5 },
 ];
 export const SKINS = ['#E8C3A0', '#E0B794', '#D9A882', '#C99472', '#B88462', '#A8775A', '#8C5E44', '#6E4632'];

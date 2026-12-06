@@ -1126,5 +1126,18 @@ export default {
 "🏆 الترتيب": "🏆 Sıralama",
 "الترتيب": "Sıralama",
 "انتصارات": "galibiyet",
-"ضيفو": "Ekle"
+"ضيفو": "Ekle",
+"قهوة": "Kahve",
+"سما": "Gökyüzü",
+"نعنع": "Nane",
+"كرز": "Kiraz",
+"فيروزي": "Turkuaz",
+"جليد": "Buz",
+"محيط": "Okyanus",
+"بركان": "Volkan",
+"أحمر": "Kırmızı",
+"أزرق": "Mavi",
+"برتقاني": "Turuncu",
+"نعنعي": "Nane",
+"لؤلؤي": "İnci"
 };
