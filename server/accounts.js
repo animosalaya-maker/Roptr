@@ -1,7 +1,7 @@
 // Player accounts (guest for now: the phone keeps a secret token, the server keeps the progress)
 // and friends. Uses PostgreSQL when DATABASE_URL is set (on the server), memory otherwise (local tests).
 import crypto from 'node:crypto';
-import { SUITS, HELMETS } from '../core/catalog.js';
+import { SUITS, HELMETS, GUNS, PASS_TIERS, PASS_POINTS, PASS_STEP, season } from '../core/catalog.js';
 import { UPG_COST } from '../games/war/weapons.js';
 
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -26,7 +26,8 @@ export async function init() {
     alter table accounts add column if not exists banned_until timestamptz;
     alter table accounts add column if not exists ban_note text;
     create table if not exists news (id serial primary key, title text not null, body text not null, at timestamptz default now(), active bool not null default true);
-    create table if not exists inbox (id serial primary key, acct int not null, title text not null, body text not null, at timestamptz default now(), seen bool not null default false);`);
+    create table if not exists inbox (id serial primary key, acct int not null, title text not null, body text not null, at timestamptz default now(), seen bool not null default false);
+    create table if not exists purchases (id serial primary key, acct int not null, sku text not null, src text not null, ref text unique not null, usd numeric, at timestamptz default now(), refunded bool not null default false);`);
   console.log('accounts: postgres');
 }
 
@@ -50,9 +51,48 @@ export async function byCode(code) {
   for (const a of mem.accounts.values()) if (a.code === code) return a;
   return null;
 }
+// 'owns' (things bought with money or won in the pass) is only ever changed by addOwn, never by a save
 export async function saveProfile(id, name, profile) {
-  if (db) return db.query('update accounts set name = $2, profile = $3 where id = $1', [id, name, profile]);
-  const a = mem.accounts.get(id); if (a) { a.name = name; a.profile = profile; }
+  if (db) return db.query(`update accounts set name = $2, profile = $3::jsonb || jsonb_build_object('owns', coalesce(profile->'owns', '[]'::jsonb)) where id = $1`, [id, name, profile]);
+  const a = mem.accounts.get(id); if (a) { a.name = name; a.profile = { ...profile, owns: a.profile.owns || [] }; }
+}
+export async function byId(id) {
+  if (db) { const r = await db.query('select id, code, name, profile from accounts where id = $1', [id]); return r.rows[0] || null; }
+  return mem.accounts.get(id) || null;
+}
+async function addOwn(id, items) {
+  if (db) return db.query(`update accounts set profile = jsonb_set(profile, '{owns}', (select coalesce(jsonb_agg(distinct v), '[]'::jsonb) from jsonb_array_elements_text(coalesce(profile->'owns', '[]'::jsonb) || $2::jsonb) v)) where id = $1`, [id, JSON.stringify(items)]);
+  const a = mem.accounts.get(id); if (a) a.profile.owns = [...new Set([...(a.profile.owns || []), ...items])];
+}
+// a payment that went through (Stripe or Google Play): recorded once per payment reference, then the item is given
+const memBuys = new Map();
+export async function grant(id, sku, src, ref, usd) {
+  if (db) { const r = await db.query('insert into purchases (acct, sku, src, ref, usd) values ($1,$2,$3,$4,$5) on conflict (ref) do nothing returning id', [id, sku, src, ref, usd]); if (!r.rowCount) return false; }
+  else { if (memBuys.has(ref)) return false; memBuys.set(ref, { id, sku, src }); }
+  await addOwn(id, [sku]); console.log('purchase', src, sku, 'acct', id); return true;
+}
+export async function purchaseCount() {
+  if (db) { const r = await db.query(`select count(*)::int n, coalesce(sum(usd), 0)::float usd from purchases where not refunded and at > now() - interval '30 days'`); return r.rows[0]; }
+  return { n: memBuys.size, usd: 0 };
+}
+// «باس روبتر»: the season's points and which gifts were taken. Taking a gift: the step must be reached,
+// the premium track must be bought (pass_sN in owns), and each gift is taken once.
+export function passState(p) {
+  const s = season(), ps = p.pass && p.pass.s === s.n ? p.pass : { s: s.n, pts: 0, f: [], p: [] };
+  return { season: s.n, end: s.end, pts: ps.pts, step: Math.min(30, Math.floor(ps.pts / PASS_STEP)), f: ps.f, p: ps.p, premium: (p.owns || []).includes(s.sku), sku: s.sku };
+}
+export async function claimPass(id, t, track) {
+  const a = await byId(id); if (!a) return { error: 'login' };
+  const p = a.profile, st = passState(p), tier = PASS_TIERS[t - 1], gift = tier && (track === 'p' ? tier.prem : tier.free);
+  if (!gift) return { error: 'none' };
+  if (st.step < t) return { error: 'step' };
+  if (track === 'p' && !st.premium) return { error: 'premium' };
+  if (st[track].includes(t)) return { error: 'taken' };
+  p.pass = { s: st.season, pts: st.pts, f: [...st.f], p: [...st.p] }; p.pass[track].push(t);
+  const own = [gift.gun && 'gun_' + gift.gun, gift.suit && 'suit_' + gift.suit, gift.helmet && 'helmet_' + gift.helmet].filter(Boolean);
+  if (gift.gems) { p.gems = (p.gems || 0) + gift.gems; p.gifts = (p.gifts || 0) + gift.gems; }
+  await saveProfile(id, a.name, p); if (own.length) await addOwn(id, own);
+  return { gift, pass: passState({ ...p, owns: [...(p.owns || []), ...own] }) };
 }
 // someone reported a player in a room (kept so repeat offenders can be looked at later)
 export async function addReport(by, target, name, room) {
@@ -247,6 +287,15 @@ export function mergeProfile(old, inc) {
   // progress in the other games: kept so it follows the account to a new phone and feeds the rankings.
   // best results never go down (a restart of the game only resets the current run) and grow at a sane pace
   for (const k in GAMES) { const o = old[k] && typeof old[k] === 'object' ? old[k] : {}, i = inc[k] && typeof inc[k] === 'object' ? inc[k] : null; if (i || old[k]) n[k] = GAMES[k](o, i || o, int); }
+  // a tool colour is only worn if it was bought (or won in the pass)
+  const owns = Array.isArray(old.owns) ? old.owns : [];
+  if (n.outfit && n.outfit.gun && !owns.includes('gun_' + n.outfit.gun)) { n.outfit = { ...n.outfit }; delete n.outfit.gun; }
+  // pass points: what this save added to the totals, at the pass's rates (the totals are already limited above)
+  const d = (a, b) => Math.max(0, int(b, 0) - int(a, 0)), os = old.stats || {}, P = PASS_POINTS;
+  const gain = d(os.rounds, n.stats.rounds) * P.rounds + d(os.wins, n.stats.wins) * P.wins + d(old.hide?.rounds, n.hide?.rounds) * P.hideRounds + d(old.hide?.wins, n.hide?.wins) * P.hideWins
+    + d(old.defend?.wins, n.defend?.wins) * P.defendWins + d(old.city?.jobs, n.city?.jobs) * P.cityJobs + d(old.obby?.best, n.obby?.best) * P.obbyBest;
+  const ps = passState(old);
+  n.pass = { s: ps.season, pts: Math.min(ps.pts + gain, PASS_STEP * 40), f: ps.f, p: ps.p };
   return n;
 }
 

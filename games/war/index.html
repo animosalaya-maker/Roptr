@@ -29,6 +29,16 @@ html,body{background:#000;touch-action:none;overscroll-behavior:none}
 .feed div{font-size:10.5px;font-weight:700;padding:2px 8px;background:#0B0E14A8;border-right:2px solid var(--a);display:flex;gap:6px;align-items:center;white-space:nowrap;animation:fin .2s}
 .feed div.e{border-right-color:var(--b)} .feed div.c{border-right-color:#EDEAE3}
 .feed .a{color:var(--a)} .feed .b{color:var(--b)}
+.notes{position:absolute;top:62px;right:12px;width:min(230px,46vw);display:flex;flex-direction:column;align-items:flex-end;gap:4px;pointer-events:none;z-index:5}
+.nt{display:flex;gap:6px;align-items:center;max-width:100%;padding:4px 9px 4px 5px;border-radius:10px;background:rgba(24,28,42,.86);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 3px 10px #0006,inset 0 0 0 1px #FFFFFF14;border-inline-start:3px solid var(--c);animation:ntin .35s cubic-bezier(.2,1.3,.4,1)}
+.nt.mine{box-shadow:0 3px 10px #0006,inset 0 0 0 1.5px var(--c)}
+.nt>i{flex:none;width:18px;height:18px;border-radius:5px;background:var(--c);color:#fff;font-style:normal;font-weight:900;font-size:10px;display:flex;align-items:center;justify-content:center;text-shadow:0 1px 2px #0006}
+.nt>div{min-width:0;flex:1}.nt .h{display:flex;justify-content:space-between;font-size:10px;font-weight:700;color:#EDEAE399}
+.nt .t{font-size:11px;font-weight:700;color:#EDEAE3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nt .t b{font-weight:900}.nt .t small{color:#EDEAE399;font-weight:700;margin-inline-start:5px}
+.nt .a{color:var(--a)}.nt .b{color:var(--b)}
+.nt.out{animation:ntout .35s forwards}
+@keyframes ntin{from{transform:translateX(40%);opacity:0}to{transform:none;opacity:1}}
+@keyframes ntout{to{transform:translateX(30%);opacity:0}}
 @keyframes fin{from{opacity:0;transform:translateX(-10px)}}
 .topr{position:absolute;top:8px;right:10px;display:flex;gap:5px}
 .ib{width:36px;height:36px;display:flex;align-items:center;justify-content:center}
@@ -148,6 +158,7 @@ html,body{background:#000;touch-action:none;overscroll-behavior:none}
   <canvas id="map" width="208" height="208"></canvas>
   <div class="topr btnz"><button class="ib p" id="pause" aria-label="وقّف"><svg width="16" height="16"><rect x="3" y="2" width="3.5" height="12" fill="#EDEAE3"/><rect x="9.5" y="2" width="3.5" height="12" fill="#EDEAE3"/></svg></button></div>
   <div class="feed" id="feed"></div>
+  <div class="notes" id="notes"></div>
   <svg id="cross" width="40" height="40" viewBox="0 0 40 40"><g stroke="#EDEAE3" stroke-width="2"><path d="M20 9v6M20 25v6M9 20h6M25 20h6"/></g><rect x="19" y="19" width="2" height="2" fill="#FF7A33"/></svg>
   <svg id="hit" width="40" height="40" viewBox="0 0 40 40"><g stroke="#FFD9A0" stroke-width="2.4"><path d="M11 11l5 5M29 11l-5 5M11 29l5-5M29 29l-5-5"/></g></svg>
   <div id="tags"></div>
@@ -180,6 +191,7 @@ html,body{background:#000;touch-action:none;overscroll-behavior:none}
   <div class="slider">الموسيقى <input type="range" id="mus" min="0" max="1" step="0.05"></div>
   <div class="slider">الرسوم <span style="display:flex;gap:4px"><button class="bt q" data-q="low" style="width:auto;height:30px;margin:0">خفيفة</button><button class="bt q" data-q="high" style="width:auto;height:30px;margin:0">عالية</button></span></div>
   <button class="bt pri" id="resume">كمّل</button>
+  <button class="bt" id="ctlopen">التحكّم · غيّر الأزرار</button>
   <div id="wacts" hidden><div class="fbk" style="grid-template-columns:1fr 1fr;margin-top:6px"><button class="bt" id="wsave">احفظ العالم</button><button class="bt" id="wshare">ابعتو لصاحبك</button></div></div>
   <button class="bt" id="fbopen">في مشكلة؟ خبّرنا</button>
   <div id="fb" hidden><p style="font-size:12px;margin:6px 0">شو صار؟</p><div class="fbk">

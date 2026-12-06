@@ -1,4 +1,5 @@
-// Everything you can wear. Paid only with gems earned by playing (no real money for now).
+// Everything you can wear. Suits and helmets are paid with gems earned by playing;
+// tool colour packs and the premium track of «باس روبتر» are paid with real money only.
 // Looks only: nothing here makes you stronger.
 export const SUITS = [
   { id: 'field', name: 'ميدان', suit: '#55604A', vest: '#34402F', price: 0 },
@@ -38,4 +39,48 @@ export const HELMETS = [
   { id: 'mint', name: 'نعنعي', color: '#6FB59B', price: 180 },
   { id: 'pearl', name: 'لؤلؤي', color: '#E9E4DA', price: 320, lvl: 5 },
 ];
+// colour packs for the tools: the body of every tool takes the pack's colour (the team stripe stays).
+// Bought with real money only (usd); the ones marked pass come only from «باس روبتر».
+export const GUNS = [
+  { id: 'jungle', name: 'أدغال', main: '#4E6B3A', dark: '#3A5229', usd: 0.99 },
+  { id: 'desert', name: 'صحرا', main: '#B89A66', dark: '#937A4E', usd: 0.99 },
+  { id: 'fire', name: 'نار', main: '#C8452B', dark: '#9A3320', usd: 1.49 },
+  { id: 'ice', name: 'تلج', main: '#A8D2E6', dark: '#7FAFC8', usd: 1.49 },
+  { id: 'night', name: 'ليل', main: '#2E3D63', dark: '#1F2A45', usd: 1.99 },
+  { id: 'candy', name: 'سكاكر', main: '#E58FB4', dark: '#C66F95', usd: 1.99 },
+  { id: 'toxic', name: 'سام', main: '#7CC24A', dark: '#5C9634', usd: 1.99 },
+  { id: 'pearl', name: 'لؤلؤ', main: '#EDE8DE', dark: '#CFC8BA', usd: 2.99 },
+  { id: 'gold', name: 'دهب', main: '#D4A73A', dark: '#A9832A', usd: 2.99 },
+  { id: 'storm', name: 'عاصفة', main: '#5B6F86', dark: '#3E4E61', pass: 1 },
+  { id: 'mintp', name: 'نعناع', main: '#7FD1B5', dark: '#4F9E85', pass: 1 },
+  { id: 'magma', name: 'حمم', main: '#E0662A', dark: '#8E2E14', pass: 1 },
+  { id: 'crown', name: 'تاج', main: '#6B4BB0', dark: '#E2B640', pass: 1 },
+];
+export const gunPack = id => GUNS.find(g => g.id === id) || null;
+// suits and helmets that only the pass gives (never sold)
+export const PASS_SUITS = [
+  { id: 'p_scout', name: 'كشّاف', suit: '#6E7F5A', vest: '#C9B27A' },
+  { id: 'p_storm', name: 'عاصفة', suit: '#34414F', vest: '#8FA3B8' },
+  { id: 'p_magma', name: 'حمم', suit: '#2A2224', vest: '#E0662A' },
+  { id: 'p_crown', name: 'تاج', suit: '#3B2C66', vest: '#E2B640' },
+];
+export const PASS_HELMETS = [{ id: 'p_star', name: 'نجمة', color: '#E2B640' }, { id: 'p_frost', name: 'صقيع', color: '#BFE3F2' }];
+
+// «باس روبتر»: a season of 30 steps. Playing fills points (counted on the server); every step has a
+// free gift and a premium gift; the premium track is opened with real money. Seasons follow each other.
+export const PASS_START = Date.UTC(2026, 11, 1), PASS_DAYS = 35, PASS_STEP = 100, PASS_USD = 4.99;
+export function season(t = Date.now()) {
+  const n = Math.max(0, Math.floor((t - PASS_START) / (PASS_DAYS * 864e5))), start = PASS_START + n * PASS_DAYS * 864e5;
+  return { n: n + 1, start, end: start + PASS_DAYS * 864e5, sku: 'pass_s' + (n + 1) };
+}
+const SPECIAL = { 1: { gun: 'storm' }, 5: { suit: 'p_scout' }, 8: { helmet: 'p_frost' }, 12: { gun: 'mintp' }, 16: { suit: 'p_storm' }, 20: { gun: 'magma' }, 24: { suit: 'p_magma' }, 27: { helmet: 'p_star' }, 30: { gun: 'crown', suit: 'p_crown' } };
+export const PASS_TIERS = Array.from({ length: 30 }, (_, i) => {
+  const t = i + 1;
+  return { t, free: t === 15 ? { suit: 'p_scout', gems: 50 } : t % 2 === 0 ? { gems: 20 + t * 2 } : null, prem: SPECIAL[t] ? { ...SPECIAL[t], gems: 40 } : { gems: 30 + t * 3 } };
+});
+// how many pass points one more of each thing is worth (the server counts them from the saved progress)
+export const PASS_POINTS = { rounds: 25, wins: 15, hideRounds: 15, hideWins: 10, defendWins: 30, cityJobs: 4, obbyBest: 3 };
+// everything sold for real money: sku -> price and what it is
+export const PRODUCTS = Object.fromEntries([...GUNS.filter(g => g.usd).map(g => ['gun_' + g.id, { usd: g.usd, name: 'لون سلاح · ' + g.name }])]);
+export const product = sku => PRODUCTS[sku] || (/^pass_s\d{1,3}$/.test(sku) ? { usd: PASS_USD, name: 'باس روبتر · الموسم ' + sku.slice(6) } : null);
 export const SKINS = ['#E8C3A0', '#E0B794', '#D9A882', '#C99472', '#B88462', '#A8775A', '#8C5E44', '#6E4632'];

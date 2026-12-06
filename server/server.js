@@ -331,7 +331,7 @@ wss.on('connection', (ws, req) => {
       if (m.create && wid) { r.map = wid; r.world = wid; }
       if (r.banned.has(p.ip)) r = fun ? (() => { const x = makeRoom(false); x.game = fun; x.map = fun; return x; })() : pickRoom(null, r);       // removed from this room by reports: send them elsewhere
       p.name = safeName(m.name); p.team = teamFor(r);
-      const o = m.outfit || {}; p.outfit = { suit: color(o.suit), vest: color(o.vest), skin: color(o.skin), helmet: color(o.helmet) };
+      const o = m.outfit || {}; p.outfit = { suit: color(o.suit), vest: color(o.vest), skin: color(o.skin), helmet: color(o.helmet), gun: /^[a-z]{2,12}$/.test(o.gun) ? o.gun : undefined };
       r.players.set(p.id, p); p.room = r; if (!r.host) r.host = p.id;
       send(ws, { t: 'welcome', id: p.id, team: p.team, room: r.code, priv: r.priv, map: r.map, mode: r.mode, host: r.host, edits: r.edits,
         players: [...r.players.values()].filter(q => q !== p).map(q => ({ id: q.id, name: q.name, team: q.team, outfit: q.outfit })) });

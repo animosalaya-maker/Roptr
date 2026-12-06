@@ -81,7 +81,7 @@ import * as THREE from '../lib/three.module.min.js';
 import { soldier, tool } from '../engine/parts.js';
 import { load, save, fmt, sync, token, useToken, api, BADGES } from '../core/profile.js';
 import { LANGS, lang, setLang } from '../core/i18n.js';
-import { SUITS, HELMETS, SKINS } from '../core/catalog.js';
+import { SUITS, HELMETS, SKINS, GUNS, gunPack } from '../core/catalog.js';
 import { WEAPONS, ORDER, INFO, UPG_MAX, UPG_COST, UPG_TEXT } from '../games/war/weapons.js';
 
 const $ = id => document.getElementById(id);
@@ -111,7 +111,7 @@ function dress() {
   const o = { ...me.outfit, ...(preview || {}) };
   ch = soldier({ team: '#FF7A33', suit: o.suit, vest: o.vest, skin: o.skin, helmet: o.helmet, pose: 'idle' });
   const ud = ch.userData; ud.armR.rotation.x = -0.9; ud.armL.rotation.x = -0.8; ud.armL.rotation.z = -0.4;
-  held = tool(showTool, '#FF7A33'); held.rotation.y = Math.PI; held.position.set(0.3, 1.35, 0.55); ch.add(held);
+  held = tool(showTool, '#FF7A33', gunPack(preview?.gun ?? me.outfit.gun)); held.rotation.y = Math.PI; held.position.set(0.3, 1.35, 0.55); ch.add(held);
   scene.add(ch);
 }
 function size() { const w = cv.clientWidth, h = cv.clientHeight; r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); cam.position.set(0, 1.45, 5.4); cam.lookAt(0, 1.0, 0); }
@@ -186,17 +186,22 @@ function render() {
     };
   }
   if (tab === 'kit') {
-    P.innerHTML = `<h3>أدواتك <small>بتفتح أدوات جديدة كل ما يطلع مستواك</small></h3>` + ORDER.map(k => {
+    const packs = [{ id: '', name: 'الأصلي', main: '#2C2F33', dark: '#3A3E44' }, ...GUNS.filter(g => (me.owns || []).includes('gun_' + g.id))];
+    P.innerHTML = `<h3>لون سلاحك <small>بتشتري ألوان جديدة من المتجر · بيطلع بلونو إشعار الإقصاء</small></h3>
+      <div class="grid">${packs.map(g => `<div class="it${(me.outfit.gun || '') === g.id ? ' on' : ''}" data-gun="${g.id}">${sw(g.main, g.dark)}<b>${g.name}</b></div>`).join('')}</div>
+      <h3>أدواتك <small>بتفتح أدوات جديدة كل ما يطلع مستواك</small></h3>` + ORDER.map(k => {
       const W = WEAPONS[k], I = INFO[k], lk = W.lvl > me.level;
       return `<div class="wp${lk ? ' lk' : ''}" data-w="${k}"><img src="${icons[k]}" alt=""><div><b>${W.name}${lk ? `<span class="lv">مستوى ${W.lvl}</span>` : ''}</b><p>${I.desc}</p></div>
         <div class="bars">${Object.entries(I.bars).map(([n, v]) => `<div><span>${n}</span><i><u style="width:${v * 10}%"></u></i></div>`).join('')}</div>${lk ? '' : upRow(k)}</div>`;
     }).join('');
   }
   if (tab === 'shop') {
-    const item = (x, kind) => { const id = kind === 'h' ? 'h_' + x.id : x.id, own = x.price === 0 || me.wardrobe.includes(id), lk = (x.lvl || 0) > me.level;
-      return `<div class="it${pending?.id === id ? ' on' : ''}" data-buy="${id}">${lk ? `<span class="lock">مستوى ${x.lvl}</span>` : ''}${kind === 'h' ? sw(x.color, x.color) : sw(x.suit, x.vest)}<b>${x.name}</b><small>${own ? 'عندك' : fmt(x.price) + ' ' + GEM}</small></div>`; };
+    const item = (x, kind) => { const id = kind === 'h' ? 'h_' + x.id : kind === 'g' ? 'g_' + x.id : x.id, own = owned(id, x), lk = (x.lvl || 0) > me.level;
+      const cost = own ? 'عندك' : kind === 'g' ? (x.pass ? 'من الباس' : '$' + x.usd.toFixed(2)) : fmt(x.price) + ' ' + GEM;
+      return `<div class="it${pending?.id === id ? ' on' : ''}" data-buy="${id}">${lk ? `<span class="lock">مستوى ${x.lvl}</span>` : ''}${kind === 'h' ? sw(x.color, x.color) : kind === 'g' ? sw(x.main, x.dark) : sw(x.suit, x.vest)}<b>${x.name}</b><small>${cost}</small></div>`; };
     P.innerHTML = `<h3>بدلات <small>شكل بس · ما بتقوّيك</small></h3><div class="grid">${SUITS.map(x => item(x, 's')).join('')}</div>
       <h3>خوذ</h3><div class="grid">${HELMETS.map(x => item(x, 'h')).join('')}</div>
+      <h3>ألوان السلاح <small>بمصاري حقيقية · كل أدواتك بتصير بهاللون</small></h3><div class="grid">${GUNS.map(x => item(x, 'g')).join('')}</div>
       <h3 style="color:var(--dim)">الجواهر بتجمعها من اللعب ومن مهمّات اليوم</h3>`;
   }
 }
@@ -205,10 +210,12 @@ function upRow(k) {
   const l = (me.upgrades || {})[k] || 0;
   return `<div class="up">${Array.from({ length: UPG_MAX }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}${l < UPG_MAX ? `<button data-up="${k}">طوّر · ${fmt(UPG_COST[l])} ${GEM}</button><span>${UPG_TEXT[k]}</span>` : '<span>كامل</span>'}</div>`;
 }
-const find = id => id.startsWith('h_') ? { kind: 'h', x: HELMETS.find(h => 'h_' + h.id === id) } : { kind: 's', x: SUITS.find(s => s.id === id) };
+const owned = (id, x) => id.startsWith('g_') ? (me.owns || []).includes('gun_' + x.id) : x.price === 0 || me.wardrobe.includes(id);
+const find = id => id.startsWith('g_') ? { kind: 'g', x: GUNS.find(g => 'g_' + g.id === id) } : id.startsWith('h_') ? { kind: 'h', x: HELMETS.find(h => 'h_' + h.id === id) } : { kind: 's', x: SUITS.find(s => s.id === id) };
 $('tabs').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; pending = null; preview = null; $('buy').hidden = true; dress(); render(); } };
 $('pane').onclick = e => {
-  const t = e.target.closest('[data-up],[data-skin],[data-suit],[data-helmet],[data-buy],[data-w]'); if (!t) return;
+  const t = e.target.closest('[data-up],[data-skin],[data-suit],[data-helmet],[data-buy],[data-w],[data-gun]'); if (!t) return;
+  if (t.dataset.gun !== undefined) { me.outfit.gun = t.dataset.gun || undefined; if (!me.outfit.gun) delete me.outfit.gun; save(me); }
   if (t.dataset.up) {
     const k = t.dataset.up, up = me.upgrades ||= {}, l = up[k] || 0, c = UPG_COST[l];
     if (l >= UPG_MAX) return;
@@ -221,22 +228,26 @@ $('pane').onclick = e => {
   if (t.dataset.w) { showTool = t.dataset.w; }
   if (t.dataset.buy) {
     const id = t.dataset.buy, { kind, x } = find(id);
-    preview = kind === 'h' ? { helmet: x.color } : { suit: x.suit, vest: x.vest };
-    const own = x.price === 0 || me.wardrobe.includes(id);
+    preview = kind === 'h' ? { helmet: x.color } : kind === 'g' ? { gun: x.id } : { suit: x.suit, vest: x.vest };
+    const own = owned(id, x);
     if (own) { pending = null; $('buy').hidden = true; toast('عندك ياها · لبسها من «الشخصية»'); }
-    else { pending = { id, kind, x }; $('confirm').innerHTML = `اشتري ب ${fmt(x.price)} ${GEM}`; $('buy').hidden = false; }
+    else if (kind === 'g' && x.pass) { pending = null; $('buy').hidden = true; toast('هاللون بيجي من «باس روبتر» بس'); }
+    else { pending = { id, kind, x }; $('confirm').innerHTML = kind === 'g' ? `اشتري ب $${x.usd.toFixed(2)}` : `اشتري ب ${fmt(x.price)} ${GEM}`; $('buy').hidden = false; }
   }
   dress(); render();
 };
 $('cancel').onclick = () => { pending = null; preview = null; $('buy').hidden = true; dress(); render(); };
 $('confirm').onclick = () => {
   const p = pending; if (!p) return;
+  if (p.kind === 'g') return buyMoney('gun_' + p.x.id);
   if ((p.x.lvl || 0) > me.level) return toast(`بتفتح بمستوى ${p.x.lvl}`);
   if (me.gems < p.x.price) return toast(`ناقصك ${fmt(p.x.price - me.gems)} جوهرة · العب كمان شوي`);
   me.gems -= p.x.price; me.wardrobe.push(p.id);
   if (p.kind === 'h') Object.assign(me.outfit, { helmet: p.x.color, helmetId: p.x.id }); else Object.assign(me.outfit, { suit: p.x.suit, vest: p.x.vest, suitId: p.x.id });
   save(me); pending = null; preview = null; $('buy').hidden = true; top(); dress(); render(); toast('صارت إلك ولبستها');
 };
+// real-money items: paid through the phone's store or the website's payment page
+async function buyMoney(sku) { toast('الشراء بالمصاري بيفتح قريباً'); }
 top(); dress(); render(); frame();
 if (!location.search.includes('demo')) sync(me).then(() => { top(); dress(); render(); });
 document.fonts.ready.then(() => setTimeout(() => document.body.dataset.ready = 1, 200));

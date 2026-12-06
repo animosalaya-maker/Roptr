@@ -135,7 +135,13 @@ export const TOOLS = {
     box(g, 0.04, 0.06, 1.2, 0.09, 0, -0.2, t, true); box(g, 0.12, 0.3, 0.14, 0, -0.24, 0.4, '#1E2023');
   },
 };
-export function tool(name, team = '#FF7A33') { const g = new THREE.Group(); TOOLS[name](g, team); return g; }
+const BODY = new Set(['#2c2f33', '#33373c', '#4a4f57']), BODY2 = new Set(['#3a3e44', '#24272b', '#2a2d31']);
+export function tool(name, team = '#FF7A33', pack = null) {
+  const g = new THREE.Group(); TOOLS[name](g, team);
+  if (pack) g.traverse(o => { if (!o.isMesh) return; const h = '#' + o.material.color.getHexString();
+    if (BODY.has(h) || BODY2.has(h)) { o.material = o.material.clone(); o.material.color.set(BODY.has(h) ? pack.main : pack.dark); } });
+  return g;
+}
 
 export function jeep(team = '#FF7A33') {
   const g = new THREE.Group(), body = '#4A5038';

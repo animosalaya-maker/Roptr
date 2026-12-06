@@ -1,8 +1,8 @@
 // Roptr offline cache. Bump VERSION whenever a file in SHELL changes.
 // Shell files are cached at install; everything else is cached the first time it is used
 // (network first for pages so updates arrive quickly, cache first for the big static files).
-const VERSION = 'roptr-v62';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './core/brand.css', './core/profile.js', './core/i18n.js', './core/lang/en.js', './core/lang/tr.js', './core/logo.js', './locker/', './locker/index.html', './friends/', './friends/index.html', './player/', './player/index.html', './core/ui.css',
+const VERSION = 'roptr-v63';
+const SHELL = ['./', './index.html', './manifest.webmanifest', './core/brand.css', './core/profile.js', './core/i18n.js', './core/controls.js', './core/lang/en.js', './core/lang/tr.js', './core/logo.js', './locker/', './locker/index.html', './friends/', './friends/index.html', './player/', './player/index.html', './core/ui.css',
   './engine/parts.js', './lib/three.module.min.js', './lib/addons/RoundedBoxGeometry.js',
   './icons/icon-192.png', './icons/icon-512.png', './worlds/', './worlds/index.html', './build/', './build/index.html', './core/worldcode.js', './core/report.js',
   './games/war/', './games/war/index.html', './games/war/game.js', './games/war/voxel.js', './games/war/maps.js', './games/war/audio.js', './games/war/weapons.js', './core/catalog.js',

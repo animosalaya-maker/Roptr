@@ -18,6 +18,8 @@ const mapInfo = id => MAP_LIST.find(m => m.id === id) || (isUser(id) ? { id, nam
 import { sfx, unlock, setVolume, music, musicVolume } from './audio.js';
 import { load, save, addXp, recordRound, sync, token as accToken } from '../../core/profile.js';
 import { WEAPONS, ORDER, stats } from './weapons.js';
+import { GUNS, gunPack } from '../../core/catalog.js';
+import { useKeys, usePad, canon, openControls } from '../../core/controls.js';
 
 const Q = new URLSearchParams(location.search);
 const TEST = Q.has('test');
@@ -224,13 +226,13 @@ function updateFalling(dt) {
 let nameIdx = 0;
 function makeUnit(team, isPlayer, opt = {}) {
   const nm = opt.name || (isPlayer ? profile.name : NAMES[(nameIdx++) % NAMES.length]);
-  const outfit = opt.outfit || (isPlayer ? profile.outfit : (() => { const s = SUITS[Math.floor(Math.random() * SUITS.length)]; return { suit: s[0], vest: s[1], skin: SKINS[Math.floor(Math.random() * SKINS.length)] }; })());
+  const outfit = opt.outfit || (isPlayer ? profile.outfit : (() => { const s = SUITS[Math.floor(Math.random() * SUITS.length)]; return { suit: s[0], vest: s[1], skin: SKINS[Math.floor(Math.random() * SKINS.length)], gun: Math.random() < 0.45 ? GUNS[Math.floor(Math.random() * GUNS.length)].id : undefined }; })());
   const model = soldier({ team: tc(team), suit: outfit.suit, vest: outfit.vest, skin: outfit.skin, helmet: outfit.helmet, pose: 'aim' });
   model.scale.setScalar(SCALE);
   model.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
   const pivot = new THREE.Group(); pivot.position.set(0, 1.5, 0); model.add(pivot);
   const tools = {};
-  for (const k of ORDER) { const t = tool(k, tc(team)); t.rotation.y = Math.PI; t.position.set(0.25, -0.16, 0.55); t.scale.setScalar(k === 'charge' ? 0.8 : 0.95); t.visible = false; t.traverse(o => { if (o.isMesh) o.castShadow = true; }); pivot.add(t); tools[k] = t; }
+  for (const k of ORDER) { const t = tool(k, tc(team), gunPack(outfit.gun)); t.rotation.y = Math.PI; t.position.set(0.25, -0.16, 0.55); t.scale.setScalar(k === 'charge' ? 0.8 : 0.95); t.visible = false; t.traverse(o => { if (o.isMesh) o.castShadow = true; }); pivot.add(t); tools[k] = t; }
   const muzzle = new THREE.Object3D(); muzzle.position.set(0.25, -0.1, 1.3); pivot.add(muzzle);
   const root = new THREE.Group(); root.add(model); scene.add(root);
   const lvl = isPlayer ? profile.level : 1 + Math.floor(Math.random() * 9);
@@ -429,7 +431,7 @@ function launch(u, k, from, d, ghost = false) {
   const W = WEAPONS[k];
   const m = new THREE.Group();
   if (k === 'launcher') { const b = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.6), new THREE.MeshStandardMaterial({ color: '#33373C' })); const g = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.12), new THREE.MeshBasicMaterial({ color: tc(u.team) })); g.position.z = -0.3; m.add(b, g); }
-  else { const b = tool('charge', tc(u.team)); b.scale.setScalar(0.6); m.add(b); }
+  else { const b = tool('charge', tc(u.team), gunPack(u.outfit?.gun)); b.scale.setScalar(0.6); m.add(b); }
   m.position.copy(from); scene.add(m);
   const v = d.clone().multiplyScalar(W.speed); if (k === 'charge') v.y += 4;
   projs.push({ u, k, m, v, t: 0, stuck: false, ghost });
@@ -646,7 +648,12 @@ function look(dx, dy, k) {
   player.yaw -= dx * k * sens * z; player.pitch = Math.max(-1.2, Math.min(1.2, player.pitch - dy * k * sens * z));
 }
 // keyboard + mouse
-addEventListener('keydown', e => {
+// the player's own keys are turned into the game's usual ones (see core/controls.js)
+useKeys(profile);
+const kc = e => ({ code: canon(e.code), repeat: e.repeat, preventDefault: () => e.preventDefault() });
+addEventListener('keydown', ev => {
+  if (document.querySelector('.ctl')) return;
+  const e = kc(ev); if (!e.code) return;
   unlock(); input.keys[e.code] = true;
   if (e.code === 'KeyR' && player) startReload(player);
   if ((e.code === 'KeyE' || e.code === 'KeyF') && player && state === 'play') enterExit(player);
@@ -656,7 +663,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape' && state === 'play') setPause(!paused);
   if (e.code === 'Tab') { e.preventDefault(); showBoard(true); }
 });
-addEventListener('keyup', e => { input.keys[e.code] = false; if (e.code === 'Tab') showBoard(false); });
+addEventListener('keyup', ev => { const c = canon(ev.code); if (!c) return; input.keys[c] = false; if (c === 'Tab') showBoard(false); });
 // scoreboard: hold Tab, or tap the score on a phone
 function showBoard(on) {
   const el = $('board'); el.hidden = !on || state !== 'play'; if (el.hidden) return;
@@ -728,14 +735,20 @@ for (const b of document.querySelectorAll('[data-act]')) {
 // ------------------------------------------------------------------ HUD
 const feedEl = $('feed');
 const ICON = { blaster: '◀', longshot: '◀◀', launcher: '✸', charge: '✹', hammer: '▣', fall: '↓', crush: '▼', jeep: '▬' };
+// an elimination shows as a phone-style notification, in the colour of the tool that did it
+const HOW = { blaster: 'مُطلق الطاقة', longshot: 'القنّاص', launcher: 'القاذف', charge: 'عبوة الهدم', hammer: 'مطرقة البناء' };
 function feed(by, u, how) {
-  const d = document.createElement('div');
-  const cls = cl;
-  d.className = u.team === ME() ? 'e' : '';
-  d.innerHTML = by && by !== u ? `<span class="${cls(by.team)}">${esc(by.name)}</span><span>${ICON[how] || '◀'}</span><span class="${cls(u.team)}">${esc(u.name)}</span>` : `<span>${ICON[how] || '↓'}</span><span class="${cls(u.team)}">${esc(u.name)}</span>`;
-  feedEl.prepend(d); while (feedEl.children.length > 5) feedEl.lastChild.remove();
-  setTimeout(() => d.remove(), 6000);
+  const d = document.createElement('div'), mine = by?.isPlayer || u.isPlayer;
+  const col = (by && by !== u && (gunPack(by.outfit?.gun)?.main || tc(by.team))) || '#9AA1A8';
+  d.className = 'nt' + (mine ? ' mine' : ''); d.style.setProperty('--c', col);
+  const what = by && by !== u ? `<b class="${cl(by.team)}">${esc(by.name)}</b> أقصى <b class="${cl(u.team)}">${esc(u.name)}</b>${HOW[how] ? `<small>بـ${HOW[how]}</small>` : ''}`
+    : `<b class="${cl(u.team)}">${esc(u.name)}</b> ${how === 'fall' ? 'وقع من فوق' : how === 'crush' ? 'وقعت عليه حيطة' : how === 'jeep' ? 'خبطتو سيارة' : 'طلع من الجولة'}`;
+  d.innerHTML = `<i>${ICON[how] || '↓'}</i><div><div class="t">${what}</div></div>`;
+  noteEl.prepend(d); while (noteEl.children.length > 3) noteEl.lastChild.remove();
+  if (mine && !TEST) sfx.ui();
+  setTimeout(() => { d.classList.add('out'); setTimeout(() => d.remove(), 350); }, 3600);
 }
+const noteEl = $('notes');
 const muted = new Set();   // players this person chose not to hear (this session)
 function chatLine(u, text, fromNet = false) {
   if (fromNet && muted.has(u.id)) return;
@@ -1481,6 +1494,10 @@ $('stay').onclick = () => { sfx.ui(); if (isHost) nextMap(); else toast('عم ن
 $('home').onclick = () => { location.href = '../../'; };
 $('quit').onclick = () => { location.href = '../../'; };
 $('resume').onclick = () => setPause(false);
+// the phone buttons where the player put them, and the controls panel from the pause box
+const padEls = () => ({ joy: $('joy'), ...Object.fromEntries([...document.querySelectorAll('[data-act]')].map(b => [b.dataset.act, b])) });
+usePad(profile, padEls()); addEventListener('resize', () => usePad(profile, padEls()));
+$('ctlopen').onclick = () => { $('paused').hidden = true; const v = $('vehb'), vd = v.style.display; v.style.display = ''; openControls(profile, padEls(), () => { v.style.display = vd; $('paused').hidden = !paused; }); };
 $('fbopen').onclick = () => { $('fb').hidden = !$('fb').hidden; };
 // a world a player built: keep it, send it to a friend, or report it (with a reason)
 const worldPost = (k, body) => (accToken() ? Promise.resolve() : sync(profile)).then(() => fetch('/api/worlds/' + map.user + '/' + k, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accToken() }, body: JSON.stringify(body || {}) })).then(r => r.json()).catch(() => null);
@@ -1584,7 +1601,7 @@ function frame(now) {
   if (!TEST && (state === 'play' || state === 'end')) music(true);
   { // get in / out of a jeep
     const can = player && player.alive && state === 'play' && (player.inVeh || nearVehicle(player)?.team === player.team);
-    $('vehb').style.display = can ? '' : 'none'; $('vehb').classList.toggle('in', !!player?.inVeh);
+    if (!document.querySelector('.ctl')) $('vehb').style.display = can ? '' : 'none'; $('vehb').classList.toggle('in', !!player?.inVeh);
     $('hint').dataset.veh = (can && !touch) || (!can && !touch && player?.alive && state === 'play' && nearVehicle(player, 3)?.team === player.team) ? 1 : $('hint').dataset.veh;
     if (can && !touch) $('hint').textContent = player.inVeh && !isDriver(player) ? 'E لتنزل · إنت قاعد ورا: صوّب وطخّ' : player.inVeh ? (player.inVeh.kind === 'heli' ? 'E لتنزل · W/S قدّام وورا · A/D لفّ · Space لفوق · C لتحت · كبسة الماوس صواريخ' : 'E لتنزل · W/S سرعة · A/D لفّ · دعوس عالحيط لتكسرو') : (nearVehicle(player)?.kind === 'heli' ? 'كبّس E لتركب الهليكوبتر' : nearVehicle(player)?.driver ? 'كبّس E لتقعد ورا' : 'كبّس E لتركب السيارة');
     else if (!can && !touch && player?.alive && state === 'play' && nearVehicle(player, 3)?.team === player.team) $('hint').textContent = nearVehicle(player, 3).kind === 'heli' ? 'قرّب عالهليكوبتر وكبّس E لتركب' : 'قرّب عالسيارة وكبّس E لتركب';
@@ -1624,4 +1641,4 @@ if (TEST) {
 }
 requestAnimationFrame(frame);
 setTimeout(() => document.body.dataset.ready = 1, TEST ? 600 : 300);
-window.__game = { get units() { return units; }, get vehicles() { return vehicles; }, get player() { return player; }, enterExit, input, get score() { return score; }, get world() { return world; }, step, endRound, nextMap, camera, get cores() { return cores; }, coreLeft, get state() { return state; }, get info() { return renderer.info.render; } };
+window.__game = { feed, get units() { return units; }, get vehicles() { return vehicles; }, get player() { return player; }, enterExit, input, get score() { return score; }, get world() { return world; }, step, endRound, nextMap, camera, get cores() { return cores; }, coreLeft, get state() { return state; }, get info() { return renderer.info.render; } };

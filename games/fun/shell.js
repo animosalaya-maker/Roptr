@@ -6,6 +6,7 @@ import { soldier } from '../../engine/parts.js';
 import { VoxelWorld, B } from '../war/voxel.js';
 import { unlock, sfx, setVolume } from '../war/audio.js';
 import { load } from '../../core/profile.js';
+import { useKeys, usePad, canon, openControls } from '../../core/controls.js';
 export { VoxelWorld, B } from '../war/voxel.js';
 export { sfx } from '../war/audio.js';
 export * as THREE from '../../lib/three.module.min.js';
@@ -127,9 +128,13 @@ export function createShell({ sky = 'day', ground = null, fogFar = 220, groundSh
   // ---------------------------------------------------------------- controls
   if (!touch || TEST) document.body.classList.add('notouch'); else document.body.classList.add('touchmode');
   const look = (dx, dy, k) => { S.cam.yaw -= dx * k; S.cam.pitch = Math.max(-0.2, Math.min(1.25, S.cam.pitch + dy * k)); };
-  addEventListener('keydown', e => { unlock(); S.input.keys[e.code] = true; if (e.code === 'Space') e.preventDefault();
-    if ((e.code === 'KeyE' || e.code === 'KeyF') && S.actionFn) S.actionFn(); if (e.code === 'Escape') S.setPause(!S.paused); S.onKey?.(e); });
-  addEventListener('keyup', e => { S.input.keys[e.code] = false; });
+  // the player's own keys are turned into the usual ones (see core/controls.js)
+  useKeys(profile);
+  addEventListener('keydown', ev => { if (document.querySelector('.ctl')) return; const code = canon(ev.code); if (!code) return;
+    const e = { code, key: ev.key, repeat: ev.repeat, target: ev.target, preventDefault: () => ev.preventDefault() };
+    unlock(); S.input.keys[code] = true; if (code === 'Space') e.preventDefault();
+    if (code === 'KeyE' && S.actionFn) S.actionFn(); if (code === 'Escape') S.setPause(!S.paused); S.onKey?.(e); });
+  addEventListener('keyup', ev => { const c = canon(ev.code); if (c) S.input.keys[c] = false; });
   let drag = null;
   canvas.addEventListener('mousedown', e => { unlock(); if (touch) return; if (document.pointerLockElement !== canvas) { canvas.requestPointerLock?.(); drag = { x: e.clientX, y: e.clientY }; } S.onClick?.(e); });
   addEventListener('mouseup', () => { drag = null; });
@@ -162,6 +167,12 @@ export function createShell({ sky = 'day', ground = null, fogFar = 220, groundSh
   S.setTop = html => { $('top').innerHTML = html; };
   S.setPause = on => { S.paused = on; $('pause').hidden = !on; if (on && document.pointerLockElement) document.exitPointerLock(); };
   $('pbtn').onclick = () => S.setPause(true); $('resume').onclick = () => S.setPause(false);
+  // the phone buttons where the player put them, and the controls panel from the pause box
+  const padEls = () => ({ joy: $('joy'), ...Object.fromEntries([...document.querySelectorAll('[data-act]')].map(b => [b.dataset.act, b])) });
+  usePad(profile, padEls()); addEventListener('resize', () => usePad(profile, padEls()));
+  { const b = document.createElement('button'); b.className = 'bt'; b.textContent = 'التحكّم · غيّر الأزرار'; b.style.marginTop = '6px'; b.style.width = '100%';
+    $('resume').parentElement.after(b);
+    b.onclick = () => { $('pause').hidden = true; const a = $('actbtn'), h = a.hidden; a.hidden = false; openControls(profile, padEls(), () => { a.hidden = h; $('pause').hidden = !S.paused; }); }; }
   document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && !touch && !S.paused && S.lockPause !== false) S.setPause(true); });
 
   // ---------------------------------------------------------------- camera and the loop
