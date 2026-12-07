@@ -58,7 +58,7 @@ a{color:inherit;text-decoration:none}
 
 <div class="topbar">
   <div class="brand"><span id="mark"></span><b>Roptr</b></div>
-  <div class="chip p"><span class="lvl num" id="lv">1</span><div><div id="nm" style="line-height:1.1">ضيف</div><div class="xpbar"><i id="xp" style="width:0"></i></div></div></div>
+  <div class="chip p"><span id="myav" style="line-height:0"></span><span class="lvl num" id="lv">1</span><div><div id="nm" style="line-height:1.1">ضيف</div><div class="xpbar"><i id="xp" style="width:0"></i></div></div></div>
   <div class="grow"></div>
   <button class="chip p" id="install" hidden style="color:var(--gem)">ثبّت التطبيق</button>
   <div class="chip p gem"><svg width="16" height="16" viewBox="0 0 14 14"><path d="M7 1l5 4-5 8-5-8z" fill="#3FE0C5"/><path d="M7 1l2 4-2 8-2-8z" fill="#9FF3E4"/></svg><span class="num" id="gems">0</span></div>
@@ -68,6 +68,7 @@ a{color:inherit;text-decoration:none}
 
 <nav class="menu">
   <a class="mi p hot" href="worlds/"><svg width="20" height="20" viewBox="0 0 20 20"><rect x="2" y="2" width="7" height="7" rx="1" fill="#FF7A33"/><rect x="11" y="2" width="7" height="7" rx="1" fill="#EDEAE3"/><rect x="2" y="11" width="7" height="7" rx="1" fill="#EDEAE3"/><rect x="11" y="11" width="7" height="7" rx="1" fill="#EDEAE3"/></svg>العوالم<small>جديد</small></a>
+  <a class="mi p" href="help/"><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="none" stroke="#EDEAE3" stroke-width="2"/><path d="M7.5 7.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.5v.7" stroke="#EDEAE3" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="10" cy="14.6" r="1.2" fill="#EDEAE3"/></svg>تعلّم</a>
   <a class="mi p" href="pass/"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M3 3h14v14l-7-4-7 4z" fill="#FFC93C"/><path d="M7 7h6M7 10h4" stroke="#10162B" stroke-width="2" stroke-linecap="round"/></svg>باس روبتر</a>
   <a class="mi p" href="locker/?tab=shop"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M3 7h14l-1.5 10h-11z" fill="#EDEAE3"/><path d="M7 7V5a3 3 0 0 1 6 0v2" stroke="#EDEAE3" stroke-width="2" fill="none"/></svg>المتجر</a>
   <a class="mi p" href="locker/?tab=kit"><svg width="20" height="20" viewBox="0 0 20 20"><rect x="2" y="7" width="13" height="5" rx="1" fill="#EDEAE3"/><rect x="15" y="6" width="3" height="7" fill="#FF7A33"/><rect x="5" y="12" width="3" height="5" fill="#EDEAE3"/></svg>العدّة</a>
@@ -97,6 +98,7 @@ import { load, save, xpForLevel, fmt, daily, TASKS, sync, api } from './core/pro
 import { LANGS, lang, setLang } from './core/i18n.js';
 { const ls = document.getElementById('langSel'); ls.innerHTML = LANGS.map(([k, n]) => `<option value="${k}" ${k === lang ? 'selected' : ''}>${n}</option>`).join(''); ls.onchange = () => setLang(ls.value); }
 import { mark } from './core/logo.js';
+import { avatarSVG } from './core/avatar.js';
 
 const demo = location.search.includes('demo');
 const me = load();
@@ -105,7 +107,7 @@ const addCode = new URLSearchParams(location.search).get('add');
 if (addCode) location.replace('friends/?add=' + encodeURIComponent(addCode));
 if (demo) Object.assign(me, { name: 'محمود', level: 6, xp: 640, gems: 1240 });
 document.getElementById('mark').innerHTML = mark({ size: 34 });
-document.getElementById('nm').textContent = me.name;
+document.getElementById('nm').textContent = me.name; document.getElementById('myav').innerHTML = avatarSVG(me.outfit?.avatar || 'cube', 30);
 document.getElementById('lv').textContent = me.level;
 document.getElementById('xp').style.width = Math.round(me.xp / xpForLevel(me.level) * 100) + '%';
 document.getElementById('gems').textContent = fmt(me.gems);
@@ -123,7 +125,7 @@ function friendsStrip(list) {
   document.getElementById('fcount').textContent = list.length + ' أونلاين';
 }
 if (!demo) sync(me).then(p => {
-  document.getElementById('nm').textContent = p.name; document.getElementById('lv').textContent = p.level; document.getElementById('gems').textContent = fmt(p.gems);
+  document.getElementById('myav').innerHTML = avatarSVG(p.outfit?.avatar || 'cube', 30); document.getElementById('nm').textContent = p.name; document.getElementById('lv').textContent = p.level; document.getElementById('gems').textContent = fmt(p.gems);
   document.getElementById('xp').style.width = Math.round(p.xp / xpForLevel(p.level) * 100) + '%';
   inboxShow();
   return api('friends');

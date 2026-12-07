@@ -1,7 +1,7 @@
 // Player accounts (guest for now: the phone keeps a secret token, the server keeps the progress)
 // and friends. Uses PostgreSQL when DATABASE_URL is set (on the server), memory otherwise (local tests).
 import crypto from 'node:crypto';
-import { SUITS, HELMETS, GUNS, PASS_TIERS, PASS_POINTS, PASS_STEP, season } from '../core/catalog.js';
+import { SUITS, HELMETS, GUNS, PASS_TIERS, PASS_POINTS, PASS_STEP, season, AVATARS } from '../core/catalog.js';
 import { UPG_COST } from '../games/war/weapons.js';
 
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -75,6 +75,16 @@ export async function purchaseCount() {
   if (db) { const r = await db.query(`select count(*)::int n, coalesce(sum(usd), 0)::float usd from purchases where not refunded and at > now() - interval '30 days'`); return r.rows[0]; }
   return { n: memBuys.size, usd: 0 };
 }
+// changing the name: the first time is free, then once every 30 days, or sooner with a name card
+export const NAME_DAYS = 30;
+export async function rename(id, name, card) {
+  const a = await byId(id); if (!a) return { error: 'login' };
+  const p = a.profile, last = +p.nameT || 0, wait = last + NAME_DAYS * 864e5 - Date.now(), cards = p.nameCards || 0;
+  if (name === a.name) return { name };
+  if (last && wait > 0) { if (!card || cards < 1) return { error: 'wait', next: last + NAME_DAYS * 864e5, cards }; p.nameCards = cards - 1; }
+  p.nameT = Date.now(); await saveProfile(id, name, p);
+  return { name, next: p.nameT + NAME_DAYS * 864e5, cards: p.nameCards || 0 };
+}
 // «باس روبتر»: the season's points and which gifts were taken. Taking a gift: the step must be reached,
 // the premium track must be bought (pass_sN in owns), and each gift is taken once.
 export function passState(p) {
@@ -89,7 +99,8 @@ export async function claimPass(id, t, track) {
   if (track === 'p' && !st.premium) return { error: 'premium' };
   if (st[track].includes(t)) return { error: 'taken' };
   p.pass = { s: st.season, pts: st.pts, f: [...st.f], p: [...st.p] }; p.pass[track].push(t);
-  const own = [gift.gun && 'gun_' + gift.gun, gift.suit && 'suit_' + gift.suit, gift.helmet && 'helmet_' + gift.helmet].filter(Boolean);
+  const own = [gift.gun && 'gun_' + gift.gun, gift.suit && 'suit_' + gift.suit, gift.helmet && 'helmet_' + gift.helmet, gift.avatar && 'avatar_' + gift.avatar].filter(Boolean);
+  if (gift.card) p.nameCards = (p.nameCards || 0) + gift.card;
   if (gift.gems) { p.gems = (p.gems || 0) + gift.gems; p.gifts = (p.gifts || 0) + gift.gems; }
   await saveProfile(id, a.name, p); if (own.length) await addOwn(id, own);
   return { gift, pass: passState({ ...p, owns: [...(p.owns || []), ...own] }) };
@@ -209,8 +220,8 @@ export async function removeFriend(a, b) {
   mem.friends.delete(a + ':' + b); mem.friends.delete(b + ':' + a);
 }
 export async function friendsOf(id) {
-  if (db) { const r = await db.query('select x.id, x.code, x.name, x.profile->\'level\' as level from friends f join accounts x on x.id = f.b where f.a = $1 order by x.name', [id]); return r.rows; }
-  const out = []; for (const k of mem.friends) { const [a, b] = k.split(':').map(Number); if (a === id) { const x = mem.accounts.get(b); out.push({ id: x.id, code: x.code, name: x.name, level: x.profile.level }); } }
+  if (db) { const r = await db.query('select x.id, x.code, x.name, x.profile->\'level\' as level, x.profile->\'outfit\'->>\'avatar\' as avatar from friends f join accounts x on x.id = f.b where f.a = $1 order by x.name', [id]); return r.rows; }
+  const out = []; for (const k of mem.friends) { const [a, b] = k.split(':').map(Number); if (a === id) { const x = mem.accounts.get(b); out.push({ id: x.id, code: x.code, name: x.name, level: x.profile.level, avatar: x.profile.outfit?.avatar }); } }
   return out;
 }
 
@@ -287,6 +298,8 @@ export function mergeProfile(old, inc) {
   // progress in the other games: kept so it follows the account to a new phone and feeds the rankings.
   // best results never go down (a restart of the game only resets the current run) and grow at a sane pace
   for (const k in GAMES) { const o = old[k] && typeof old[k] === 'object' ? old[k] : {}, i = inc[k] && typeof inc[k] === 'object' ? inc[k] : null; if (i || old[k]) n[k] = GAMES[k](o, i || o, int); }
+  const av = n.outfit && n.outfit.avatar;
+  if (av && !AVATARS.some(x => x.id === av && (!x.pass || (Array.isArray(old.owns) && old.owns.includes('avatar_' + av))))) { n.outfit = { ...n.outfit }; delete n.outfit.avatar; }
   // a tool colour is only worn if it was bought (or won in the pass)
   const owns = Array.isArray(old.owns) ? old.owns : [];
   if (n.outfit && n.outfit.gun && !owns.includes('gun_' + n.outfit.gun)) { n.outfit = { ...n.outfit }; delete n.outfit.gun; }
@@ -308,7 +321,7 @@ export async function publicPlayer(code) {
   if (!a) return null;
   const p = a.profile || {}, s = p.stats || {}, o = p.outfit || {};
   return { id: a.id, code: a.code, name: a.name, level: p.level || 1, created: a.created || null, seen: a.seen || null,
-    outfit: { skin: o.skin, suit: o.suit, vest: o.vest, helmet: o.helmet, light: o.light },
+    outfit: { skin: o.skin, suit: o.suit, vest: o.vest, helmet: o.helmet, light: o.light, avatar: o.avatar, gun: o.gun },
     badges: Array.isArray(p.badges) ? p.badges.slice(0, 60) : [],
     stats: { rounds: s.rounds || 0, wins: s.wins || 0, kills: s.kills || 0, broke: s.broke || 0, built: s.built || 0 },
     banned: !!(a.banned_until && new Date(a.banned_until) > new Date()) };

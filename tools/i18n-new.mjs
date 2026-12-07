@@ -8,6 +8,7 @@ const keys = new Map();
 const add = (k, f) => { k = k.trim(); if (!k || !AR.test(k)) return; if (!keys.has(k)) keys.set(k, new Set()); keys.get(k).add(f); };
 for (const f of files) {
   let s = fs.readFileSync(f, 'utf8');
+  s = s.replace(/\/\/ i18n:off[\s\S]*?\/\/ i18n:on/g, '');
   s = s.replace(/^\s*\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '');
   s = s.replace(/\$\{[^{}]*(\{[^{}]*\}[^{}]*)*\}/g, '#');
   for (const m of s.matchAll(/[^<>"'`\n]*[؀-ۿ][^<>"'`\n]*/g)) {

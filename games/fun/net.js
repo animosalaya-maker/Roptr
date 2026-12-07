@@ -25,6 +25,7 @@ export function together(S, game, { extra = () => ({}), onPeer = () => {}, onLea
       else if (m.t === 'join') add(m);
       else if (m.t === 'leave') drop(m.id);
       else if (m.t === 'banned') { S.toast('حسابك موقوف عن اللعب أونلاين'); ws.close(); }
+      else if (m.t === 'dm') S.toast('💬 رسالة من ' + String(m.name || '').slice(0, 14) + ' · شوفها من «الأصحاب»', 3);
       else if (m.t === 'st') { const p = peers.get(m.from); if (!p || !Array.isArray(m.p)) return;
         p.from.copy(p.u.pos); p.to.set(+m.p[0] || 0, +m.p[1] || 0, +m.p[2] || 0); p.t = 0; p.yaw = +m.y || 0; p.u.onGround = !!m.g; p.u.wave = !!m.w; p.data = m.d || {};
         if (!p.seen) { p.seen = true; p.u.pos.copy(p.to); p.from.copy(p.to); }

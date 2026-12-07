@@ -56,6 +56,10 @@ h1{margin:0;font-size:20px;font-weight:900}
 .rot{display:none}
 @media (orientation:portrait){.rot{display:flex;position:fixed;inset:0;z-index:50;background:#10162B;align-items:center;justify-content:center;font-size:16px;font-weight:900}}
 .langs{display:flex;gap:8px;margin-bottom:6px}.langs .bt{flex:1}
+.rule{font-size:11.5px;color:var(--dim);font-weight:700;margin:6px 2px 0;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.rule b{color:var(--txt)}
+.avs{display:flex;flex-wrap:wrap;gap:6px}.avb{position:relative;padding:3px;border-radius:12px;background:#FFFFFF0A;border:2px solid transparent;cursor:pointer;line-height:0}
+.avb.on{border-color:var(--a)}.avb.lk svg{opacity:.4;filter:grayscale(.6)}.avb i{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:14px}
+.blocks{display:flex;flex-direction:column;gap:5px}.blk{display:flex;align-items:center;gap:8px;background:#FFFFFF0A;border-radius:8px;padding:5px 8px}.blk b{flex:1;font-size:13px}.blk span{color:var(--dim);font-size:12px;direction:ltr}.blk .bt{height:28px;font-size:12px}
 </style>
 </head>
 <body>
@@ -81,7 +85,9 @@ import * as THREE from '../lib/three.module.min.js';
 import { soldier, tool } from '../engine/parts.js';
 import { load, save, fmt, sync, token, useToken, api, BADGES } from '../core/profile.js';
 import { LANGS, lang, setLang } from '../core/i18n.js';
-import { SUITS, HELMETS, SKINS, GUNS, gunPack, PASS_SUITS, PASS_HELMETS } from '../core/catalog.js';
+import { SUITS, HELMETS, SKINS, GUNS, gunPack, PASS_SUITS, PASS_HELMETS, AVATARS } from '../core/catalog.js';
+import { avatarSVG } from '../core/avatar.js';
+import { check } from '../core/filter.js';
 import { buy, afterReturn, restore } from '../core/pay.js';
 import { WEAPONS, ORDER, INFO, UPG_MAX, UPG_COST, UPG_TEXT } from '../games/war/weapons.js';
 
@@ -147,6 +153,9 @@ function render() {
       <div class="langs" data-noi18n>${LANGS.map(([k, n]) => `<button class="bt ${k === lang ? '' : 'g'}" data-lang="${k}">${n}</button>`).join('')}</div>
       <h3>اسمك باللعبة <small>كودك: <b class="num" style="color:var(--gem);letter-spacing:2px;direction:ltr;display:inline-block">${esc(me.code || '— —')}</b> · كل لاعب إلو كود ما بيتكرّر · <a href="../player/" style="color:var(--a)">صفحتي</a></small></h3>
       <div class="name"><input id="nameIn" maxlength="14" value="${esc(me.name)}"><button class="bt" id="saveName">حفظ</button></div>
+      <p class="rule">${nameRule()}</p>
+      <h3>صورتك <small>بتطلع بصفحتك وعند أصحابك · الصور النادرة من «باس روبتر»</small></h3>
+      <div class="avs">${AVATARS.map(a => { const own = !a.pass || (me.owns || []).includes('avatar_' + a.id); return `<button class="avb${(me.outfit.avatar || 'cube') === a.id ? ' on' : ''}${own ? '' : ' lk'}" data-av="${a.id}" title="${a.name}">${avatarSVG(a.id, 44)}${own ? '' : '<i>🔒</i>'}</button>`; }).join('')}</div>
       <div class="stats"><div><small>جولات</small><b class="num">${s.rounds || 0}</b></div><div><small>ربحت</small><b class="num">${s.wins || 0}</b></div><div><small>إقصاءات</small><b class="num">${s.kills || 0}</b></div><div><small>كسّرت</small><b class="num">${fmt(s.broke || 0)}</b></div><div><small>بنيت</small><b class="num">${fmt(s.built || 0)}</b></div></div>
       <h3>أوسمتك <small>${(me.badges || []).length}/${BADGES.length} · كل وسام بيعطيك جواهر مرّة وحدة</small></h3>
       <div class="bdg">${BADGES.map(b => { const has = (me.badges || []).includes(b.id), v = Math.min(1, (s[b.stat] || 0) / b.need), col = ['#C98B4E', '#C9CDD3', '#E8B53A'][b.tier];
@@ -160,6 +169,10 @@ function render() {
       <div class="grid">${[...SUITS.filter(x => me.wardrobe.includes(x.id)), ...PASS_SUITS.filter(x => (me.owns || []).includes('suit_' + x.id))].map(x => `<div class="it${me.outfit.suitId === x.id ? ' on' : ''}" data-suit="${x.id}">${sw(x.suit, x.vest)}<b>${x.name}</b></div>`).join('')}</div>
       <h3>خوذاتك</h3>
       <div class="grid">${[...HELMETS.filter(x => me.wardrobe.includes('h_' + x.id) || x.price === 0), ...PASS_HELMETS.filter(x => (me.owns || []).includes('helmet_' + x.id))].map(x => `<div class="it${me.outfit.helmetId === x.id ? ' on' : ''}" data-helmet="${x.id}">${sw(x.color, x.color)}<b>${x.name}</b></div>`).join('')}</div>
+      <h3 style="margin-top:18px">المحظورين <small>ما بيقدرو يبعتولك ولا يضيفوك</small></h3>
+      <div id="blocks" class="blocks"><small style="color:var(--dim)">...</small></div>
+      <h3>مساعدة</h3>
+      <div class="name"><a class="bt g" href="../help/" style="flex:1;text-decoration:none;display:flex;align-items:center;justify-content:center">تعلّم كيف تلعب وتضيف أصحاب</a></div>
       <h3 style="margin-top:18px">خصوصيتك <small><a href="../privacy/" style="color:var(--a)">شو منحفظ عنك</a></small></h3>
       <div class="name"><button class="bt g" id="delAcc" style="flex:1">امسح حسابي وكل شي فيه</button></div>`;
     for (const b of P.querySelectorAll('[data-lang]')) b.onclick = () => { if (b.dataset.lang !== lang) setLang(b.dataset.lang); };
@@ -179,12 +192,13 @@ function render() {
       if (!token()) { if (old) useToken(old); return toast('ما لقينا هالحساب'); }
       toast('رجع حسابك: ' + me.name); top(); dress(); render();
     };
-    $('saveName').onclick = () => {
-      const v = $('nameIn').value.trim().replace(/[^\p{L}\p{N}_ ]/gu, '').slice(0, 14);
-      if (v.length < 2) return toast('الاسم لازم يكون حرفين أو أكتر');
-      if (BAD.test(v)) return toast('اختار اسم تاني');
-      me.name = v; save(me); top(); toast('انحفظ الاسم');
+    $('saveName').onclick = () => rename(false);
+    const uc = $('useCard'); if (uc) uc.onclick = () => rename(true);
+    for (const b of P.querySelectorAll('[data-av]')) b.onclick = () => {
+      if (b.classList.contains('lk')) return toast('هالصورة نادرة · بتاخدها من «باس روبتر»');
+      me.outfit.avatar = b.dataset.av; save(me); render(); toast('تغيّرت صورتك');
     };
+    showBlocks();
   }
   if (tab === 'kit') {
     const packs = [{ id: '', name: 'الأصلي', main: '#2C2F33', dark: '#3A3E44' }, ...GUNS.filter(g => (me.owns || []).includes('gun_' + g.id))];
@@ -210,6 +224,30 @@ function render() {
 function upRow(k) {
   const l = (me.upgrades || {})[k] || 0;
   return `<div class="up">${Array.from({ length: UPG_MAX }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}${l < UPG_MAX ? `<button data-up="${k}">طوّر · ${fmt(UPG_COST[l])} ${GEM}</button><span>${UPG_TEXT[k]}</span>` : '<span>كامل</span>'}</div>`;
+}
+// the name: first change free, then once every 30 days, sooner with a name card from the pass
+const DAY = 864e5, nextName = () => (me.nameT || 0) + 30 * DAY;
+function nameRule() {
+  const wait = me.nameT && nextName() > Date.now(), cards = me.nameCards || 0;
+  return (wait ? `بتقدر تغيّر اسمك مرّة كل شهر · المرّة الجاية بعد <b class="num">${Math.ceil((nextName() - Date.now()) / DAY)}</b> يوم` : 'بتقدر تغيّر اسمك هلّق · بعدها مرّة كل شهر')
+    + (cards ? ` · عندك <b class="num">${cards}</b> بطاقة تغيير اسم${wait ? ' <button class="bt" id="useCard" style="height:26px;padding:0 10px;font-size:11px">غيّر ببطاقة</button>' : ''}` : '');
+}
+async function rename(card) {
+  const v = $('nameIn').value.trim().replace(/[^\p{L}\p{N}_ ]/gu, '').slice(0, 14);
+  if (v.length < 2) return toast('الاسم لازم يكون حرفين أو أكتر');
+  if (v === me.name) return toast('هاد اسمك أصلاً');
+  if (BAD.test(v) || check(v, 14) !== 'ok') return toast('اختار اسم تاني · هالاسم ممنوع');
+  if (!token()) return toast('لازم تكون أونلاين لتغيّر اسمك');
+  try { const r = await api('name', 'POST', { name: v, card }); me.name = r.name; me.nameT = Date.now(); me.nameCards = r.cards; save(me); top(); render(); toast(card ? 'تغيّر اسمك · استعملت بطاقة' : 'تغيّر اسمك'); }
+  catch (e) { const er = e.body?.error;
+    toast(er === 'wait' ? (e.body.cards ? 'لازم تستنى شهر · أو غيّر ببطاقة' : `بتقدر تغيّر اسمك بعد ${Math.ceil((e.body.next - Date.now()) / DAY)} يوم · أو جيب بطاقة من «باس روبتر»`) : er === 'bad' ? 'اختار اسم تاني · هالاسم ممنوع' : 'ما زبط · جرّب كمان شوي'); }
+}
+async function showBlocks() {
+  const el = $('blocks'); if (!el) return;
+  try { const { blocks } = await api('blocks');
+    el.innerHTML = blocks.length ? blocks.map(b => `<div class="blk"><b>${esc(b.name)}</b><span class="num">${esc(b.code)}</span><button class="bt g" data-unb="${esc(b.code)}">فكّ الحظر</button></div>`).join('') : '<small style="color:var(--dim)">ما حدا محظور</small>';
+    for (const b of el.querySelectorAll('[data-unb]')) b.onclick = async () => { await api('blocks/' + b.dataset.unb, 'DELETE').catch(() => {}); toast('انفكّ الحظر'); showBlocks(); };
+  } catch (e) { el.innerHTML = '<small style="color:var(--dim)">لازم تكون أونلاين</small>'; }
 }
 const owned = (id, x) => id.startsWith('g_') ? (me.owns || []).includes('gun_' + x.id) : x.price === 0 || me.wardrobe.includes(id);
 const find = id => id.startsWith('g_') ? { kind: 'g', x: GUNS.find(g => 'g_' + g.id === id) } : id.startsWith('h_') ? { kind: 'h', x: HELMETS.find(h => 'h_' + h.id === id) } : { kind: 's', x: SUITS.find(s => s.id === id) };

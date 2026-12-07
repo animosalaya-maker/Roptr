@@ -47,7 +47,7 @@ export async function api(path, method = 'GET', body) {
   return r.json();
 }
 function adopt(p, r) {
-  const s = r.profile; Object.assign(p, { name: r.name, code: r.code, level: s.level, xp: s.xp, gems: s.gems, gifts: s.gifts || 0, wardrobe: s.wardrobe || p.wardrobe, upgrades: s.upgrades || p.upgrades || {}, stats: s.stats || p.stats, badges: s.badges || p.badges || [], owns: s.owns || [], pass: s.pass || null });
+  const s = r.profile; Object.assign(p, { name: r.name, code: r.code, level: s.level, xp: s.xp, gems: s.gems, gifts: s.gifts || 0, wardrobe: s.wardrobe || p.wardrobe, upgrades: s.upgrades || p.upgrades || {}, stats: s.stats || p.stats, badges: s.badges || p.badges || [], owns: s.owns || [], pass: s.pass || null, nameT: s.nameT || 0, nameCards: s.nameCards || 0 });
   if (s.outfit) p.outfit = { ...p.outfit, ...s.outfit };
   // the small games: a new phone gets the progress back; best results from the server are kept
   for (const k of ['obby', 'hide', 'defend', 'factory', 'city']) if (s[k]) {

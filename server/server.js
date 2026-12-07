@@ -13,11 +13,13 @@ import { WebSocketServer } from 'ws';
 import * as acc from './accounts.js';
 import * as worlds from './worlds.js';
 import * as pay from './pay.js';
+import * as social from './social.js';
+import { check as textOk } from '../core/filter.js';
 import { validName, THEMES } from '../core/worldcode.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = +process.env.PORT || 8080;
-const PUBLIC = ['privacy', 'player', 'pass', 'friends', 'index.html', 'manifest.webmanifest', 'sw.js', 'core', 'engine', 'games', 'worlds', 'build', 'admin', 'locker', 'lib', 'icons', 'assets'];
+const PUBLIC = ['privacy', 'player', 'pass', 'help', 'friends', 'index.html', 'manifest.webmanifest', 'sw.js', 'core', 'engine', 'games', 'worlds', 'build', 'admin', 'locker', 'lib', 'icons', 'assets'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 // the hand-built map ids are read from the game's own map file, so a new map never gets forgotten here
 const MAPS = (/export const MAPS = \{([^}]*)\}/.exec(fs.readFileSync(path.join(ROOT, 'games/war/maps.js'), 'utf8'))?.[1] || 'dock').split(',').map(x => x.trim()).filter(Boolean);
@@ -99,7 +101,7 @@ const newSession = acct => { const t = crypto.randomBytes(24).toString('base64ur
 const isAdmin = a => !!a && String(process.env.ROPTR_ADMINS || '').split(',').map(x => x.trim().toUpperCase()).filter(Boolean).includes(a.code);
 const readBody = (req, max = 65536) => new Promise((ok, bad) => { let b = ''; req.on('data', c => { b += c; if (b.length > max) { bad(new Error('big')); req.destroy(); } }); req.on('end', () => { try { ok(b ? JSON.parse(b) : {}); } catch (e) { ok({}); } }); });
 const BAD = /(كلب|حمار|زفت|خرا|سكس|fuck|shit|sex|bitch)/i;
-const safeName = n => { const v = clean(n, 14); return BAD.test(v) ? 'لاعب' : v; };
+const safeName = n => { const v = clean(n, 14); return BAD.test(v) || textOk(v, 14) !== 'ok' ? 'لاعب' : v; };
 const boardCache = {}; let topCache = null;
 const FEEDBACK = ['stuck', 'slow', 'button', 'net', 'map', 'other'];
 const hits = new Map();   // simple per-address limit for new accounts
@@ -190,7 +192,7 @@ async function api(req, res, url) {
     if (url.pathname === '/api/admin/overview' && req.method === 'GET') {
       let playing = 0; for (const r of rooms.values()) playing += r.players.size;
       const pc = await acc.purchaseCount();
-      return json(res, 200, { worlds: await worlds.reported(), ...(await acc.adminLists()), counts: { ...(await acc.counts()), ...(await worlds.counts()), playing, rooms: rooms.size, buys: pc.n, usd: pc.usd, pay: pay.config() } });
+      return json(res, 200, { worlds: await worlds.reported(), ...(await acc.adminLists()), counts: { ...(await acc.counts()), ...(await worlds.counts()), playing, rooms: rooms.size, buys: pc.n, usd: pc.usd, pay: pay.config(), chatReports: await social.openReports() } });
     }
     const am = /^\/api\/admin\/worlds\/(\d{1,7})$/.exec(url.pathname);
     if (am && req.method === 'POST') {
@@ -210,6 +212,12 @@ async function api(req, res, url) {
       const end = until && days < 3650 ? 'لحد ' + until.toLocaleDateString('ar', { dateStyle: 'long' }) : 'لوقت مفتوح';
       await acc.sendInbox(id, until ? 'وقّفنا حسابك عن اللعب أونلاين' : 'رجع حسابك يلعب أونلاين', until ? `حسابك موقوف ${end}، بسبب تبليغات من لاعبين.${msg ? ' ' + msg : ''}` : (msg || 'فيك ترجع تلعب مع الكل. خلّيك محترم مع اللاعبين.'));
       return json(res, 200, { until });
+    }
+    if (url.pathname === '/api/admin/chat' && req.method === 'GET') return json(res, 200, { reports: await social.reports() });
+    if ((wm = /^\/api\/admin\/chat\/(\d{1,9})$/.exec(url.pathname)) && req.method === 'POST') {
+      const b = await readBody(req), id = +wm[1];
+      if (b.mute && b.code) { const t = await acc.byCode(String(b.code)); if (t) await social.mute(t.id, Math.min(24 * 30, Math.max(1, +b.mute || 24))); }
+      await social.reportDone(id); console.log('admin', me.code, 'chat report', id, b.mute ? 'muted ' + b.code : 'done'); return json(res, 200, {});
     }
     if (url.pathname === '/api/admin/players' && req.method === 'GET') return json(res, 200, { players: await acc.findPlayers(url.searchParams.get('q')) });
     if (url.pathname === '/api/admin/message' && req.method === 'POST') {
@@ -284,24 +292,62 @@ async function api(req, res, url) {
     return json(res, 200, { code: me.code, name: me.name, profile: me.profile });
   }
   if (url.pathname === '/api/me' && req.method === 'PUT') {
-    const b = await readBody(req), p = acc.mergeProfile(me.profile, b.profile || {}), name = b.name ? safeName(b.name) : me.name;
+    const b = await readBody(req), p = acc.mergeProfile(me.profile, b.profile || {}), name = me.name;
     await acc.saveProfile(me.id, name, p); return json(res, 200, { code: me.code, name, profile: p });
   }
   if (url.pathname === '/api/me' && req.method === 'DELETE') { await acc.deleteAccount(me.id); return json(res, 200, {}); }   // the player can erase everything
-  if (url.pathname === '/api/friends' && req.method === 'GET') {
-    const list = (await acc.friendsOf(me.id)).map(f => { const p = online.get(f.id), r = p?.room;
-      return { code: f.code, name: f.name, level: f.level || 1, online: !!p, room: r ? r.code : null, map: r ? r.map : null, game: r?.game || null, players: r ? r.players.size : 0 }; });
-    return json(res, 200, { friends: list });
+  if (url.pathname === '/api/name' && req.method === 'POST') {   // new name: once a month, or with a name card
+    const b = await readBody(req), v = clean(b.name, 14);
+    if (v.length < 2 || v === 'لاعب') return json(res, 400, { error: 'short' });
+    if (BAD.test(v) || textOk(v, 14) !== 'ok') return json(res, 400, { error: 'bad' });
+    const r = await acc.rename(me.id, v, !!b.card); return json(res, r.error ? 400 : 200, r);
   }
-  if (url.pathname === '/api/friends' && req.method === 'POST') {
+  if (url.pathname === '/api/friends' && req.method === 'GET') {
+    const un = await social.unread(me.id);
+    const list = (await acc.friendsOf(me.id)).map(f => { const p = online.get(f.id), r = p?.room;
+      return { code: f.code, name: f.name, level: f.level || 1, avatar: f.avatar || null, unread: un.get(f.id) || 0, online: !!p, room: r ? r.code : null, map: r ? r.map : null, game: r?.game || null, players: r ? r.players.size : 0 }; });
+    return json(res, 200, { friends: list, requests: await social.requests(me.id) });
+  }
+  if (url.pathname === '/api/friends' && req.method === 'POST') {   // ask to be friends (or accept, if they asked first)
     const b = await readBody(req), f = await acc.byCode(String(b.code || '').toUpperCase().trim());
     if (!f) return json(res, 404, { error: 'nocode' });
     if (f.id === me.id) return json(res, 400, { error: 'self' });
-    await acc.addFriend(me.id, f.id); return json(res, 200, { name: f.name });
+    if (await social.blocked(me.id, f.id)) return json(res, 403, { error: 'blocked' });
+    if (await acc.isFriend(me.id, f.id)) return json(res, 200, { name: f.name, state: 'friends' });
+    const st = await social.request(me.id, f.id); if (st === 'friends') await acc.addFriend(me.id, f.id);
+    return json(res, 200, { name: f.name, state: st });
+  }
+  let fm;
+  if ((fm = /^\/api\/friends\/(accept|decline)$/.exec(url.pathname)) && req.method === 'POST') {
+    const b = await readBody(req), f = await acc.byCode(String(b.code || '').toUpperCase().trim()); if (!f) return json(res, 404, { error: 'nocode' });
+    if (fm[1] === 'accept') { if (!(await social.takeRequest(f.id, me.id))) return json(res, 400, { error: 'none' }); await acc.addFriend(me.id, f.id); }
+    else await social.dropRequest(me.id, f.id);
+    return json(res, 200, {});
   }
   if (url.pathname.startsWith('/api/friends/') && req.method === 'DELETE') {
     const f = await acc.byCode(decodeURIComponent(url.pathname.slice(13)).toUpperCase());
-    if (f) await acc.removeFriend(me.id, f.id); return json(res, 200, {});
+    if (f) { await acc.removeFriend(me.id, f.id); await social.dropRequest(me.id, f.id); } return json(res, 200, {});
+  }
+  if (url.pathname === '/api/blocks' && req.method === 'GET') return json(res, 200, { blocks: await social.blockList(me.id) });
+  if ((fm = /^\/api\/blocks\/([A-Za-z0-9]{4,8})$/.exec(url.pathname))) {   // block (POST) or unblock (DELETE) a player
+    const f = await acc.byCode(fm[1].toUpperCase()); if (!f || f.id === me.id) return json(res, 404, { error: 'nocode' });
+    if (req.method === 'POST') { await social.block(me.id, f.id); await acc.removeFriend(me.id, f.id); return json(res, 200, {}); }
+    if (req.method === 'DELETE') { await social.unblock(me.id, f.id); return json(res, 200, {}); }
+  }
+  if (url.pathname === '/api/chat/report' && req.method === 'POST') {
+    const b = await readBody(req); return json(res, 200, { ok: await social.report(me.id, Math.floor(+b.id)) });
+  }
+  if ((fm = /^\/api\/chat\/([A-Za-z0-9]{4,8})$/.exec(url.pathname))) {   // the chat with one friend
+    const f = await acc.byCode(fm[1].toUpperCase()); if (!f) return json(res, 404, { error: 'nocode' });
+    if (!(await acc.isFriend(me.id, f.id)) || await social.blocked(me.id, f.id)) return json(res, 403, { error: 'friends' });
+    if (req.method === 'GET') return json(res, 200, { msgs: await social.history(me.id, f.id, Math.floor(+url.searchParams.get('after') || 0)), muted: await social.muted(me.id) });
+    if (req.method === 'POST') {
+      if (acc.isBanned(me)) return json(res, 403, { error: 'banned' });
+      const b = await readBody(req), r = await social.send(me.id, f.id, b.text);
+      if (r.error) return json(res, 400, r);
+      const p = online.get(f.id); if (p) send(p.ws, { t: 'dm', from: me.code, name: me.name });   // a small note in their game
+      return json(res, 200, { msg: { id: r.msg.id, me: true, text: r.msg.text, at: r.msg.at } });
+    }
   }
   json(res, 404, { error: 'nf' });
 }
@@ -392,7 +438,7 @@ wss.on('connection', (ws, req) => {
 // drop dead connections
 setInterval(() => { for (const c of wss.clients) { if (c.dead) c.terminate(); else { c.dead = true; c.ping(); } } }, 30000);
 wss.on('connection', ws => ws.on('pong', () => { ws.dead = false; }));
-acc.init().then(() => worlds.init(acc.pool())).catch(e => console.error('db', e.message)).finally(() => server.listen(PORT, () => console.log('Roptr server on port', PORT)));
+acc.init().then(() => worlds.init(acc.pool())).then(() => social.init()).catch(e => console.error('db', e.message)).finally(() => server.listen(PORT, () => console.log('Roptr server on port', PORT)));
 setInterval(() => hits.clear(), 3600 * 1000);
 // last week's world contest winners get their gems (once; checked every ten minutes)
 setInterval(() => worlds.payContest(acc.giveGems).catch(e => console.error('contest', e.message)), 600 * 1000);

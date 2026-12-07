@@ -29,6 +29,7 @@ h1{margin:0;font-size:20px;font-weight:900}
 .cell.p{background:linear-gradient(170deg,#3A2E14AA,#1E1A2EAA);border-color:#FFC93C40}
 .cell.none{background:transparent;border-style:dashed;border-color:#FFFFFF10}
 .cell .sw{width:46px;height:28px;border-radius:6px;display:flex;overflow:hidden;box-shadow:inset 0 -3px 0 #0003}.cell .sw i{flex:1}
+.cell .card{width:40px;height:28px;border-radius:5px;background:linear-gradient(160deg,#FFD866,#E09A22);color:#10162B;font-weight:900;font-size:16px;display:flex;align-items:center;justify-content:center;transform:rotate(-6deg)}
 .cell .g{font-size:18px;font-weight:900;color:var(--gem);line-height:1}
 .cell small{font-size:10.5px;font-weight:900;text-align:center;line-height:1.2}
 .cell button{height:24px;border-radius:6px;border:0;font:inherit;font-size:11px;font-weight:900;padding:0 10px;background:var(--a);color:#10162B;cursor:pointer}
@@ -53,18 +54,23 @@ h1{margin:0;font-size:20px;font-weight:900}
 import { load, sync, api, fmt } from '../core/profile.js';
 import { PASS_TIERS, PASS_STEP, PASS_USD, PASS_POINTS, GUNS, PASS_SUITS, PASS_HELMETS, season } from '../core/catalog.js';
 import { buy, afterReturn, restore } from '../core/pay.js';
+import { avatarSVG, avatarOf } from '../core/avatar.js';
 const $ = id => document.getElementById(id);
 let tt; const toast = t => { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 2400); };
 if (document.referrer && new URL(document.referrer).origin === location.origin) $('back').onclick = e => { e.preventDefault(); history.length > 1 ? history.back() : (location.href = '../'); };
 const me = load(); let st = null, busy = false;
 
 // what a gift looks like: a colour swatch for an item, the number for gems
+// what a gift looks like: the picture, a colour swatch for an item, a card, or the gems
 function gift(g) {
   if (!g) return '';
+  const gems = g.gems ? `<small style="color:var(--gem)"><bdi dir="ltr">+${g.gems}</bdi> جوهرة</small>` : '';
+  if (g.avatar) return `${avatarSVG(g.avatar, 36)}<small>صورة نادرة · ${avatarOf(g.avatar).name}</small>${g.gun || g.suit ? '<small>+ لون سلاح وبدلة</small>' : ''}${gems}`;
+  if (g.card) return `<div class="card">✎</div><small>بطاقة تغيير اسم</small>${gems}`;
   const it = g.gun ? GUNS.find(x => x.id === g.gun) : g.suit ? PASS_SUITS.find(x => x.id === g.suit) : g.helmet ? PASS_HELMETS.find(x => x.id === g.helmet) : null;
   const c = it ? (g.gun ? [it.main, it.dark] : g.suit ? [it.suit, it.vest] : [it.color, it.color]) : null;
   const kind = g.gun ? 'لون سلاح' : g.suit ? 'بدلة' : g.helmet ? 'خوذة' : '';
-  return c ? `<div class="sw"><i style="background:${c[0]}"></i><i style="background:${c[1]}"></i></div><small>${kind} · ${it.name}</small>${g.gems ? `<small style="color:var(--gem)"><bdi dir="ltr">+${g.gems}</bdi> جوهرة</small>` : ''}`
+  return c ? `<div class="sw"><i style="background:${c[0]}"></i><i style="background:${c[1]}"></i></div><small>${kind} · ${it.name}</small>${gems}`
     : `<div class="g" dir="ltr">+${g.gems}</div><small>جوهرة</small>`;
 }
 function cell(t, track) {
@@ -101,7 +107,7 @@ function draw() {
 $('wrap').onclick = async e => {
   const b = e.target.closest('button[data-t]'); if (!b || busy) return; busy = true; b.disabled = true;
   try { const r = await api('pass/claim', 'POST', { tier: +b.dataset.t, track: b.dataset.k }); st = r.pass; await sync(me, true); draw();
-    toast(r.gift.gems && !r.gift.gun && !r.gift.suit && !r.gift.helmet ? `+${r.gift.gems} جوهرة` : 'صارت إلك · لبسها من الخزانة'); }
+    toast(r.gift.card ? 'إجتك بطاقة تغيير اسم · استعملها من «الشخصية»' : r.gift.avatar ? 'صورة نادرة! · حطّها من «الشخصية»' : r.gift.gems && !r.gift.gun && !r.gift.suit && !r.gift.helmet ? `+${r.gift.gems} جوهرة` : 'صارت إلك · لبسها من الخزانة'); }
   catch (er) { toast('ما زبطت · جرّب كمان مرة'); b.disabled = false; }
   busy = false;
 };

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Roptr · تعلّم كيف تلعب</title>
+<meta name="theme-color" content="#10162B">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="stylesheet" href="../core/ui.css">
+<style>
+body{background:radial-gradient(ellipse at 70% 0,#1E2A4C 0,#0D1220 70%)}
+h1{margin:0;font-size:20px;font-weight:900}
+.wrap{position:fixed;top:60px;right:12px;left:12px;bottom:12px;display:grid;grid-template-columns:190px 1fr;gap:10px}
+.nav{display:flex;flex-direction:column;gap:5px;overflow-y:auto;padding:8px;border-radius:10px}
+.nav button{height:38px;border-radius:8px;background:#FFFFFF0A;color:var(--txt);font-weight:900;font-size:13px;text-align:start;padding:0 12px;display:flex;align-items:center;gap:8px}
+.nav button.on{background:var(--a);color:#10162B}
+.main{overflow-y:auto;padding:14px 16px;border-radius:10px}
+.main h2{margin:0 0 4px;font-size:18px;font-weight:900}.main>p{margin:0 0 12px;color:var(--dim);font-weight:700;font-size:13px}
+.steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.st{background:#FFFFFF0A;border-radius:10px;padding:10px;display:flex;gap:10px;align-items:flex-start}
+.st .n{flex:none;width:26px;height:26px;border-radius:8px;background:var(--a);color:#10162B;font-weight:900;display:flex;align-items:center;justify-content:center;font-size:14px}
+.st b{display:block;font-size:13.5px;font-weight:900;margin-bottom:2px}.st span{font-size:12px;color:var(--dim);font-weight:700;line-height:1.55}
+.keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px}
+.k{display:flex;align-items:center;gap:8px;background:#FFFFFF0A;border-radius:8px;padding:6px 8px;font-size:12.5px;font-weight:700}
+kbd{min-width:30px;height:26px;padding:0 6px;border-radius:6px;background:#0B0E14;border:1px solid #FFFFFF22;border-bottom-width:3px;font:900 12px "Cairo",system-ui;display:inline-flex;align-items:center;justify-content:center;direction:ltr;color:var(--txt)}
+.pic{display:flex;justify-content:center;margin:4px 0 12px}
+.tip{margin-top:12px;background:#3FE0C514;border:1px solid #3FE0C540;border-radius:10px;padding:8px 12px;font-size:12.5px;font-weight:700;line-height:1.6}
+.warn{background:#FF4D5E14;border-color:#FF4D5E40}
+.go{display:inline-flex;margin-top:12px;height:38px;border-radius:9px;background:var(--a);color:#10162B;font-weight:900;font-size:14px;padding:0 16px;align-items:center;text-decoration:none}
+@media (max-width:640px){.wrap{grid-template-columns:1fr;grid-template-rows:auto 1fr}.nav{flex-direction:row;overflow-x:auto}.nav button{flex:none}}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <a class="back p" href="../" id="back"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M5 2l6 6-6 6" stroke="#EDEAE3" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+  <h1>تعلّم كيف تلعب</h1><div class="grow"></div>
+</div>
+<div class="wrap">
+  <div class="nav p" id="nav"></div>
+  <div class="main p" id="main"></div>
+</div>
+<script type="module">
+import '../core/profile.js';
+const $ = id => document.getElementById(id);
+if (document.referrer && new URL(document.referrer).origin === location.origin) $('back').onclick = e => { e.preventDefault(); history.length > 1 ? history.back() : (location.href = '../'); };
+const step = (n, b, t) => `<div class="st"><div class="n">${n}</div><div><b>${b}</b><span>${t}</span></div></div>`;
+const key = (k, t) => `<div class="k"><kbd>${k}</kbd>${t}</div>`;
+// a phone screen with the buttons, drawn here
+const PHONE = `<svg width="300" height="150" viewBox="0 0 300 150"><rect x="2" y="2" width="296" height="146" rx="18" fill="#141B30" stroke="#34416F" stroke-width="3"/>
+  <circle cx="58" cy="104" r="28" fill="none" stroke="#FFFFFF40" stroke-width="2"/><circle cx="58" cy="104" r="11" fill="#EDEAE3B0"/><text x="58" y="62" fill="#9AA4C7" font-size="11" font-weight="900" text-anchor="middle" font-family="Cairo">امشي</text>
+  <circle cx="252" cy="108" r="22" fill="#FF7A3333" stroke="#FF7A33" stroke-width="2"/><path d="M252 96v24M240 108h24" stroke="#FF7A33" stroke-width="2.5"/><text x="252" y="76" fill="#FF7A33" font-size="11" font-weight="900" text-anchor="middle" font-family="Cairo">اضرب</text>
+  <circle cx="214" cy="122" r="13" fill="#0B0E1460" stroke="#FFFFFF40" stroke-width="2"/><path d="M214 115l6 7h-4v6h-4v-6h-4z" fill="#EDEAE3"/><text x="196" y="146" fill="#9AA4C7" font-size="10" font-weight="900" text-anchor="middle" font-family="Cairo">نطّ</text>
+  <path d="M150 40c20 0 30 10 40 20" stroke="#3FE0C5" stroke-width="3" fill="none" stroke-dasharray="5 5"/><circle cx="150" cy="40" r="7" fill="#3FE0C5"/><text x="150" y="26" fill="#3FE0C5" font-size="11" font-weight="900" text-anchor="middle" font-family="Cairo">اسحب لتتطلّع</text></svg>`;
+const PAGES = [
+  ['start', 'شو هي روبتر؟', () => `<h2>أهلاً بروبتر!</h2><p>لعبة مكعّبات: بتلعب مع فريقك، بتبني وبتكسّر، وبتلعب مع أصحابك.</p>
+    <div class="steps">${step(1, 'اختار لعبة', 'من الصفحة الرئيسية: «حرب المكعّبات» أو وحدة من الألعاب الصغيرة.')}${step(2, 'العب مع فريقك', 'بحرب المكعّبات في فريقين: البرتقالي والأزرق. احتلّو النقطة وجمّعو النقاط قبل الفريق التاني.')}
+    ${step(3, 'اطلع بالمستوى', 'كل جولة بتعطيك خبرة وجواهر. كل ما يطلع مستواك بتفتحلك أدوات جديدة.')}${step(4, 'لبّس شخصيتك', 'من «الشخصية» و«المتجر»: بدلات وخوذ وصورة إلك. كلها شكل بس، ما بتقوّيك.')}</div>
+    <a class="go" href="../games/war/">يلا العب</a>`],
+  ['phone', 'التحكّم بالتلفون', () => `<h2>التحكّم بالتلفون</h2><p>دوّر التلفون عالعرض.</p><div class="pic">${PHONE}</div>
+    <div class="steps">${step(1, 'المشي', 'حط إصبعك عالجهة الشمال من الشاشة وحرّكو.')}${step(2, 'التطلّع', 'اسحب إصبعك عالجهة اليمين. زر الضرب كمان بيدوّر الكاميرا وإنت ضاغط عليه.')}
+    ${step(3, 'الأدوات', 'كبّس عالأداة تحت لتغيّرها: مطلق الطاقة، المطرقة، القاذف، العبوة، القنّاص.')}${step(4, 'الأزرار التانية', 'نطّ، وطّي، عبّي، الرسائل الجاهزة، والسيارة لمّا تكون قريب منها.')}</div>
+    <div class="tip">بدّك الأزرار بمكان تاني أو أكبر؟ كبّس ⏸ وبعدين «التحكّم · غيّر الأزرار»، واسحب أي زر لوين ما بدّك.</div>`],
+  ['keys', 'التحكّم بالكمبيوتر', () => `<h2>الكيبورد والماوس</h2><p>كبّس عالشاشة لتمسك الماوس، و<kbd>Esc</kbd> لتوقّف.</p>
+    <div class="keys">${key('W A S D', 'المشي')}${key('الماوس', 'التطلّع')}${key('كبسة شمال', 'اضرب / ابني')}${key('كبسة يمين', 'قرّب (للقنّاص)')}${key('مسافة', 'نطّ')}${key('C', 'وطّي')}${key('R', 'عبّي')}${key('E', 'اركب السيارة / افتح')}${key('1 - 5', 'غيّر الأداة')}${key('T', 'الرسائل الجاهزة')}${key('Tab', 'الترتيب')}${key('Esc', 'وقفة')}</div>
+    <div class="tip">فيك تغيّر أي زر: ⏸ ← «التحكّم» ← «الكيبورد»، كبّس عالحركة وبعدين الزر الجديد.</div>`],
+  ['build', 'البنا والتكسير', () => `<h2>البنا والتكسير</h2><p>كل شي بالخرايط مصنوع من مكعّبات.</p>
+    <div class="steps">${step(1, 'المطرقة', 'بتبني فيها حيطان ومكعّبات لتتخبّى وراها أو تطلع لفوق.')}${step(2, 'العبوة', 'حطّها جنب حيطة وبتنكسر. انتبه لا توقع الحيطة عليك!')}
+    ${step(3, 'القاذف', 'بيكسّر المكعّبات من بعيد.')}${step(4, 'عالمك إنت', 'من «ابني عالم» بتعمل خريطتك وبتنشرها، والناس بيلعبو فيها.')}</div>`],
+  ['games', 'الألعاب الصغيرة', () => `<h2>الألعاب الصغيرة</h2><p>كل وحدة إلها ترتيب خاص بصفحة «الأصحاب» ← «الأقوى».</p>
+    <div class="steps">${step('🏃', 'سباق العقبات', '50 مرحلة نطّ وركض. بتلعبها مع غيرك أونلاين.')}${step('🙈', 'الغمّيضة', 'اختبي بشكل غرض، أو دوّر عالمخبّيين.')}${step('🏰', 'دافع عن قلعتك', '20 موجة. ابني حيطان وصدّ الهجوم.')}
+    ${step('🏭', 'ابنِ مصنعك', 'جمّع مكعّبات وكبّر مصنعك.')}${step('🏙️', 'حياة المدينة', 'اشتغل، اشتري بيت، ولوّنو. بتلعبها مع غيرك أونلاين.')}</div>`],
+  ['friends', 'كيف تضيف صاحب', () => `<h2>كيف تضيف صاحب</h2><p>كل لاعب إلو كود من 6 حروف ما بيتكرّر.</p>
+    <div class="steps">${step(1, 'افتح «الأصحاب»', 'من الصفحة الرئيسية.')}${step(2, 'ابعت كودك', 'بتلاقي كودك فوق، أو كبّس «ابعت رابط الإضافة» وابعتو لصاحبك.')}
+    ${step(3, 'أو اكتب كودو', 'اكتب كود صاحبك وكبّس «ضيفو». بيوصلو طلب صداقة.')}${step(4, 'لمّا يقبل', 'بتصيرو أصحاب: بتشوف إذا هو أونلاين، بتلحقو عالغرفة، وبتدردشو.')}</div>
+    <div class="tip">لا تضيف ناس ما بتعرفهن بالحقيقة. وإذا حدا ضايقك، فيك ترفض طلبو أو تحظرو.</div><a class="go" href="../friends/">افتح الأصحاب</a>`],
+  ['chat', 'الدردشة', () => `<h2>الدردشة مع أصحابك</h2><p>بتدردش بس مع يلّي صارو أصحابك.</p>
+    <div class="steps">${step(1, 'افتح الدردشة', '«الأصحاب» ← «دردش» جنب اسم صاحبك.')}${step(2, 'رسائل جاهزة', 'في رسائل سريعة متل «يلا نلعب؟» و«تعا لعندي».')}
+    ${step(3, 'خلّيك محترم', 'المسبّات ممنوعة. اللعبة بتوقّف الرسالة، ويلّي بيكرّر بتنوقف عندو الدردشة ليوم.')}${step(4, 'بلّغ أو احظر', 'كبّس ⚑ جنب أي رسالة لتبلّغ عنها، أو «احظر» ليختفي من عندك.')}</div>
+    <div class="tip warn">ممنوع تبعت رقم تلفونك، أو عنوانك، أو حساباتك عالسوشال، أو روابط. وما حدا بيحقلّو يسألك عنهن. إذا حدا سأل، بلّغ عنو.</div>`],
+  ['pass', 'الجواهر والباس', () => `<h2>الجواهر و«باس روبتر»</h2><p>كل شي باللعبة بينلعب ببلاش.</p>
+    <div class="steps">${step('💎', 'الجواهر', 'بتجمعها من الجولات، والمهمّات اليومية، والأوسمة. فيها بتشتري بدلات وبتطوّر أدواتك.')}${step('★', 'باس روبتر', 'العب لتجمع نقاط وتطلع درجات. كل درجة فيها هدية.')}
+    ${step('🎁', 'هدايا نادرة', 'صور نادرة، وبدلات، وألوان سلاح، وبطاقات تغيير اسم.')}${step('✎', 'تغيير الاسم', 'مرّة كل شهر، أو أبكر ببطاقة تغيير اسم.')}</div><a class="go" href="../pass/">افتح الباس</a>`],
+  ['safe', 'خلّيك بأمان', () => `<h2>خلّيك بأمان</h2><p>قواعد بسيطة لتضل اللعبة حلوة للكل.</p>
+    <div class="steps">${step(1, 'رمز حسابك سرّي', 'الرمز يلّي بـ«الشخصية» بيرجّع حسابك. لا تعطيه لحدا أبداً، حتى لو قال إنو من فريق روبتر.')}${step(2, 'معلوماتك إلك', 'لا تقول اسمك الحقيقي، ولا وين ساكن، ولا رقمك.')}
+    ${step(3, 'إذا حدا ضايقك', 'بلّغ عنو وحظّرو، واحكي لأهلك.')}${step(4, 'العب وارتاح', 'خود استراحة كل شوي 🙂')}</div>`],
+];
+let cur = new URLSearchParams(location.search).get('p') || 'start';
+function show() {
+  $('nav').innerHTML = PAGES.map(([id, n]) => `<button class="${id === cur ? 'on' : ''}" data-p="${id}">${n}</button>`).join('');
+  $('main').innerHTML = (PAGES.find(p => p[0] === cur) || PAGES[0])[2](); $('main').scrollTop = 0;
+}
+$('nav').onclick = e => { const b = e.target.closest('[data-p]'); if (b) { cur = b.dataset.p; history.replaceState(null, '', '?p=' + cur); show(); } };
+show();
+document.fonts.ready.then(() => setTimeout(() => document.body.dataset.ready = 1, 200));
+</script>
+</body>
+</html>

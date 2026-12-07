@@ -1355,6 +1355,7 @@ function onNet(m) {
     case 'vote': if (state === 'end') { if (m.prev && votes[m.prev] > 0) votes[m.prev]--; if (m.m in votes) votes[m.m]++; showVotes(); } break;
     case 'banned': kicked = true; toast('حسابك موقوف عن اللعب أونلاين' + (m.until && new Date(m.until).getFullYear() < new Date().getFullYear() + 5 ? ' لحد ' + new Date(m.until).toLocaleDateString('ar') : '')); setTimeout(() => { location.href = '../../'; }, 3500); break;
     case 'kicked': kicked = true; toast('طلعناك من الغرفة بسبب تبليغات'); setTimeout(() => { location.href = '../../'; }, 2500); break;
+    case 'dm': toast('💬 رسالة من ' + String(m.name || '').slice(0, 14) + ' · شوفها من «الأصحاب»'); break;
     case 'map': if (!isHost && validMap(m.id)) { mode = asMode(m.mode); $('endov').hidden = true; loadMap(m.id, []); } break;
   }
 }

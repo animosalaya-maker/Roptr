@@ -33,26 +33,42 @@ input{flex:1;min-width:0;height:36px;border-radius:8px;border:1px solid var(--ed
 .toast.on{opacity:1}
 .tabs{display:flex;gap:4px;margin-inline-start:12px}.tabs button{height:32px;padding:0 12px;border-radius:8px;background:#FFFFFF10;font-weight:900;font-size:13px;color:var(--txt)}.tabs button.on{background:var(--a);color:#10162B}
 .rk{width:30px;text-align:center;font-weight:900;font-size:16px;color:var(--dim)}.rk.gold{color:var(--gold)}.fr.me{outline:2px solid var(--a)}
+.av svg.avatar{border-radius:8px}.badge{min-width:18px;height:18px;border-radius:9px;background:var(--a);color:#10162B;font-size:11px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;padding:0 5px;margin-inline-start:4px}
+.sec{font-size:12px;font-weight:900;color:var(--dim);margin:4px 2px 6px}.fr.rq{background:#FFC93C14;outline:1px solid #FFC93C40}
+.fr .bt{height:32px;padding:0 10px;font-size:12px}.fr .bt.x{background:#FFFFFF0E;color:var(--dim)}
+.chat[hidden],.side[hidden]{display:none!important}
+.chat{display:flex;flex-direction:column;min-height:0;height:100%;padding:0;overflow:hidden}
+.chat .hd{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid #FFFFFF14}.chat .hd b{flex:1;font-size:14px;font-weight:900}
+.chat .msgs{flex:1;min-height:0;overflow-y:auto;padding:8px 10px 8px 34px;display:flex;flex-direction:column;gap:5px}
+.msg{max-width:82%;padding:6px 10px;border-radius:12px;font-size:13px;font-weight:700;line-height:1.45;word-break:break-word;background:#FFFFFF12;align-self:flex-end;position:relative}
+.msg.me{background:var(--a);color:#10162B;align-self:flex-start}.msg small{display:block;font-size:10px;opacity:.6;font-weight:700}
+.msg .rp{position:absolute;top:50%;margin-top:-9px;right:-24px;width:18px;height:18px;border-radius:5px;background:#FFFFFF10;font-size:10px;color:var(--dim);border:0;cursor:pointer}
+.quick{display:flex;gap:4px;overflow-x:auto;padding:6px 10px 0}.quick button{flex:none;height:28px;padding:0 9px;border-radius:14px;background:#FFFFFF10;color:var(--txt);font-weight:900;font-size:12px}
+.chat .row{padding:8px 10px}.chat input{text-transform:none;letter-spacing:0;direction:auto;font-weight:700}
+.note{font-size:10.5px;color:var(--dim);font-weight:700;padding:0 10px 6px;text-align:center}
 .gchips{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}.gchips button{height:30px;padding:0 10px;border-radius:8px;background:#FFFFFF10;font-weight:900;font-size:12px;color:var(--txt)}.gchips button.on{background:var(--gold);color:#10162B}
 </style>
 </head>
 <body>
 <div class="topbar">
   <a class="back p" href="../"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M5 2l6 6-6 6" stroke="#EDEAE3" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-  <h1>الأصحاب</h1><div class="tabs"><button class="on" data-v="friends">أصحابي</button><button data-v="top">الأقوى</button></div><div class="grow"></div>
+  <h1>الأصحاب</h1><div class="tabs"><button class="on" data-v="friends">أصحابي<span class="badge" id="rqn" hidden></span></button><button data-v="top">الأقوى</button></div><div class="grow"></div>
   <button class="bt s" id="refresh">تحديث</button>
 </div>
 <div class="wrap">
   <div class="list p" id="list"><div class="empty">عم نجيب أصحابك...</div></div>
-  <div class="side">
+  <div class="side" id="side">
     <div class="card p"><h3>كودك</h3><p>ابعتو لصاحبك ليضيفك، أو ابعتلو الرابط.</p><div class="code" id="code">······</div><button class="bt" id="share" style="width:100%">ابعت رابط الإضافة</button></div>
-    <div class="card p"><h3>ضيف صاحب</h3><p>اكتب كود صاحبك (6 حروف).</p><div class="row"><input id="add" maxlength="6" placeholder="ABC123"><button class="bt" id="addbt">ضيفو</button></div></div>
+    <div class="card p"><h3>ضيف صاحب</h3><p>اكتب كود صاحبك (6 حروف). بيوصلو طلب، ولمّا يقبل بتصيرو أصحاب.</p><div class="row"><input id="add" maxlength="6" placeholder="ABC123"><button class="bt" id="addbt">ضيفو</button></div></div>
     <div class="card p"><h3>العبوا سوا</h3><p>افتح غرفة خاصة وادعي صحابك عليها.</p><a class="bt b" href="../games/war/?private" style="display:flex;align-items:center;justify-content:center">افتح غرفة</a></div>
   </div>
+  <div class="p chat" id="chat" hidden></div>
 </div>
 <div class="toast" id="toast"></div>
 <script type="module">
 import { load, sync, api } from '../core/profile.js';
+import { avatarSVG } from '../core/avatar.js';
+import { check, WHY, QUICK } from '../core/filter.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let tt; const toast = t => { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 2200); };
@@ -60,23 +76,81 @@ const NAMES = { dock: 'الرصيف 9', towers: 'مدينة الأبراج', val
 const mapName = id => NAMES[id] || (/^g\d+$/.test(id || '') ? 'خريطة جديدة' : '');
 const me = await sync(load());
 $('code').textContent = me.code || '— —';
+const pic = (a, on) => `<div class="av">${avatarSVG(a || 'cube', 36)}${on === undefined ? '' : `<i class="${on ? 'on' : ''}"></i>`}</div>`;
 async function list() {
   try {
-    const { friends } = await api('friends');
-    friends.sort((a, b) => b.online - a.online);
-    $('list').innerHTML = friends.length ? friends.map(f => `
-      <div class="fr"><div class="av"><svg width="18" height="18"><rect x="4" y="3" width="10" height="6" fill="#C99472"/><rect x="3" y="2" width="12" height="3" fill="#2B2E28"/><rect x="4" y="5" width="10" height="2" fill="#151515"/><rect x="4" y="10" width="10" height="8" fill="#55604A"/></svg><i class="${f.online ? 'on' : ''}"></i></div>
-      <div class="g"><b><a href="../player/?c=${f.code}" style="color:inherit">${esc(f.name)}</a> <span class="num" style="font-size:11px;color:var(--gold)">مستوى ${f.level}</span></b><small>${f.online ? (f.room ? `عم يلعب · ${mapName(f.map)} · ${f.players}/10` : 'أونلاين') : 'مش أونلاين'}</small></div>
-      ${f.room ? `<a class="bt" href="../games/${f.game || 'war'}/?room=${f.room}">الحق</a>` : ''}<button class="bt s" data-rm="${f.code}">شيل</button></div>`).join('')
-      : '<div class="empty">لسّا ما عندك أصحاب.<br>ابعت كودك لصاحبك، أو ضيف كوده من هون.</div>';
+    const { friends, requests = [] } = await api('friends');
+    friends.sort((a, b) => b.unread - a.unread || b.online - a.online);
+    const inc = requests.filter(r => r.incoming), out = requests.filter(r => !r.incoming);
+    $('rqn').hidden = !inc.length; $('rqn').textContent = inc.length;
+    const who = f => `<b><a href="../player/?c=${f.code}" style="color:inherit">${esc(f.name)}</a> <span class="num" style="font-size:11px;color:var(--gold)">مستوى ${f.level || 1}</span></b>`;
+    $('list').innerHTML = (inc.length ? `<div class="sec">طلبات صداقة إلك</div>` + inc.map(r => `<div class="fr rq">${pic(r.avatar)}<div class="g">${who(r)}<small>بدّو يصير صاحبك</small></div>
+        <button class="bt" data-ok="${r.code}">قبول</button><button class="bt x" data-no="${r.code}">رفض</button><button class="bt x" data-block="${r.code}" data-n="${esc(r.name)}">احظر</button></div>`).join('') : '')
+      + (out.length ? `<div class="sec">طلبات بعتّها</div>` + out.map(r => `<div class="fr">${pic(r.avatar)}<div class="g">${who(r)}<small>ناطرين يقبل</small></div><button class="bt x" data-no="${r.code}">إلغاء</button></div>`).join('') : '')
+      + (friends.length ? (requests.length ? '<div class="sec">أصحابي</div>' : '') + friends.map(f => `
+      <div class="fr">${pic(f.avatar, f.online)}
+      <div class="g">${who(f)}<small>${f.online ? (f.room ? `عم يلعب · ${mapName(f.map)} · ${f.players}/10` : 'أونلاين') : 'مش أونلاين'}</small></div>
+      <button class="bt b" data-chat="${f.code}" data-n="${esc(f.name)}" data-a="${f.avatar || ''}">دردش${f.unread ? `<span class="badge">${f.unread}</span>` : ''}</button>
+      ${f.room ? `<a class="bt" href="../games/${f.game || 'war'}/?room=${f.room}">الحق</a>` : ''}<button class="bt x" data-rm="${f.code}" data-n="${esc(f.name)}">شيل</button><button class="bt x" data-block="${f.code}" data-n="${esc(f.name)}">احظر</button></div>`).join('')
+      : '<div class="empty">لسّا ما عندك أصحاب.<br>ابعت كودك لصاحبك، أو ضيف كوده من هون.</div>');
   } catch (e) { $('list').innerHTML = '<div class="empty">ما في اتصال بالسيرفر هلّق.</div>'; }
 }
 async function add(code) {
-  try { const r = await api('friends', 'POST', { code }); toast('صار ' + r.name + ' صاحبك'); $('add').value = ''; list(); }
-  catch (e) { toast(e.body?.error === 'self' ? 'هاد كودك إنت' : e.body?.error === 'nocode' ? 'ما في حدا بهالكود' : 'ما زبطت · جرّب كمان مرة'); }
+  try { const r = await api('friends', 'POST', { code }); toast(r.state === 'friends' ? 'صرتو أصحاب أنت و' + r.name : 'انبعت الطلب لـ' + r.name + ' · ناطرين يقبل'); $('add').value = ''; list(); }
+  catch (e) { toast(e.body?.error === 'self' ? 'هاد كودك إنت' : e.body?.error === 'nocode' ? 'ما في حدا بهالكود' : e.body?.error === 'blocked' ? 'ما فيك تضيف هاللاعب' : 'ما زبطت · جرّب كمان مرة'); }
 }
 $('addbt').onclick = () => { const c = $('add').value.trim().toUpperCase(); if (c.length >= 4) add(c); };
-$('list').onclick = async e => { const b = e.target.closest('[data-rm]'); if (b) { await api('friends/' + b.dataset.rm, 'DELETE').catch(() => {}); list(); } };
+let ask = {};
+const twice = (k, t) => { if (ask[k] && Date.now() - ask[k] < 4000) return true; ask = { [k]: Date.now() }; toast(t); return false; };
+$('list').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.ok) { await api('friends/accept', 'POST', { code: d.ok }).then(() => toast('صرتو أصحاب!')).catch(() => toast('ما زبطت')); list(); }
+  if (d.no) { await api('friends/decline', 'POST', { code: d.no }).catch(() => {}); list(); }
+  if (d.rm && twice('rm' + d.rm, `بدّك تشيل ${d.n} من أصحابك؟ كبّس كمان مرّة`)) { await api('friends/' + d.rm, 'DELETE').catch(() => {}); list(); }
+  if (d.block && twice('bl' + d.block, `حظر ${d.n}: ما بيقدر يبعتلك ولا يضيفك. كبّس كمان مرّة`)) { await api('blocks/' + d.block, 'POST').catch(() => {}); toast('انحظر · فيك تفكّ الحظر من «الشخصية»'); if (chatWith === d.block) closeChat(); list(); }
+  if (d.chat) openChat(d.chat, d.n, d.a);
+};
+
+// ---- chat with one friend: only friends, everything is checked, any message can be reported
+let chatWith = null, last = 0, poll = 0;
+function closeChat() { chatWith = null; clearInterval(poll); $('chat').hidden = true; $('side').hidden = false; list(); }
+async function openChat(code, name, av) {
+  chatWith = code; last = 0; $('side').hidden = true; const C = $('chat'); C.hidden = false;
+  C.innerHTML = `<div class="hd">${avatarSVG(av || 'cube', 30)}<b>${name}</b><button class="bt x" id="cblock">احظر</button><button class="bt x" id="cclose">✕</button></div>
+    <div class="msgs" id="msgs"></div><div class="quick">${QUICK.map(q => `<button data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+    <div class="row"><input id="ctext" maxlength="200" placeholder="اكتب رسالة..." autocomplete="off"><button class="bt" id="csend">ابعت</button></div>
+    <div class="note">خلّيك محترم · ممنوع المسبّات والأرقام والروابط · إذا حدا ضايقك بلّغ عنو أو احظرو</div>`;
+  $('cclose').onclick = closeChat;
+  $('cblock').onclick = () => { if (twice('bl' + code, `حظر ${name}؟ كبّس كمان مرّة`)) api('blocks/' + code, 'POST').then(() => { toast('انحظر'); closeChat(); }); };
+  C.querySelector('.quick').onclick = e => { const q = e.target.closest('[data-q]'); if (q) sendMsg(q.dataset.q); };
+  $('csend').onclick = () => sendMsg($('ctext').value);
+  $('ctext').onkeydown = e => { if (e.key === 'Enter') sendMsg($('ctext').value); };
+  $('msgs').onclick = async e => { const r = e.target.closest('[data-rp]'); if (!r) return;
+    if (!twice('rp' + r.dataset.rp, 'تبلّغ عن هالرسالة؟ بتختفي وبيشوفها فريق روبتر. كبّس كمان مرّة')) return;
+    await api('chat/report', 'POST', { id: +r.dataset.rp }).catch(() => {}); r.parentElement.remove(); toast('شكراً · وصل التبليغ'); };
+  await pull(); clearInterval(poll); poll = setInterval(pull, 3000);
+}
+const time = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+function addMsgs(msgs) {
+  const box = $('msgs'); if (!box) return; const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  for (const m of msgs) { if (m.id <= last) continue; last = m.id;
+    box.insertAdjacentHTML('beforeend', `<div class="msg${m.me ? ' me' : ''}" data-noi18n>${esc(m.text)}<small>${time(m.at)}</small>${m.me ? '' : `<button class="rp" data-rp="${m.id}" title="بلّغ">⚑</button>`}</div>`); }
+  if (atEnd || msgs.length) box.scrollTop = box.scrollHeight;
+}
+async function pull() {
+  if (!chatWith) return;
+  try { const r = await api('chat/' + chatWith + '?after=' + last); addMsgs(r.msgs); $('ctext').disabled = !!r.muted; if (r.muted) $('ctext').placeholder = 'الدردشة موقّفة عندك لحتى ' + new Date(r.muted).toLocaleString(); }
+  catch (e) { if (e.status === 403) closeChat(); }
+}
+let sending = false;
+async function sendMsg(t) {
+  t = String(t || '').trim(); if (!t || sending || !chatWith) return;
+  const why = check(t); if (why !== 'ok') return toast(WHY[why] || 'ما فيك تبعت هيك');
+  sending = true;
+  try { const r = await api('chat/' + chatWith, 'POST', { text: t }); addMsgs([r.msg]); $('ctext').value = ''; }
+  catch (e) { const er = e.body?.error; toast(er === 'muted' ? 'الدردشة موقّفة عندك ليوم · بسبب كلام ممنوع' : er === 'slow' ? 'شوي شوي · استنى لحظة' : WHY[er] || 'ما انبعتت · جرّب كمان مرة'); if (e.body?.muted) pull(); }
+  sending = false;
+}
 // the strongest players on the server
 let view = 'friends';
 const GAMES = [['', 'حرب المكعّبات'], ['obby', 'سباق العقبات'], ['hide', 'الغمّيضة'], ['defend', 'دافع عن قلعتك'], ['factory', 'ابنِ مصنعك'], ['city', 'حياة المدينة']];
@@ -108,7 +182,7 @@ $('share').onclick = async () => {
   try { if (navigator.share) await navigator.share({ title: 'Roptr', text: 'ضيفني على روبتر', url }); else { await navigator.clipboard.writeText(url); toast('انسخ الرابط'); } } catch (e) {}
 };
 const pre = new URLSearchParams(location.search).get('add'); if (pre) add(pre.toUpperCase());
-if (new URLSearchParams(location.search).get('v') === 'top') document.querySelector('[data-v=top]').click(); else list(); setInterval(() => view === 'top' ? top() : list(), 15000);
+if (new URLSearchParams(location.search).get('v') === 'top') document.querySelector('[data-v=top]').click(); else list().then(() => { const c = new URLSearchParams(location.search).get('chat'); const b = c && document.querySelector(`[data-chat="${c.toUpperCase()}"]`); if (b) b.click(); }); setInterval(() => view === 'top' ? top() : chatWith ? null : list(), 15000);
 document.fonts.ready.then(() => setTimeout(() => document.body.dataset.ready = 1, 300));
 </script>
 </body>

@@ -54,6 +54,7 @@ h1{margin:0;font-size:20px;font-weight:900}
 import * as THREE from '../lib/three.module.min.js';
 import { soldier } from '../engine/parts.js';
 import { load, sync, api, token, fmt, BADGES } from '../core/profile.js';
+import { avatarSVG } from '../core/avatar.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let tt; const toast = t => { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 2200); };
@@ -83,7 +84,7 @@ const s = p.stats;
 $('wrap').innerHTML = `
   <div class="left">
     <canvas id="stage"></canvas>
-    <div class="who p"><b data-noi18n>${esc(p.name)}</b><span class="lv">مستوى ${p.level}</span>
+    <div class="who p"><div style="line-height:0;margin-bottom:6px">${avatarSVG(p.outfit?.avatar || 'cube', 56)}</div><b data-noi18n>${esc(p.name)}</b><span class="lv">مستوى ${p.level}</span>
       <div class="code" id="code" title="انسخ">${esc(p.code)}</div>
       <div class="st">${p.online ? `<span class="on">● ${p.room ? 'عم يلعب هلّق' : 'أونلاين'}</span>` : `آخر مرة <span>${ago(p.seen)}</span>`}${p.created ? ` · <span>معنا من</span> <span class="num">${since(p.created)}</span>` : ''}</div></div>
   </div>
@@ -103,15 +104,15 @@ function buttons() {
   const b = [];
   if (p.me) b.push(`<a class="bt" href="../locker/?tab=me">غيّر شكلك واسمك</a><span class="empty" style="align-self:center">هيك بيشوفوا الناس صفحتك</span>`);
   else if (p.friend) b.push(`<span class="bt s" style="cursor:default">✓ صاحبك</span>`);
-  else b.push(`<button class="bt" id="addf">ضيفو صاحب</button>`);
+  else b.push(`<button class="bt" id="addf">ابعتلو طلب صداقة</button>`);
   if (p.room && !p.me) b.push(`<a class="bt b" href="../games/${p.game || 'war'}/?room=${esc(p.room)}">الحق عليه</a>`);
   b.push(`<button class="bt s" id="share">ابعت الصفحة</button>`);
   $('btns').innerHTML = b.join('');
   $('addf') && ($('addf').onclick = async () => {
     if (!token()) return toast('العب جولة أول لينعملك حساب');
     $('addf').disabled = true;
-    try { await api('friends', 'POST', { code: p.code }); p.friend = true; toast('صار ' + p.name + ' صاحبك'); buttons(); }
-    catch (e) { $('addf').disabled = false; toast('ما زبطت · جرّب كمان مرة'); }
+    try { const r = await api('friends', 'POST', { code: p.code }); if (r.state === 'friends') { p.friend = true; toast('صرتو أصحاب'); buttons(); } else toast('انبعت الطلب · ناطرين يقبل'); }
+    catch (e) { $('addf').disabled = false; toast(e.body?.error === 'blocked' ? 'ما فيك تضيف هاللاعب' : 'ما زبطت · جرّب كمان مرة'); }
   });
   $('share').onclick = async () => { const url = new URL('../player/?c=' + p.code, location.href).href;
     try { if (navigator.share) await navigator.share({ title: 'Roptr', text: 'شوف صفحتي بروبتر', url }); else { await navigator.clipboard.writeText(url); toast('انسخ الرابط'); } } catch (e) {} };

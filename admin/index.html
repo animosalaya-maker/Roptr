@@ -192,12 +192,14 @@ function draw() {
       <button class="tab ${tab === 'closed' ? 'on' : ''}" data-tab="closed">العوالم المسكّرة <i>${closed.length}</i></button>
       <button class="tab ${tab === 'players' ? 'on' : ''}" data-tab="players">تبليغات اللاعبين <i>${data.players.length}</i></button>
       <button class="tab ${tab === 'feedback' ? 'on' : ''}" data-tab="feedback">مشاكل اللعبة <i>${data.feedback.length}</i></button>
+      <button class="tab ${tab === 'chat' ? 'on' : ''}" data-tab="chat">💬 تبليغات الدردشة <i class="${c.chatReports ? 'hot' : ''}">${n(c.chatReports || 0)}</i></button>
       <button class="tab ${tab === 'find' ? 'on' : ''}" data-tab="find">🔍 دوّر على لاعب</button>
       <button class="tab ${tab === 'news' ? 'on' : ''}" data-tab="news">📣 إعلان للكل</button>
     </div>
     ${tab === 'reports' ? `<div class="filters"><button class="fl ${filter === 'wait' ? 'on' : ''}" data-f="wait">بلا رد</button><button class="fl ${filter === 'all' ? 'on' : ''}" data-f="all">الكل</button></div>` : ''}
     ${tab === 'reports' || tab === 'closed' ? (shown.map(card).join('') || `<div class="empty">${tab === 'closed' ? 'ما في عوالم مسكّرة.' : filter === 'wait' ? 'كل التبليغات انردّ عليها. 👍' : 'ما حدا بلّغ عن عالم لسّا.'}</div>`) : ''}
     ${tab === 'players' ? `<div class="filters" style="font-size:12.5px;color:var(--dim)">اللاعبين اللي انبلّغ عنهن وقت اللعب. إذا كتار بلّغوا عن حدا، فيك توقّف حسابو عن اللعب أونلاين ونشر العوالم.</div>` + (data.players.map(player).join('') || '<div class="empty">ما حدا بلّغ عن لاعب.</div>') : ''}
+    ${tab === 'chat' ? chatView() : ''}
     ${tab === 'find' ? findView() : ''}
     ${tab === 'news' ? newsView() : ''}
     ${tab === 'feedback' ? (data.feedback.length ? `<table><thead><tr><th>المشكلة</th><th>وين</th><th>الجهاز</th><th>إمتى</th></tr></thead><tbody>${data.feedback.map(f => `<tr><td><b>${esc(KIND[f.info.kind] || f.info.kind)}</b></td><td>${esc(f.info.map)} · ${esc(f.info.mode)}</td><td>${f.info.touch ? 'تلفون' : 'كمبيوتر'} · ${esc(f.info.screen)} · ${f.info.fps} صورة/ثانية</td><td>${when(f.at)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">ما حدا بعت مشكلة.</div>') : ''}
@@ -211,6 +213,16 @@ function player(p) {
       <div class="sub">بلّغ عنو ${p.people} ${p.people === 1 ? 'لاعب' : 'لاعبين'} · بـ${(p.rooms || []).length} ${(p.rooms || []).length === 1 ? 'غرفة' : 'غرف'} · آخر تبليغ ${ago(p.at)}${p.ban_note && stopped(p.banned_until) ? '<br>رسالتك: ' + esc(p.ban_note) : ''}</div></div>
     ${!p.acct ? '<span class="sub">ضيف بلا حساب</span>' : stopped(p.banned_until) ? `<button class="btn ok" data-unban="${p.acct}">رجّع حسابو</button>` : `<button class="btn warn" data-ban="${p.acct}" data-name="${esc(p.name)}">أوقف حسابو</button>`}
   </div>`;
+}
+// messages players reported in the friends' chat: the message is already hidden; decide what happens to the sender
+let chatList = null;
+function chatView() {
+  if (!chatList) { call('chat').then(r => r.json()).then(j => { chatList = j.reports || []; draw(); }).catch(() => toast('ما قدرنا نجيب التبليغات')); return '<div class="empty">...</div>'; }
+  return `<div class="filters" style="font-size:12.5px;color:var(--dim)">رسائل بلّغ عنها اللاعبين. الرسالة صارت مخفية. المسبّات العادية بتنوقف لحالها قبل ما تنبعت؛ هون بيوصل يلّي ما انمسك.</div>`
+    + (chatList.map(r => `<div class="pl"><div class="who" style="flex:1"><div style="background:#0B0E14;border-radius:8px;padding:8px 10px;margin-bottom:6px;font-weight:700;direction:auto">${esc(r.text)}</div>
+      <div class="sub">من <a target="_blank" href="../player/?c=${esc(r.tcode)}" style="color:var(--txt)"><b>${esc(r.tname)}</b> · ${esc(r.tcode)}</a> · بلّغ عنها ${esc(r.bname)} · ${ago(r.at)}</div></div>
+      <div style="display:flex;flex-direction:column;gap:4px"><button class="btn" data-cdone="${r.id}">ما في مشكلة</button><button class="btn warn" data-cmute="${r.id}" data-code="${esc(r.tcode)}" data-h="24">وقّف دردشتو يوم</button><button class="btn warn" data-cmute="${r.id}" data-code="${esc(r.tcode)}" data-h="168">وقّف أسبوع</button></div></div>`).join('')
+      || '<div class="empty">ما في تبليغات عالدردشة. 👍</div>');
 }
 function findView() {
   return `<form id="ff" class="filters" style="gap:8px"><input id="fq" value="${esc(findQ)}" placeholder="اكتب كود اللاعب أو اسمو" style="flex:1;height:40px;border-radius:8px;border:1px solid #FFFFFF2A;background:#0B0E14;color:var(--txt);font:inherit;font-size:14px;padding:0 12px"><button class="btn pri" style="height:40px">دوّر</button></form>
@@ -309,7 +321,11 @@ $('app').onclick = async e => {
   if (t.id === 'pw') return passDialog();
   if (t.id === 'out') { await call('logout', 'POST').catch(() => {}); session = ''; sessionStorage.removeItem(SK); return start(); }
   if (t.hasAttribute('data-ropen')) { t.hidden = true; const b = t.nextElementSibling; b.hidden = false; return b.querySelector('textarea').focus(); }
-  if (t.dataset.tab) { tab = t.dataset.tab; return draw(); }
+  if (t.dataset.tab) { tab = t.dataset.tab; if (tab === 'chat') chatList = null; return draw(); }
+  if (t.dataset.cdone || t.dataset.cmute) {
+    const id = t.dataset.cdone || t.dataset.cmute, r = await call('chat/' + id, 'POST', t.dataset.cmute ? { mute: +t.dataset.h, code: t.dataset.code } : {});
+    toast(r.ok ? (t.dataset.cmute ? 'توقّفت دردشتو' : 'تمام') : 'ما زبط'); chatList = null; return refresh();
+  }
   if (t.dataset.f) { filter = t.dataset.f; return draw(); }
   if (t.dataset.close) return closeDialog(+t.dataset.close);
   if (t.dataset.ban) return banDialog(+t.dataset.ban, t.dataset.name);

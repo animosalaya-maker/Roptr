@@ -73,10 +73,23 @@ export function season(t = Date.now()) {
   const n = Math.max(0, Math.floor((t - PASS_START) / (PASS_DAYS * 864e5))), start = PASS_START + n * PASS_DAYS * 864e5;
   return { n: n + 1, start, end: start + PASS_DAYS * 864e5, sku: 'pass_s' + (n + 1) };
 }
-const SPECIAL = { 1: { gun: 'storm' }, 5: { suit: 'p_scout' }, 8: { helmet: 'p_frost' }, 12: { gun: 'mintp' }, 16: { suit: 'p_storm' }, 20: { gun: 'magma' }, 24: { suit: 'p_magma' }, 27: { helmet: 'p_star' }, 30: { gun: 'crown', suit: 'p_crown' } };
+// profile pictures: the first ones are for everyone, the pass ones are rare (gold frame)
+export const AVATARS = [
+  { id: 'cube', name: 'مكعّب', shape: 'cube', bg: '#FF7A33', bg2: '#C9461A' }, { id: 'bolt', name: 'برق', shape: 'bolt', bg: '#3BA7FF', bg2: '#1E6FC0' },
+  { id: 'leaf', name: 'ورقة', shape: 'leaf', bg: '#4FA35A', bg2: '#2E7038' }, { id: 'shield', name: 'درع', shape: 'shield', bg: '#5E6878', bg2: '#3A414D' },
+  { id: 'star', name: 'نجمة', shape: 'star', bg: '#7B5BD0', bg2: '#4F3596' }, { id: 'target', name: 'هدف', shape: 'target', bg: '#D0453B', bg2: '#8E2A23' },
+  { id: 'wrench', name: 'مفتاح', shape: 'wrench', bg: '#2FA39A', bg2: '#1C6B65' }, { id: 'paw', name: 'كفّ', shape: 'paw', bg: '#B8864E', bg2: '#7E5A30' },
+  { id: 'p_flame', name: 'لهب', shape: 'flame', bg: '#E0662A', bg2: '#8E2E14', pass: 1 }, { id: 'p_rocket', name: 'صاروخ', shape: 'rocket', bg: '#2E3D63', bg2: '#141B30', pass: 1 },
+  { id: 'p_snow', name: 'صقيع', shape: 'snow', bg: '#7FB6D6', bg2: '#3E7799', pass: 1 }, { id: 'p_dragon', name: 'تنّين', shape: 'dragon', bg: '#3F8A4E', bg2: '#1D4A27', pass: 1 },
+  { id: 'p_planet', name: 'كوكب', shape: 'planet', bg: '#5B4BB0', bg2: '#2C2266', pass: 1 }, { id: 'p_gem', name: 'جوهرة', shape: 'gem', bg: '#2BB8A3', bg2: '#16695D', pass: 1 },
+  { id: 'p_crown', name: 'تاج', shape: 'crown', bg: '#6B4BB0', bg2: '#E2B640', pass: 1 },
+];
+const SPECIAL = { 1: { gun: 'storm' }, 3: { avatar: 'p_flame' }, 5: { avatar: 'p_rocket' }, 8: { helmet: 'p_frost' }, 10: { card: 1 }, 12: { gun: 'mintp' }, 14: { avatar: 'p_snow' },
+  16: { suit: 'p_storm' }, 18: { avatar: 'p_dragon' }, 20: { gun: 'magma' }, 22: { card: 1 }, 24: { suit: 'p_magma' }, 27: { helmet: 'p_star' }, 30: { gun: 'crown', suit: 'p_crown', avatar: 'p_crown' } };
+const FREE = { 10: { avatar: 'p_planet' }, 15: { suit: 'p_scout', gems: 50 }, 20: { card: 1 }, 30: { avatar: 'p_gem', gems: 100 } };
 export const PASS_TIERS = Array.from({ length: 30 }, (_, i) => {
   const t = i + 1;
-  return { t, free: t === 15 ? { suit: 'p_scout', gems: 50 } : t % 2 === 0 ? { gems: 20 + t * 2 } : null, prem: SPECIAL[t] ? { ...SPECIAL[t], gems: 40 } : { gems: 30 + t * 3 } };
+  return { t, free: FREE[t] || (t % 2 === 0 ? { gems: 20 + t * 2 } : null), prem: SPECIAL[t] ? { ...SPECIAL[t], gems: 40 } : { gems: 30 + t * 3 } };
 });
 // how many pass points one more of each thing is worth (the server counts them from the saved progress)
 export const PASS_POINTS = { rounds: 25, wins: 15, hideRounds: 15, hideWins: 10, defendWins: 30, cityJobs: 4, obbyBest: 3 };
