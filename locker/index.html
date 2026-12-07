@@ -81,7 +81,8 @@ import * as THREE from '../lib/three.module.min.js';
 import { soldier, tool } from '../engine/parts.js';
 import { load, save, fmt, sync, token, useToken, api, BADGES } from '../core/profile.js';
 import { LANGS, lang, setLang } from '../core/i18n.js';
-import { SUITS, HELMETS, SKINS, GUNS, gunPack } from '../core/catalog.js';
+import { SUITS, HELMETS, SKINS, GUNS, gunPack, PASS_SUITS, PASS_HELMETS } from '../core/catalog.js';
+import { buy, afterReturn, restore } from '../core/pay.js';
 import { WEAPONS, ORDER, INFO, UPG_MAX, UPG_COST, UPG_TEXT } from '../games/war/weapons.js';
 
 const $ = id => document.getElementById(id);
@@ -156,9 +157,9 @@ function render() {
       <h3>لون البشرة</h3>
       <div class="skins">${SKINS.map(c => `<i data-skin="${c}" class="${me.outfit.skin === c ? 'on' : ''}" style="background:${c}"></i>`).join('')}</div>
       <h3>بدلاتك <small>بتشتري غيرها من المتجر</small></h3>
-      <div class="grid">${SUITS.filter(x => me.wardrobe.includes(x.id)).map(x => `<div class="it${me.outfit.suitId === x.id ? ' on' : ''}" data-suit="${x.id}">${sw(x.suit, x.vest)}<b>${x.name}</b></div>`).join('')}</div>
+      <div class="grid">${[...SUITS.filter(x => me.wardrobe.includes(x.id)), ...PASS_SUITS.filter(x => (me.owns || []).includes('suit_' + x.id))].map(x => `<div class="it${me.outfit.suitId === x.id ? ' on' : ''}" data-suit="${x.id}">${sw(x.suit, x.vest)}<b>${x.name}</b></div>`).join('')}</div>
       <h3>خوذاتك</h3>
-      <div class="grid">${HELMETS.filter(x => me.wardrobe.includes('h_' + x.id) || x.price === 0).map(x => `<div class="it${me.outfit.helmetId === x.id ? ' on' : ''}" data-helmet="${x.id}">${sw(x.color, x.color)}<b>${x.name}</b></div>`).join('')}</div>
+      <div class="grid">${[...HELMETS.filter(x => me.wardrobe.includes('h_' + x.id) || x.price === 0), ...PASS_HELMETS.filter(x => (me.owns || []).includes('helmet_' + x.id))].map(x => `<div class="it${me.outfit.helmetId === x.id ? ' on' : ''}" data-helmet="${x.id}">${sw(x.color, x.color)}<b>${x.name}</b></div>`).join('')}</div>
       <h3 style="margin-top:18px">خصوصيتك <small><a href="../privacy/" style="color:var(--a)">شو منحفظ عنك</a></small></h3>
       <div class="name"><button class="bt g" id="delAcc" style="flex:1">امسح حسابي وكل شي فيه</button></div>`;
     for (const b of P.querySelectorAll('[data-lang]')) b.onclick = () => { if (b.dataset.lang !== lang) setLang(b.dataset.lang); };
@@ -223,8 +224,8 @@ $('pane').onclick = e => {
     me.gems -= c; up[k] = l + 1; save(me); top(); toast('تطوّر ' + WEAPONS[k].name); render(); return;
   }
   if (t.dataset.skin) { me.outfit.skin = t.dataset.skin; save(me); }
-  if (t.dataset.suit) { const x = SUITS.find(s => s.id === t.dataset.suit); Object.assign(me.outfit, { suit: x.suit, vest: x.vest, suitId: x.id }); save(me); }
-  if (t.dataset.helmet) { const x = HELMETS.find(h => h.id === t.dataset.helmet); Object.assign(me.outfit, { helmet: x.color, helmetId: x.id }); save(me); }
+  if (t.dataset.suit) { const x = [...SUITS, ...PASS_SUITS].find(s => s.id === t.dataset.suit); Object.assign(me.outfit, { suit: x.suit, vest: x.vest, suitId: x.id }); save(me); }
+  if (t.dataset.helmet) { const x = [...HELMETS, ...PASS_HELMETS].find(h => h.id === t.dataset.helmet); Object.assign(me.outfit, { helmet: x.color, helmetId: x.id }); save(me); }
   if (t.dataset.w) { showTool = t.dataset.w; }
   if (t.dataset.buy) {
     const id = t.dataset.buy, { kind, x } = find(id);
@@ -247,9 +248,26 @@ $('confirm').onclick = () => {
   save(me); pending = null; preview = null; $('buy').hidden = true; top(); dress(); render(); toast('صارت إلك ولبستها');
 };
 // real-money items: paid through the phone's store or the website's payment page
-async function buyMoney(sku) { toast('الشراء بالمصاري بيفتح قريباً'); }
+let buying = false;
+async function buyMoney(sku) {
+  if (buying) return; buying = true; $('confirm').disabled = true;
+  const r = await buy(sku, '/locker/?tab=shop'); buying = false; $('confirm').disabled = false;
+  if (r === 'soon') return toast('الشراء بالمصاري بيفتح قريباً');
+  if (r === 'fail') return toast('ما زبط الدفع · ما انخصم شي، جرّب كمان مرة');
+  if (r === 'ok') bought(sku);
+}
+// the item arrived: wear it straight away
+async function bought(sku) {
+  await sync(me, true); const id = sku.replace(/^gun_/, '');
+  if (gunPack(id)) { me.outfit.gun = id; save(me); }
+  pending = null; preview = null; $('buy').hidden = true; top(); dress(); render(); toast('صارت إلك ولبستها · شكراً!');
+}
 top(); dress(); render(); frame();
-if (!location.search.includes('demo')) sync(me).then(() => { top(); dress(); render(); });
+if (!location.search.includes('demo')) sync(me).then(async () => {
+  top(); dress(); render();
+  const paid = await afterReturn(); if (paid) bought(paid); else if (paid === false) toast('لسّا ما وصل الدفع · إذا انخصم، رح يوصل لحالو خلال دقايق');
+  if (await restore()) { await sync(me, true); top(); dress(); render(); }
+});
 document.fonts.ready.then(() => setTimeout(() => document.body.dataset.ready = 1, 200));
 </script>
 </body>

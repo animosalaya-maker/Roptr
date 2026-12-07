@@ -12,11 +12,12 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import * as acc from './accounts.js';
 import * as worlds from './worlds.js';
+import * as pay from './pay.js';
 import { validName, THEMES } from '../core/worldcode.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = +process.env.PORT || 8080;
-const PUBLIC = ['privacy', 'player', 'friends', 'index.html', 'manifest.webmanifest', 'sw.js', 'core', 'engine', 'games', 'worlds', 'build', 'admin', 'locker', 'lib', 'icons', 'assets'];
+const PUBLIC = ['privacy', 'player', 'pass', 'friends', 'index.html', 'manifest.webmanifest', 'sw.js', 'core', 'engine', 'games', 'worlds', 'build', 'admin', 'locker', 'lib', 'icons', 'assets'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8' };
 // the hand-built map ids are read from the game's own map file, so a new map never gets forgotten here
 const MAPS = (/export const MAPS = \{([^}]*)\}/.exec(fs.readFileSync(path.join(ROOT, 'games/war/maps.js'), 'utf8'))?.[1] || 'dock').split(',').map(x => x.trim()).filter(Boolean);
@@ -150,6 +151,14 @@ async function api(req, res, url) {
     const out = { ...p, online: !!on, room: r && !r.priv ? r.code : null, game: r?.game || null, worlds: p.banned ? [] : await worlds.byOwner(p.id), me: !!me && me.id === p.id, friend: me ? await acc.isFriend(me.id, p.id) : false };
     delete out.id; return json(res, 200, out);
   }
+  if (url.pathname === '/api/pay/config') return json(res, 200, pay.config());
+  if (url.pathname === '/api/pay/stripe/hook' && req.method === 'POST') {
+    const raw = await new Promise(ok => { let b = ''; req.on('data', c => { if (b.length < 200000) b += c; }); req.on('end', () => ok(b)); });
+    const ev = pay.stripeEvent(raw, req.headers['stripe-signature']); if (!ev) return json(res, 400, { error: 'sig' });
+    const o = ev.data?.object;
+    if (ev.type === 'checkout.session.completed' && o?.payment_status === 'paid' && o.metadata?.sku) await acc.grant(+o.client_reference_id, o.metadata.sku, 'stripe', 'stripe:' + o.id, (o.amount_total || 0) / 100);
+    return json(res, 200, { ok: 1 });
+  }
   if (url.pathname === '/api/news' && req.method === 'GET') return json(res, 200, { news: await acc.news() });
   if (url.pathname === '/api/contest') {
     const wk = worlds.weekOf(), top = await worlds.contest(wk);
@@ -180,7 +189,8 @@ async function api(req, res, url) {
     }
     if (url.pathname === '/api/admin/overview' && req.method === 'GET') {
       let playing = 0; for (const r of rooms.values()) playing += r.players.size;
-      return json(res, 200, { worlds: await worlds.reported(), ...(await acc.adminLists()), counts: { ...(await acc.counts()), ...(await worlds.counts()), playing, rooms: rooms.size } });
+      const pc = await acc.purchaseCount();
+      return json(res, 200, { worlds: await worlds.reported(), ...(await acc.adminLists()), counts: { ...(await acc.counts()), ...(await worlds.counts()), playing, rooms: rooms.size, buys: pc.n, usd: pc.usd, pay: pay.config() } });
     }
     const am = /^\/api\/admin\/worlds\/(\d{1,7})$/.exec(url.pathname);
     if (am && req.method === 'POST') {
@@ -243,6 +253,30 @@ async function api(req, res, url) {
     if (req.method === 'POST' && wm[2] === 'like') { await worlds.like(id, me.id); return json(res, 200, {}); }
     if (req.method === 'POST' && wm[2] === 'report') { const b = await readBody(req); await worlds.report(id, me.id, b.reason, b.note); console.log('world report', id, b.reason); return json(res, 200, {}); }
     if (req.method === 'POST' && wm[2] === 'save') return json(res, 200, { saved: await worlds.toggleSave(id, me.id) });
+  }
+  // ---- «باس روبتر» and real-money buying
+  if (url.pathname === '/api/pass' && req.method === 'GET') return json(res, 200, acc.passState(me.profile));
+  if (url.pathname === '/api/pass/claim' && req.method === 'POST') {
+    const b = await readBody(req), r = await acc.claimPass(me.id, Math.floor(+b.tier), b.track === 'p' ? 'p' : 'f');
+    return json(res, r.error ? 400 : 200, r);
+  }
+  if (url.pathname === '/api/pay/stripe' && req.method === 'POST') {
+    if (!pay.config().stripe) return json(res, 503, { error: 'soon' });
+    const b = await readBody(req), origin = (req.headers['x-forwarded-proto'] || 'https') + '://' + req.headers.host;
+    try { return json(res, 200, { url: await pay.stripeCheckout(me.id, String(b.sku || ''), origin, String(b.back || '/locker/')) }); }
+    catch (e) { console.error('pay', e.message); return json(res, 400, { error: 'pay' }); }
+  }
+  if (url.pathname === '/api/pay/stripe/check' && req.method === 'GET') {
+    if (!pay.config().stripe) return json(res, 503, { error: 'soon' });
+    const s = await pay.stripeSession(url.searchParams.get('id') || '').catch(() => null);
+    if (!s || s.acct !== me.id) return json(res, 200, { paid: false });
+    await acc.grant(me.id, s.sku, 'stripe', s.ref, s.usd); return json(res, 200, { paid: true, sku: s.sku });
+  }
+  if (url.pathname === '/api/pay/play' && req.method === 'POST') {
+    if (!pay.config().play) return json(res, 503, { error: 'soon' });
+    const b = await readBody(req), v = await pay.playVerify(String(b.sku || ''), String(b.token || '')).catch(e => { console.error('play', e.message); return null; });
+    if (!v) return json(res, 400, { error: 'pay' });
+    await acc.grant(me.id, b.sku, 'play', v.ref, v.usd); return json(res, 200, { paid: true, sku: b.sku });
   }
   if (url.pathname === '/api/me' && req.method === 'GET') {
     // the phone is about to see every gift so far: later saves cannot claim them as missed again

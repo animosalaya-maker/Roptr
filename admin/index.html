@@ -183,6 +183,7 @@ function draw() {
       <div class="st"><small>لاعبين جدد اليوم</small><b>${n(c.newToday)}</b></div>
       <div class="st"><small>كل اللاعبين</small><b>${n(c.players)}</b></div>
       <div class="st"><small>عوالم مبنية</small><b>${n(c.worlds)}</b></div>
+      <div class="st"><small>مشتريات آخر شهر</small><b>${n(c.buys || 0)} · $${(c.usd || 0).toFixed(2)}</b></div>
       <div class="st ${c.openReports ? 'warn' : ''}"><small>تبليغات بلا رد</small><b>${n(c.openReports)}</b></div>
       <div class="st"><small>عوالم مسكّرة</small><b>${n(c.closed)}</b></div>
     </div>

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Roptr · باس روبتر</title>
+<meta name="theme-color" content="#10162B">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="stylesheet" href="../core/ui.css">
+<style>
+body{background:radial-gradient(ellipse at 70% 0,#2A2350 0,#0D1220 70%)}
+h1{margin:0;font-size:20px;font-weight:900}
+.wrap{position:fixed;top:60px;right:12px;left:12px;bottom:12px;display:flex;flex-direction:column;gap:10px;min-height:0}
+.head{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;padding:10px 14px;border-radius:12px}
+.step{width:62px;height:62px;border-radius:12px;background:linear-gradient(160deg,#FFC93C,#D98E1F);color:#10162B;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;line-height:1}
+.step b{font-size:26px}.step small{font-size:10px}
+.bar{height:12px;border-radius:6px;background:#FFFFFF14;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:linear-gradient(90deg,#FFC93C,#FF7A33);border-radius:6px}
+.meta{font-size:12px;font-weight:700;color:var(--dim);display:flex;gap:10px;flex-wrap:wrap}.meta b{color:var(--txt)}
+.bt{height:40px;border-radius:9px;font-weight:900;font-size:14px;padding:0 16px;background:var(--a);color:#10162B;border:0;cursor:pointer;white-space:nowrap}
+.bt.gold{background:linear-gradient(160deg,#FFD866,#E09A22);color:#10162B;box-shadow:0 3px 0 #9A6512}.bt:disabled{opacity:.5}
+.prem{font-size:12px;font-weight:900;color:#FFC93C;text-align:center}
+.track{flex:1;min-height:0;overflow-x:auto;overflow-y:hidden;border-radius:12px;padding:10px;display:grid;grid-template-rows:auto 1fr auto 1fr;grid-auto-flow:column;grid-auto-columns:104px;gap:6px 6px;scroll-behavior:smooth}
+.lab{grid-row:1/-1;width:62px;display:grid;grid-template-rows:subgrid;font-size:11px;font-weight:900;color:var(--dim);text-align:center}
+.lab span{display:flex;align-items:center;justify-content:center;writing-mode:vertical-rl}
+.col{display:grid;grid-template-rows:subgrid;grid-row:1/-1}
+.num{text-align:center;font-weight:900;font-size:13px;color:var(--dim)}.col.got .num{color:#FFC93C}
+.cell{border-radius:10px;background:#FFFFFF0C;border:1px solid #FFFFFF12;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px 4px;position:relative;min-height:88px}
+.cell.p{background:linear-gradient(170deg,#3A2E14AA,#1E1A2EAA);border-color:#FFC93C40}
+.cell.none{background:transparent;border-style:dashed;border-color:#FFFFFF10}
+.cell .sw{width:46px;height:28px;border-radius:6px;display:flex;overflow:hidden;box-shadow:inset 0 -3px 0 #0003}.cell .sw i{flex:1}
+.cell .g{font-size:18px;font-weight:900;color:var(--gem);line-height:1}
+.cell small{font-size:10.5px;font-weight:900;text-align:center;line-height:1.2}
+.cell button{height:24px;border-radius:6px;border:0;font:inherit;font-size:11px;font-weight:900;padding:0 10px;background:var(--a);color:#10162B;cursor:pointer}
+.cell .ok{font-size:11px;font-weight:900;color:#4BD37B}.cell .lk{position:absolute;top:4px;left:5px;font-size:11px;opacity:.7}
+.cell.dim{opacity:.55}
+.how{font-size:11.5px;font-weight:700;color:var(--dim);display:flex;gap:6px 14px;flex-wrap:wrap;padding:0 4px}.how b{color:var(--txt)}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);font-size:13px;font-weight:900;padding:6px 14px;background:#0B0E14E0;border:1px solid var(--edge);border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+.big{text-align:center;color:var(--dim);font-weight:900;padding:60px 10px;line-height:1.9}
+@media (max-height:430px){.wrap{top:54px}.cell{min-height:70px}.head{padding:6px 10px}.step{width:50px;height:50px}.step b{font-size:20px}}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <a class="back p" href="../" id="back"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M5 2l6 6-6 6" stroke="#EDEAE3" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+  <h1>باس روبتر</h1>
+  <div class="grow"></div>
+</div>
+<div class="wrap" id="wrap"><div class="big">عم نجيب الباس...</div></div>
+<div class="toast" id="toast"></div>
+<script type="module">
+import { load, sync, api, fmt } from '../core/profile.js';
+import { PASS_TIERS, PASS_STEP, PASS_USD, PASS_POINTS, GUNS, PASS_SUITS, PASS_HELMETS, season } from '../core/catalog.js';
+import { buy, afterReturn, restore } from '../core/pay.js';
+const $ = id => document.getElementById(id);
+let tt; const toast = t => { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 2400); };
+if (document.referrer && new URL(document.referrer).origin === location.origin) $('back').onclick = e => { e.preventDefault(); history.length > 1 ? history.back() : (location.href = '../'); };
+const me = load(); let st = null, busy = false;
+
+// what a gift looks like: a colour swatch for an item, the number for gems
+function gift(g) {
+  if (!g) return '';
+  const it = g.gun ? GUNS.find(x => x.id === g.gun) : g.suit ? PASS_SUITS.find(x => x.id === g.suit) : g.helmet ? PASS_HELMETS.find(x => x.id === g.helmet) : null;
+  const c = it ? (g.gun ? [it.main, it.dark] : g.suit ? [it.suit, it.vest] : [it.color, it.color]) : null;
+  const kind = g.gun ? 'لون سلاح' : g.suit ? 'بدلة' : g.helmet ? 'خوذة' : '';
+  return c ? `<div class="sw"><i style="background:${c[0]}"></i><i style="background:${c[1]}"></i></div><small>${kind} · ${it.name}</small>${g.gems ? `<small style="color:var(--gem)"><bdi dir="ltr">+${g.gems}</bdi> جوهرة</small>` : ''}`
+    : `<div class="g" dir="ltr">+${g.gems}</div><small>جوهرة</small>`;
+}
+function cell(t, track) {
+  const tier = PASS_TIERS[t - 1], g = track === 'p' ? tier.prem : tier.free;
+  if (!g) return `<div class="cell none"></div>`;
+  const taken = st[track].includes(t), reach = st.step >= t, open = track === 'f' || st.premium;
+  const act = taken ? '<span class="ok">✓ أخدتها</span>' : reach && open ? `<button data-t="${t}" data-k="${track}">خدها</button>` : '';
+  return `<div class="cell ${track}${!reach || (track === 'p' && !open) ? ' dim' : ''}">${track === 'p' && !open ? '<span class="lk">🔒</span>' : ''}${gift(g)}${act}</div>`;
+}
+function draw() {
+  const left = Math.max(0, Math.ceil((st.end - Date.now()) / 864e5)), into = st.pts - st.step * PASS_STEP, full = st.step >= 30;
+  $('wrap').innerHTML = `<div class="head p">
+      <div class="step"><b>${st.step}</b><small>من 30</small></div>
+      <div><div class="meta"><b>الموسم ${st.season}</b><span>باقي ${left} يوم</span><span>${full ? 'خلّصت كل الدرجات!' : `${into} / ${PASS_STEP} نقطة للدرجة الجاية`}</span></div>
+        <div class="bar"><i style="width:${full ? 100 : into / PASS_STEP * 100}%"></i></div></div>
+      <div>${st.premium ? '<div class="prem">★ الباس الذهبي مفتوح</div>' : `<button class="bt gold" id="gold">افتح الباس الذهبي · <span data-noi18n>$${PASS_USD}</span></button>`}</div>
+    </div>
+    <div class="track p" id="track"><div class="lab"><span></span><span>مجاني</span><span></span><span style="color:#FFC93C">ذهبي</span></div>
+      ${PASS_TIERS.map(x => `<div class="col${st.step >= x.t ? ' got' : ''}"><div class="num">${x.t}</div>${cell(x.t, 'f')}<div></div>${cell(x.t, 'p')}</div>`).join('')}</div>
+    <div class="how">بتجمع نقاط من اللعب:
+      <span>جولة بحرب المكعّبات <b>+${PASS_POINTS.rounds}</b></span><span>فوز <b>+${PASS_POINTS.wins}</b></span>
+      <span>جولة غمّيضة <b>+${PASS_POINTS.hideRounds}</b></span><span>فوز بالدفاع <b>+${PASS_POINTS.defendWins}</b></span>
+      <span>شغلة بالمدينة <b>+${PASS_POINTS.cityJobs}</b></span><span>مرحلة جديدة بسباق الحواجز <b>+${PASS_POINTS.obbyBest}</b></span></div>`;
+  const tr = $('track'), col = tr.children[Math.max(1, Math.min(30, st.step + 1))];
+  if (col) tr.scrollLeft = col.offsetLeft - tr.clientWidth + col.offsetWidth * 2;   // show the next step
+  if ($('gold')) $('gold').onclick = async () => {
+    if (busy) return; busy = true;
+    const r = await buy(st.sku, '/pass/'); busy = false;
+    if (r === 'soon') toast('الشراء بالمصاري بيفتح قريباً');
+    else if (r === 'fail') toast('ما زبط الدفع · ما انخصم شي، جرّب كمان مرة');
+    else if (r === 'ok') { toast('انفتح الباس الذهبي · شكراً!'); refresh(); }
+  };
+}
+$('wrap').onclick = async e => {
+  const b = e.target.closest('button[data-t]'); if (!b || busy) return; busy = true; b.disabled = true;
+  try { const r = await api('pass/claim', 'POST', { tier: +b.dataset.t, track: b.dataset.k }); st = r.pass; await sync(me, true); draw();
+    toast(r.gift.gems && !r.gift.gun && !r.gift.suit && !r.gift.helmet ? `+${r.gift.gems} جوهرة` : 'صارت إلك · لبسها من الخزانة'); }
+  catch (er) { toast('ما زبطت · جرّب كمان مرة'); b.disabled = false; }
+  busy = false;
+};
+async function refresh() { try { st = await api('pass'); draw(); } catch (e) { $('wrap').innerHTML = '<div class="big">ما قدرنا نجيب الباس · تأكّد من النت وارجع جرّب</div>'; } }
+await sync(me);
+const paid = await afterReturn(); if (paid) toast('انفتح الباس الذهبي · شكراً!'); else if (paid === false) toast('لسّا ما وصل الدفع · إذا انخصم، رح يوصل لحالو خلال دقايق');
+await restore();
+await refresh();
+document.fonts.ready.then(() => setTimeout(() => document.body.dataset.ready = 1, 200));
+</script>
+</body>
+</html>
