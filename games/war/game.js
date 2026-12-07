@@ -511,6 +511,7 @@ function eliminate(u, by, how, fromNet = false) {
   flash(c, tc(u.team), 0.9, 0.2); sfx.poof(near(c));
   const enemyTeam = u.team === 'A' ? 'B' : 'A';
   if (by && by !== u) { by.kills++; by.streak = (by.streak || 0) + 1; if (by.isPlayer && !TEST) streakFx(by.streak); }
+  if (by && by !== u && !TEST) { if (by.isPlayer && u.bot) botSkill = Math.min(0.92, botSkill + 0.025); else if (u.isPlayer && by.bot) botSkill = Math.max(0.22, botSkill - 0.035); }
   u.streak = 0;
   if (isHost && mode !== 'core') { if (by && by !== u) score[by.team]++; else score[enemyTeam]++; }
   feed(by, u, how);
@@ -533,12 +534,19 @@ function visible(a, b) {
   d.normalize(); const h = world.raycast(o, d, dist, true);
   return !h || h.t > dist - 0.3;
 }
+// how good the bots are: goes up while the player wins fights, down while they lose (0.22 easy .. 0.92 sharp)
+let botSkill = 0.5;
 function nearestEnemy(u) {
-  let best = null, bd = 1e9;
+  let best = null, bs = 1e9;
   for (const v of units) {
     if (!v.alive || v.team === u.team) continue;
-    const d = v.pos.distanceTo(u.pos);
-    if (d < bd && d < 85) { if (visible(u, v)) { best = v; bd = d; } }
+    const d = v.pos.distanceTo(u.pos); if (d > 85) continue;
+    // lower score wins: close, hurt, already being fought by a teammate, or the one who just hit us
+    let sc = d + v.hp * 0.12;
+    if (v === u.lastHit) sc -= 14;
+    if (v === u.ai.target) sc -= 6;
+    for (const m of units) if (m !== u && m.bot && m.alive && m.team === u.team && m.ai.target === v) { sc -= 5; break; }
+    if (sc < bs && visible(u, v)) { best = v; bs = sc; }
   }
   return best;
 }
@@ -547,8 +555,10 @@ function botThink(u, dt) {
   // look for enemies a few times a second (ray casts are not free)
   if (ai.t <= 0) {
     ai.t = 0.25 + Math.random() * 0.15;
-    const e = nearestEnemy(u);
-    if (e && e !== ai.target) { ai.react = 0.3 + Math.random() * 0.35; ai.aimErr.set((Math.random() - 0.5) * 0.12, (Math.random() - 0.5) * 0.08); }
+    const e = nearestEnemy(u), k = 1.6 - botSkill * 1.2;
+    if (e && e !== ai.target) { ai.react = (0.25 + Math.random() * 0.3) * k; ai.aimErr.set((Math.random() - 0.5) * 0.13 * k, (Math.random() - 0.5) * 0.09 * k); }
+    if (e) ai.seen = { pos: e.pos.clone(), t: 6, u: e };
+    else if (ai.target && ai.target.alive && !ai.seen) ai.seen = { pos: ai.target.pos.clone(), t: 6, u: ai.target };
     ai.target = e;
     if (mode === 'core' && cores) { const c = cores[u.team === 'A' ? 'B' : 'A']; ai.coreAim = c.left > CORE_N - CORE_NEED && Math.hypot(c.x - u.pos.x, c.z - u.pos.z) < 30; } else ai.coreAim = false;
     // goal: the zone unless we already own it, then push toward the enemy side
@@ -568,6 +578,7 @@ function botThink(u, dt) {
     ai.stuck = moved < 0.25 ? ai.stuck + 1 : 0; ai.lastPos.copy(u.pos);
     if (ai.stuck > 8) { ai.side = (Math.random() < 0.5 ? -1 : 1) * 1.3; ai.sideT = 1.4; ai.stuck = 0; }
   }
+  if (ai.seen && ((ai.seen.t -= dt) <= 0 || !ai.seen.u.alive)) ai.seen = null;
   let tgt = ai.target && ai.target.alive ? ai.target : null;
   // right at the enemy core with nobody close: the core comes first
   if (tgt && ai.coreAim && tgt.pos.distanceTo(u.pos) > 18) { const c = cores[u.team === 'A' ? 'B' : 'A']; if (Math.hypot(c.x - u.pos.x, c.z - u.pos.z) < 14) tgt = null; }
@@ -594,14 +605,19 @@ function botThink(u, dt) {
     const yaw = Math.atan2(d.x, d.z), pitch = Math.atan2(d.y, Math.hypot(d.x, d.z)) + (weapon(u) === 'charge' ? 0.25 : 0);
     ai.aimErr.multiplyScalar(1 - dt * 0.8);
     u.yaw = lerpAngle(u.yaw, yaw + ai.aimErr.x, Math.min(1, dt * 7)); u.pitch += (pitch + ai.aimErr.y - u.pitch) * Math.min(1, dt * 7);
-    if (ai.react <= 0 && Math.abs(angDiff(u.yaw, yaw)) < 0.12) wantFire = true;
+    if (ai.react <= 0 && Math.abs(angDiff(u.yaw, yaw)) < 0.16 - botSkill * 0.08) wantFire = true;
     // move: strafe and keep a good distance
     if (ai.strafeT <= 0) { ai.strafe = Math.random() < 0.5 ? -1 : 1; ai.strafeT = 0.8 + Math.random() * 1.4; u.crouch = Math.random() < 0.2; }
     const fwd = new THREE.Vector3(Math.sin(u.yaw), 0, Math.cos(u.yaw)), right = new THREE.Vector3(fwd.z, 0, -fwd.x);
     const ideal = weapon(u) === 'longshot' ? 40 : 16;
     wish.addScaledVector(right, ai.strafe).addScaledVector(fwd, dist > ideal ? 0.8 : dist < ideal * 0.5 ? -0.6 : 0);
     // badly hurt and losing the duel: back off and let health come back
-    if (u.hp < 30 && tgt.hp > u.hp && !(mode === 'core' && ai.role === 'att')) { wish.addScaledVector(fwd, -0.9); u.crouch = false; }
+    if (u.hp < 30 && tgt.hp > u.hp && !(mode === 'core' && ai.role === 'att')) {
+      let mate = null, md = 40; for (const m of units) if (m !== u && m.alive && m.team === u.team) { const q = m.pos.distanceTo(u.pos); if (q < md && q > 4) { mate = m; md = q; } }
+      if (mate) wish.multiplyScalar(0.3).add(new THREE.Vector3(mate.pos.x - u.pos.x, 0, mate.pos.z - u.pos.z).normalize());
+      else wish.addScaledVector(fwd, -0.9);
+      u.crouch = false;
+    }
     // demolition attackers keep pushing to the core while they shoot
     if (mode === 'core' && ai.role === 'att' && ai.goal && dist > 7) { const g = new THREE.Vector3(ai.goal.x - u.pos.x, 0, ai.goal.z - u.pos.z); if (g.lengthSq() > 9) wish.multiplyScalar(0.4).addScaledVector(g.normalize(), 0.9); }
     // under fire and hurt: throw up a quick wall
@@ -615,8 +631,10 @@ function botThink(u, dt) {
     if (Math.abs(angDiff(u.yaw, yaw)) < 0.1) wantFire = true;
     if (d.length() > 9) wish.set(Math.sin(u.yaw), 0, Math.cos(u.yaw)).multiplyScalar(0.6);
   } else {
-    if (ai.goal) {
-      const d = new THREE.Vector3(ai.goal.x - u.pos.x, 0, ai.goal.z - u.pos.z); d.normalize();
+    // lost sight of someone: go check where they were last (not if hurt, and attackers keep to the core)
+    const chase = ai.seen && u.hp > 45 && !(mode === 'core' && ai.role === 'att') && Math.hypot(ai.seen.pos.x - u.pos.x, ai.seen.pos.z - u.pos.z) > 2.5 ? ai.seen.pos : null;
+    if (chase || ai.goal) {
+      const g = chase || ai.goal, d = new THREE.Vector3(g.x - u.pos.x, 0, g.z - u.pos.z); d.normalize();
       const yaw = Math.atan2(d.x, d.z); u.yaw = lerpAngle(u.yaw, yaw, Math.min(1, dt * 4)); u.pitch *= 1 - dt * 3;
       wish.copy(d); u.crouch = false;
     }
