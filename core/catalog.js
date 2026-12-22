@@ -1,5 +1,5 @@
 // Everything you can wear. Suits and helmets are paid with gems earned by playing;
-// tool colour packs and the premium track of «باس روبتر» are paid with real money only.
+// tool colour packs and the premium track of «باس بلورا» are paid with real money only.
 // Looks only: nothing here makes you stronger.
 export const SUITS = [
   { id: 'field', name: 'ميدان', suit: '#55604A', vest: '#34402F', price: 0 },
@@ -40,7 +40,7 @@ export const HELMETS = [
   { id: 'pearl', name: 'لؤلؤي', color: '#E9E4DA', price: 320, lvl: 5 },
 ];
 // colour packs for the tools: the body of every tool takes the pack's colour (the team stripe stays).
-// Bought with real money only (usd); the ones marked pass come only from «باس روبتر».
+// Bought with real money only (usd); the ones marked pass come only from «باس بلورا».
 export const GUNS = [
   { id: 'jungle', name: 'أدغال', main: '#4E6B3A', dark: '#3A5229', usd: 0.99 },
   { id: 'desert', name: 'صحرا', main: '#B89A66', dark: '#937A4E', usd: 0.99 },
@@ -66,7 +66,7 @@ export const PASS_SUITS = [
 ];
 export const PASS_HELMETS = [{ id: 'p_star', name: 'نجمة', color: '#E2B640' }, { id: 'p_frost', name: 'صقيع', color: '#BFE3F2' }];
 
-// «باس روبتر»: a season of 30 steps. Playing fills points (counted on the server); every step has a
+// «باس بلورا»: a season of 30 steps. Playing fills points (counted on the server); every step has a
 // free gift and a premium gift; the premium track is opened with real money. Seasons follow each other.
 export const PASS_START = Date.UTC(2026, 11, 1), PASS_DAYS = 35, PASS_STEP = 100, PASS_USD = 4.99;
 export function season(t = Date.now()) {
@@ -95,5 +95,5 @@ export const PASS_TIERS = Array.from({ length: 30 }, (_, i) => {
 export const PASS_POINTS = { rounds: 25, wins: 15, hideRounds: 15, hideWins: 10, defendWins: 30, cityJobs: 4, obbyBest: 3 };
 // everything sold for real money: sku -> price and what it is
 export const PRODUCTS = Object.fromEntries([...GUNS.filter(g => g.usd).map(g => ['gun_' + g.id, { usd: g.usd, name: 'لون سلاح · ' + g.name }])]);
-export const product = sku => PRODUCTS[sku] || (/^pass_s\d{1,3}$/.test(sku) ? { usd: PASS_USD, name: 'باس روبتر · الموسم ' + sku.slice(6) } : null);
+export const product = sku => PRODUCTS[sku] || (/^pass_s\d{1,3}$/.test(sku) ? { usd: PASS_USD, name: 'باس بلورا · الموسم ' + sku.slice(6) } : null);
 export const SKINS = ['#E8C3A0', '#E0B794', '#D9A882', '#C99472', '#B88462', '#A8775A', '#8C5E44', '#6E4632'];

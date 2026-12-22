@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Roptr · العوالم</title>
+<title>Blora · العوالم</title>
 <meta name="theme-color" content="#10162B">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../icons/icon-192.png">
@@ -213,7 +213,7 @@ const toast = t => { const e = $('toast'); e.textContent = t; e.style.display = 
 const post = (path, body) => fetch('../api/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...auth() }, body: JSON.stringify(body || {}) }).then(r => r.ok ? r.json() : Promise.reject(r));
 async function share(w) {
   const url = location.origin + '/games/war/?world=u' + w.id;
-  try { if (navigator.share) await navigator.share({ title: 'Roptr', text: 'تعال العب معي بعالم «' + w.name + '»', url }); else { await navigator.clipboard.writeText(url); toast('انسخ الرابط · ابعتو لصاحبك'); } } catch (e) {}
+  try { if (navigator.share) await navigator.share({ title: 'Blora', text: 'تعال العب معي بعالم «' + w.name + '»', url }); else { await navigator.clipboard.writeText(url); toast('انسخ الرابط · ابعتو لصاحبك'); } } catch (e) {}
 }
 // one world: play, keep it, send it to a friend, report it; the builder can also edit or delete
 function open(w) {

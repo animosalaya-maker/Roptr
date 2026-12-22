@@ -21,7 +21,7 @@ export async function stripeCheckout(acct, sku, origin, back) {
   const s = await stripe('checkout/sessions', 'POST', {
     mode: 'payment', client_reference_id: String(acct), 'metadata[sku]': sku, 'metadata[acct]': String(acct),
     'line_items[0][quantity]': '1', 'line_items[0][price_data][currency]': 'usd', 'line_items[0][price_data][unit_amount]': String(Math.round(p.usd * 100)),
-    'line_items[0][price_data][product_data][name]': 'Roptr · ' + p.name,
+    'line_items[0][price_data][product_data][name]': 'Blora · ' + p.name,
     success_url: ret.toString().replace('%7BCHECKOUT_SESSION_ID%7D', '{CHECKOUT_SESSION_ID}'), cancel_url: new URL(back.startsWith('/') ? back : '/locker/', origin).toString(),
   });
   return s.url;

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Roptr · الأصحاب</title>
+<title>Blora · الأصحاب</title>
 <meta name="theme-color" content="#10162B">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../icons/icon-192.png">
@@ -126,7 +126,7 @@ async function openChat(code, name, av) {
   $('csend').onclick = () => sendMsg($('ctext').value);
   $('ctext').onkeydown = e => { if (e.key === 'Enter') sendMsg($('ctext').value); };
   $('msgs').onclick = async e => { const r = e.target.closest('[data-rp]'); if (!r) return;
-    if (!twice('rp' + r.dataset.rp, 'تبلّغ عن هالرسالة؟ بتختفي وبيشوفها فريق روبتر. كبّس كمان مرّة')) return;
+    if (!twice('rp' + r.dataset.rp, 'تبلّغ عن هالرسالة؟ بتختفي وبيشوفها فريق بلورا. كبّس كمان مرّة')) return;
     await api('chat/report', 'POST', { id: +r.dataset.rp }).catch(() => {}); r.parentElement.remove(); toast('شكراً · وصل التبليغ'); };
   await pull(); clearInterval(poll); poll = setInterval(pull, 3000);
 }
@@ -179,7 +179,7 @@ document.querySelector('.tabs').onclick = e => { const b = e.target.closest('but
 $('refresh').onclick = () => view === 'top' ? top() : list();
 $('share').onclick = async () => {
   const url = new URL('../?add=' + me.code, location.href).href;
-  try { if (navigator.share) await navigator.share({ title: 'Roptr', text: 'ضيفني على روبتر', url }); else { await navigator.clipboard.writeText(url); toast('انسخ الرابط'); } } catch (e) {}
+  try { if (navigator.share) await navigator.share({ title: 'Blora', text: 'ضيفني على بلورا', url }); else { await navigator.clipboard.writeText(url); toast('انسخ الرابط'); } } catch (e) {}
 };
 const pre = new URLSearchParams(location.search).get('add'); if (pre) add(pre.toUpperCase());
 if (new URLSearchParams(location.search).get('v') === 'top') document.querySelector('[data-v=top]').click(); else list().then(() => { const c = new URLSearchParams(location.search).get('chat'); const b = c && document.querySelector(`[data-chat="${c.toUpperCase()}"]`); if (b) b.click(); }); setInterval(() => view === 'top' ? top() : chatWith ? null : list(), 15000);

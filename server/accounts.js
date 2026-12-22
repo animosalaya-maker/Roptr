@@ -85,7 +85,7 @@ export async function rename(id, name, card) {
   p.nameT = Date.now(); await saveProfile(id, name, p);
   return { name, next: p.nameT + NAME_DAYS * 864e5, cards: p.nameCards || 0 };
 }
-// «باس روبتر»: the season's points and which gifts were taken. Taking a gift: the step must be reached,
+// «باس بلورا»: the season's points and which gifts were taken. Taking a gift: the step must be reached,
 // the premium track must be bought (pass_sN in owns), and each gift is taken once.
 export function passState(p) {
   const s = season(), ps = p.pass && p.pass.s === s.n ? p.pass : { s: s.n, pts: 0, f: [], p: [] };

@@ -94,7 +94,7 @@ function signTex() {
   const c = document.createElement('canvas'); c.width = 512; c.height = 112; const x = c.getContext('2d');
   x.fillStyle = '#10162B'; x.beginPath(); x.roundRect(4, 4, 504, 104, 22); x.fill();
   x.fillStyle = '#E8B53A'; x.font = '900 62px Cairo, system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillText('مصنع ' + (profile.name || 'Roptr'), 256, 60);
+  x.fillText('مصنع ' + (profile.name || 'Blora'), 256, 60);
   return new THREE.CanvasTexture(c);
 }
 let popIns = [];

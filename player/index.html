@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Roptr · صفحة اللاعب</title>
+<title>Blora · صفحة اللاعب</title>
 <meta name="theme-color" content="#10162B">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../icons/icon-192.png">
@@ -78,7 +78,7 @@ try {
   $('wrap').innerHTML = `<div class="big" style="grid-column:1/-1">${e.status === 404 ? (code ? `ما في لاعب بالكود <b class="num" dir="ltr">${esc(code)}</b>` : 'اكتب كود لاعب فوق لتشوف صفحتو') : 'ما في اتصال بالسيرفر هلّق.'}</div>`;
   await new Promise(() => {});   // nothing more to show
 }
-document.title = 'Roptr · ' + p.name;
+document.title = 'Blora · ' + p.name;
 const mine = new Set(p.badges), earned = BADGES.filter(b => mine.has(b.id)).sort((a, b) => b.tier - a.tier);
 const s = p.stats;
 $('wrap').innerHTML = `
@@ -115,7 +115,7 @@ function buttons() {
     catch (e) { $('addf').disabled = false; toast(e.body?.error === 'blocked' ? 'ما فيك تضيف هاللاعب' : 'ما زبطت · جرّب كمان مرة'); }
   });
   $('share').onclick = async () => { const url = new URL('../player/?c=' + p.code, location.href).href;
-    try { if (navigator.share) await navigator.share({ title: 'Roptr', text: 'شوف صفحتي بروبتر', url }); else { await navigator.clipboard.writeText(url); toast('انسخ الرابط'); } } catch (e) {} };
+    try { if (navigator.share) await navigator.share({ title: 'Blora', text: 'شوف صفحتي ببلورا', url }); else { await navigator.clipboard.writeText(url); toast('انسخ الرابط'); } } catch (e) {} };
 }
 buttons();
 

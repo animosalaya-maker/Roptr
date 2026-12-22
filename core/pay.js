@@ -23,7 +23,7 @@ export async function buy(sku, back = location.pathname) {
   if (inApp()) {
     if (!c.play || !hasPlay()) return 'soon';   // inside the app only the store's own payment is allowed
     try {
-      const req = new PaymentRequest([{ supportedMethods: PLAY, data: { sku } }], { total: { label: 'Roptr', amount: { currency: 'USD', value: '0' } } });
+      const req = new PaymentRequest([{ supportedMethods: PLAY, data: { sku } }], { total: { label: 'Blora', amount: { currency: 'USD', value: '0' } } });
       const r = await req.show();
       try { await api('pay/play', 'POST', { sku, token: r.details.purchaseToken }); await r.complete('success'); return 'ok'; }
       catch (e) { await r.complete('fail'); return 'fail'; }

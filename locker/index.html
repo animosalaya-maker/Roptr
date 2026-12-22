@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Roptr · الخزانة</title>
+<title>Blora · الخزانة</title>
 <meta name="theme-color" content="#10162B">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../icons/icon-192.png">
@@ -154,7 +154,7 @@ function render() {
       <h3>اسمك باللعبة <small>كودك: <b class="num" style="color:var(--gem);letter-spacing:2px;direction:ltr;display:inline-block">${esc(me.code || '— —')}</b> · كل لاعب إلو كود ما بيتكرّر · <a href="../player/" style="color:var(--a)">صفحتي</a></small></h3>
       <div class="name"><input id="nameIn" maxlength="14" value="${esc(me.name)}"><button class="bt" id="saveName">حفظ</button></div>
       <p class="rule">${nameRule()}</p>
-      <h3>صورتك <small>بتطلع بصفحتك وعند أصحابك · الصور النادرة من «باس روبتر»</small></h3>
+      <h3>صورتك <small>بتطلع بصفحتك وعند أصحابك · الصور النادرة من «باس بلورا»</small></h3>
       <div class="avs">${AVATARS.map(a => { const own = !a.pass || (me.owns || []).includes('avatar_' + a.id); return `<button class="avb${(me.outfit.avatar || 'cube') === a.id ? ' on' : ''}${own ? '' : ' lk'}" data-av="${a.id}" title="${a.name}">${avatarSVG(a.id, 44)}${own ? '' : '<i>🔒</i>'}</button>`; }).join('')}</div>
       <div class="stats"><div><small>جولات</small><b class="num">${s.rounds || 0}</b></div><div><small>ربحت</small><b class="num">${s.wins || 0}</b></div><div><small>إقصاءات</small><b class="num">${s.kills || 0}</b></div><div><small>كسّرت</small><b class="num">${fmt(s.broke || 0)}</b></div><div><small>بنيت</small><b class="num">${fmt(s.built || 0)}</b></div></div>
       <h3>أوسمتك <small>${(me.badges || []).length}/${BADGES.length} · كل وسام بيعطيك جواهر مرّة وحدة</small></h3>
@@ -195,7 +195,7 @@ function render() {
     $('saveName').onclick = () => rename(false);
     const uc = $('useCard'); if (uc) uc.onclick = () => rename(true);
     for (const b of P.querySelectorAll('[data-av]')) b.onclick = () => {
-      if (b.classList.contains('lk')) return toast('هالصورة نادرة · بتاخدها من «باس روبتر»');
+      if (b.classList.contains('lk')) return toast('هالصورة نادرة · بتاخدها من «باس بلورا»');
       me.outfit.avatar = b.dataset.av; save(me); render(); toast('تغيّرت صورتك');
     };
     showBlocks();
@@ -240,7 +240,7 @@ async function rename(card) {
   if (!token()) return toast('لازم تكون أونلاين لتغيّر اسمك');
   try { const r = await api('name', 'POST', { name: v, card }); me.name = r.name; me.nameT = Date.now(); me.nameCards = r.cards; save(me); top(); render(); toast(card ? 'تغيّر اسمك · استعملت بطاقة' : 'تغيّر اسمك'); }
   catch (e) { const er = e.body?.error;
-    toast(er === 'wait' ? (e.body.cards ? 'لازم تستنى شهر · أو غيّر ببطاقة' : `بتقدر تغيّر اسمك بعد ${Math.ceil((e.body.next - Date.now()) / DAY)} يوم · أو جيب بطاقة من «باس روبتر»`) : er === 'bad' ? 'اختار اسم تاني · هالاسم ممنوع' : 'ما زبط · جرّب كمان شوي'); }
+    toast(er === 'wait' ? (e.body.cards ? 'لازم تستنى شهر · أو غيّر ببطاقة' : `بتقدر تغيّر اسمك بعد ${Math.ceil((e.body.next - Date.now()) / DAY)} يوم · أو جيب بطاقة من «باس بلورا»`) : er === 'bad' ? 'اختار اسم تاني · هالاسم ممنوع' : 'ما زبط · جرّب كمان شوي'); }
 }
 async function showBlocks() {
   const el = $('blocks'); if (!el) return;
@@ -270,7 +270,7 @@ $('pane').onclick = e => {
     preview = kind === 'h' ? { helmet: x.color } : kind === 'g' ? { gun: x.id } : { suit: x.suit, vest: x.vest };
     const own = owned(id, x);
     if (own) { pending = null; $('buy').hidden = true; toast('عندك ياها · لبسها من «الشخصية»'); }
-    else if (kind === 'g' && x.pass) { pending = null; $('buy').hidden = true; toast('هاللون بيجي من «باس روبتر» بس'); }
+    else if (kind === 'g' && x.pass) { pending = null; $('buy').hidden = true; toast('هاللون بيجي من «باس بلورا» بس'); }
     else { pending = { id, kind, x }; $('confirm').innerHTML = kind === 'g' ? `اشتري ب $${x.usd.toFixed(2)}` : `اشتري ب ${fmt(x.price)} ${GEM}`; $('buy').hidden = false; }
   }
   dress(); render();

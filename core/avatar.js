@@ -1,5 +1,5 @@
 // Profile pictures: drawn here (no image files), each a symbol on a coloured tile.
-// The rare ones (from «باس روبتر») have a gold frame and shine.
+// The rare ones (from «باس بلورا») have a gold frame and shine.
 import { AVATARS } from './catalog.js';
 
 const SHAPE = {

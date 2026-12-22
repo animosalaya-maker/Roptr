@@ -1400,7 +1400,7 @@ function showPlayers() {
 }
 async function invite() {
   const url = location.origin + location.pathname + '?room=' + roomCode;
-  try { if (navigator.share) await navigator.share({ title: 'Roptr', text: 'تعال العب معي حرب المكعّبات', url }); else { await navigator.clipboard.writeText(url); toast('انسخ الرابط · ابعتو لصاحبك'); } } catch (e) {}
+  try { if (navigator.share) await navigator.share({ title: 'Blora', text: 'تعال العب معي حرب المكعّبات', url }); else { await navigator.clipboard.writeText(url); toast('انسخ الرابط · ابعتو لصاحبك'); } } catch (e) {}
 }
 
 // ------------------------------------------------------------------ round flow
@@ -1532,7 +1532,7 @@ $('fbopen').onclick = () => { $('fb').hidden = !$('fb').hidden; };
 // a world a player built: keep it, send it to a friend, or report it (with a reason)
 const worldPost = (k, body) => (accToken() ? Promise.resolve() : sync(profile)).then(() => fetch('/api/worlds/' + map.user + '/' + k, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accToken() }, body: JSON.stringify(body || {}) })).then(r => r.json()).catch(() => null);
 $('wsave').onclick = async () => { const r = await worldPost('save'); if (r) { const uw = userWorlds.get(mapId); if (uw) uw.saved = r.saved; $('wsave').textContent = r.saved ? 'محفوظ ✓' : 'احفظ العالم'; toast(r.saved ? 'انحفظ · بتلاقيه بالعوالم ← المحفوظة' : 'شلناه من المحفوظة'); } else toast('ما في إنترنت هلّق'); };
-$('wshare').onclick = async () => { const url = location.origin + location.pathname + '?world=u' + map.user; try { if (navigator.share) await navigator.share({ title: 'Roptr', text: 'تعال العب معي بعالم «' + map.name + '»', url }); else { await navigator.clipboard.writeText(url); toast('انسخ الرابط · ابعتو لصاحبك'); } } catch (e) {} };
+$('wshare').onclick = async () => { const url = location.origin + location.pathname + '?world=u' + map.user; try { if (navigator.share) await navigator.share({ title: 'Blora', text: 'تعال العب معي بعالم «' + map.name + '»', url }); else { await navigator.clipboard.writeText(url); toast('انسخ الرابط · ابعتو لصاحبك'); } } catch (e) {} };
 $('wwarn').innerHTML = WARN_ICON; $('wwarn').onclick = () => openReport(map.user, toast);
 document.querySelectorAll('#fb [data-k]').forEach(b => b.onclick = () => {
   const info = { kind: b.dataset.k, map: mapId, mode, fps: lastFps, q: profile.settings?.quality || 'auto', screen: innerWidth + 'x' + innerHeight + '@' + devicePixelRatio, touch, online: !!net, ua: navigator.userAgent };

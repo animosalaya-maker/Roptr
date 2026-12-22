@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Roptr · ابنِ عالمك</title>
+<title>Blora · ابنِ عالمك</title>
 <meta name="theme-color" content="#10162B">
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../icons/icon-192.png">
@@ -247,7 +247,7 @@ $('dplay').onclick = () => { location.href = '../games/war/?world=u' + worldId; 
 $('dback').onclick = () => { $('done').hidden = true; };
 $('dshare').onclick = async () => {
   const url = location.origin + '/games/war/?world=u' + worldId;
-  try { if (navigator.share) await navigator.share({ title: 'Roptr', text: 'تعال العب بالعالم اللي بنيتو', url }); else { await navigator.clipboard.writeText(url); toast('انسخ الرابط'); } } catch (e) {}
+  try { if (navigator.share) await navigator.share({ title: 'Blora', text: 'تعال العب بالعالم اللي بنيتو', url }); else { await navigator.clipboard.writeText(url); toast('انسخ الرابط'); } } catch (e) {}
 };
 
 // ---------------------------------------------------------------- start: an existing world, the draft, or a fresh one

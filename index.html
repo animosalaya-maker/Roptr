@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Roptr · روبتر</title>
+<title>Blora: Game World</title>
 <meta name="description" content="ألعاب مكعّبات أونلاين: ابنِ، اهدم، اربح.">
 <meta name="theme-color" content="#10162B">
 <link rel="manifest" href="manifest.webmanifest">
@@ -57,7 +57,7 @@ a{color:inherit;text-decoration:none}
 <div class="shade"></div>
 
 <div class="topbar">
-  <div class="brand"><span id="mark"></span><b>Roptr</b></div>
+  <div class="brand"><span id="mark"></span><div class="bw"><b>Blora</b><small data-noi18n>GAME WORLD</small></div></div>
   <div class="chip p"><span id="myav" style="line-height:0"></span><span class="lvl num" id="lv">1</span><div><div id="nm" style="line-height:1.1">ضيف</div><div class="xpbar"><i id="xp" style="width:0"></i></div></div></div>
   <div class="grow"></div>
   <button class="chip p" id="install" hidden style="color:var(--gem)">ثبّت التطبيق</button>
@@ -69,7 +69,7 @@ a{color:inherit;text-decoration:none}
 <nav class="menu">
   <a class="mi p hot" href="worlds/"><svg width="20" height="20" viewBox="0 0 20 20"><rect x="2" y="2" width="7" height="7" rx="1" fill="#FF7A33"/><rect x="11" y="2" width="7" height="7" rx="1" fill="#EDEAE3"/><rect x="2" y="11" width="7" height="7" rx="1" fill="#EDEAE3"/><rect x="11" y="11" width="7" height="7" rx="1" fill="#EDEAE3"/></svg>العوالم<small>جديد</small></a>
   <a class="mi p" href="help/"><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="none" stroke="#EDEAE3" stroke-width="2"/><path d="M7.5 7.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.5v.7" stroke="#EDEAE3" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="10" cy="14.6" r="1.2" fill="#EDEAE3"/></svg>تعلّم</a>
-  <a class="mi p" href="pass/"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M3 3h14v14l-7-4-7 4z" fill="#FFC93C"/><path d="M7 7h6M7 10h4" stroke="#10162B" stroke-width="2" stroke-linecap="round"/></svg>باس روبتر</a>
+  <a class="mi p" href="pass/"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M3 3h14v14l-7-4-7 4z" fill="#FFC93C"/><path d="M7 7h6M7 10h4" stroke="#10162B" stroke-width="2" stroke-linecap="round"/></svg>باس بلورا</a>
   <a class="mi p" href="locker/?tab=shop"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M3 7h14l-1.5 10h-11z" fill="#EDEAE3"/><path d="M7 7V5a3 3 0 0 1 6 0v2" stroke="#EDEAE3" stroke-width="2" fill="none"/></svg>المتجر</a>
   <a class="mi p" href="locker/?tab=kit"><svg width="20" height="20" viewBox="0 0 20 20"><rect x="2" y="7" width="13" height="5" rx="1" fill="#EDEAE3"/><rect x="15" y="6" width="3" height="7" fill="#FF7A33"/><rect x="5" y="12" width="3" height="5" fill="#EDEAE3"/></svg>العدّة</a>
   <a class="mi p" href="locker/?tab=me"><svg width="20" height="20" viewBox="0 0 20 20"><rect x="6" y="1" width="8" height="7" rx="1" fill="#EDEAE3"/><rect x="4" y="9" width="12" height="9" rx="1" fill="#EDEAE3"/><rect x="6" y="3" width="8" height="2" fill="#FF7A33"/></svg>الشخصية</a>
@@ -135,7 +135,7 @@ async function newsMsgs() {
   try { const r = await fetch('api/news').then(r => r.json()); const nw = r.news; if (!nw || +localStorage.getItem('roptr.news.seen') >= nw.id) return [];
     localStorage.setItem('roptr.news.seen', nw.id); return [{ title: '📣 ' + nw.title, body: nw.body }]; } catch (e) { return []; }
 }
-// messages from the Roptr team (an answer to a report, a world that was closed): shown once, then marked as read
+// messages from the Blora team (an answer to a report, a world that was closed): shown once, then marked as read
 async function inboxShow() {
   let m = await newsMsgs(); try { m = m.concat((await api('inbox')).messages); } catch (e) {}
   if (!m?.length) return;
@@ -143,7 +143,7 @@ async function inboxShow() {
   const ov = document.createElement('div');
   ov.style.cssText = 'position:fixed;inset:0;z-index:90;background:#05070CC8;display:flex;align-items:center;justify-content:center';
   ov.innerHTML = `<div style="width:min(440px,92vw);max-height:calc(100% - 24px);overflow:auto;background:#11151FF6;border:1px solid #FFFFFF1F;border-radius:12px;padding:14px;color:#EDEAE3;text-align:right">
-    <div style="font-size:17px;font-weight:900;margin-bottom:8px">رسالة من فريق Roptr</div>
+    <div style="font-size:17px;font-weight:900;margin-bottom:8px">رسالة من فريق Blora</div>
     ${m.map(x => `<div style="background:#0B0E14;border-radius:8px;padding:8px 10px;margin-bottom:6px"><b style="font-size:13.5px">${esc(x.title)}</b><div style="font-size:13px;line-height:1.7;margin-top:3px;overflow-wrap:anywhere">${esc(x.body)}</div></div>`).join('')}
     <button id="inok" style="font:inherit;font-weight:900;width:100%;height:40px;border-radius:8px;border:0;background:#FF7A33;color:#10162B;margin-top:4px">تمام</button></div>`;
   document.body.append(ov);

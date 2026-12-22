@@ -1,4 +1,4 @@
-// Roptr game server. One small Node program that
+// Blora game server. One small Node program that
 //  1. serves the app files (the PWA), and
 //  2. runs the online rooms over WebSocket (/ws): who is in which room, which team, and passes
 //     every player's moves and actions to the others in the room.
@@ -222,7 +222,7 @@ async function api(req, res, url) {
     if (url.pathname === '/api/admin/players' && req.method === 'GET') return json(res, 200, { players: await acc.findPlayers(url.searchParams.get('q')) });
     if (url.pathname === '/api/admin/message' && req.method === 'POST') {
       const b = await readBody(req), text = String(b.text || '').trim(); if (!text || !(+b.acct)) return json(res, 400, {});
-      await acc.sendInbox(+b.acct, 'رسالة من فريق Roptr', text); console.log('admin', me.code, 'message to', +b.acct); return json(res, 200, {});
+      await acc.sendInbox(+b.acct, 'رسالة من فريق Blora', text); console.log('admin', me.code, 'message to', +b.acct); return json(res, 200, {});
     }
     if (url.pathname === '/api/admin/news' && req.method === 'GET') return json(res, 200, { news: await acc.news() });
     if (url.pathname === '/api/admin/news' && req.method === 'POST') {
@@ -262,7 +262,7 @@ async function api(req, res, url) {
     if (req.method === 'POST' && wm[2] === 'report') { const b = await readBody(req); await worlds.report(id, me.id, b.reason, b.note); console.log('world report', id, b.reason); return json(res, 200, {}); }
     if (req.method === 'POST' && wm[2] === 'save') return json(res, 200, { saved: await worlds.toggleSave(id, me.id) });
   }
-  // ---- «باس روبتر» and real-money buying
+  // ---- «باس بلورا» and real-money buying
   if (url.pathname === '/api/pass' && req.method === 'GET') return json(res, 200, acc.passState(me.profile));
   if (url.pathname === '/api/pass/claim' && req.method === 'POST') {
     const b = await readBody(req), r = await acc.claimPass(me.id, Math.floor(+b.tier), b.track === 'p' ? 'p' : 'f');
@@ -438,7 +438,7 @@ wss.on('connection', (ws, req) => {
 // drop dead connections
 setInterval(() => { for (const c of wss.clients) { if (c.dead) c.terminate(); else { c.dead = true; c.ping(); } } }, 30000);
 wss.on('connection', ws => ws.on('pong', () => { ws.dead = false; }));
-acc.init().then(() => worlds.init(acc.pool())).then(() => social.init()).catch(e => console.error('db', e.message)).finally(() => server.listen(PORT, () => console.log('Roptr server on port', PORT)));
+acc.init().then(() => worlds.init(acc.pool())).then(() => social.init()).catch(e => console.error('db', e.message)).finally(() => server.listen(PORT, () => console.log('Blora server on port', PORT)));
 setInterval(() => hits.clear(), 3600 * 1000);
 // last week's world contest winners get their gems (once; checked every ten minutes)
 setInterval(() => worlds.payContest(acc.giveGems).catch(e => console.error('contest', e.message)), 600 * 1000);
