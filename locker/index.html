@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Blora · الخزانة</title>
 <meta name="theme-color" content="#10162B">
 <link rel="manifest" href="../manifest.webmanifest">
@@ -60,6 +60,7 @@ h1{margin:0;font-size:20px;font-weight:900}
 .avs{display:flex;flex-wrap:wrap;gap:6px}.avb{position:relative;padding:3px;border-radius:12px;background:#FFFFFF0A;border:2px solid transparent;cursor:pointer;line-height:0}
 .avb.on{border-color:var(--a)}.avb.lk svg{opacity:.4;filter:grayscale(.6)}.avb i{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:14px}
 .blocks{display:flex;flex-direction:column;gap:5px}.blk{display:flex;align-items:center;gap:8px;background:#FFFFFF0A;border-radius:8px;padding:5px 8px}.blk b{flex:1;font-size:13px}.blk span{color:var(--dim);font-size:12px;direction:ltr}.blk .bt{height:28px;font-size:12px}
+.vbox p{font-size:12px;color:var(--dim);font-weight:700;margin:0 0 8px;line-height:1.6}.vbox .bt{height:34px;font-size:13px;width:100%}
 </style>
 </head>
 <body>
@@ -169,6 +170,8 @@ function render() {
       <div class="grid">${[...SUITS.filter(x => me.wardrobe.includes(x.id)), ...PASS_SUITS.filter(x => (me.owns || []).includes('suit_' + x.id))].map(x => `<div class="it${me.outfit.suitId === x.id ? ' on' : ''}" data-suit="${x.id}">${sw(x.suit, x.vest)}<b>${x.name}</b></div>`).join('')}</div>
       <h3>خوذاتك</h3>
       <div class="grid">${[...HELMETS.filter(x => me.wardrobe.includes('h_' + x.id) || x.price === 0), ...PASS_HELMETS.filter(x => (me.owns || []).includes('helmet_' + x.id))].map(x => `<div class="it${me.outfit.helmetId === x.id ? ' on' : ''}" data-helmet="${x.id}">${sw(x.color, x.color)}<b>${x.name}</b></div>`).join('')}</div>
+      <h3 style="margin-top:18px">الدردشة بالصوت <small>للعمر 18 وفوق · مع فريقك بحرب المكعّبات</small></h3>
+      <div id="voicebox" class="vbox"><small style="color:var(--dim)">...</small></div>
       <h3 style="margin-top:18px">المحظورين <small>ما بيقدرو يبعتولك ولا يضيفوك</small></h3>
       <div id="blocks" class="blocks"><small style="color:var(--dim)">...</small></div>
       <h3>مساعدة</h3>
@@ -198,7 +201,7 @@ function render() {
       if (b.classList.contains('lk')) return toast('هالصورة نادرة · بتاخدها من «باس بلورا»');
       me.outfit.avatar = b.dataset.av; save(me); render(); toast('تغيّرت صورتك');
     };
-    showBlocks();
+    showBlocks(); showVoice();
   }
   if (tab === 'kit') {
     const packs = [{ id: '', name: 'الأصلي', main: '#2C2F33', dark: '#3A3E44' }, ...GUNS.filter(g => (me.owns || []).includes('gun_' + g.id))];
@@ -241,6 +244,22 @@ async function rename(card) {
   try { const r = await api('name', 'POST', { name: v, card }); me.name = r.name; me.nameT = Date.now(); me.nameCards = r.cards; save(me); top(); render(); toast(card ? 'تغيّر اسمك · استعملت بطاقة' : 'تغيّر اسمك'); }
   catch (e) { const er = e.body?.error;
     toast(er === 'wait' ? (e.body.cards ? 'لازم تستنى شهر · أو غيّر ببطاقة' : `بتقدر تغيّر اسمك بعد ${Math.ceil((e.body.next - Date.now()) / DAY)} يوم · أو جيب بطاقة من «باس بلورا»`) : er === 'bad' ? 'اختار اسم تاني · هالاسم ممنوع' : 'ما زبط · جرّب كمان شوي'); }
+}
+// voice chat: off by default; turning it on means saying "I am 18 or older" (tap twice to confirm)
+let voiceAsk = 0;
+async function showVoice() {
+  const el = $('voicebox'); if (!el) return;
+  if (!token()) { el.innerHTML = '<small style="color:var(--dim)">لازم تكون أونلاين</small>'; return; }
+  let v; try { v = await api('voice'); } catch (e) { el.innerHTML = '<small style="color:var(--dim)">لازم تكون أونلاين</small>'; return; }
+  el.innerHTML = v.muted ? '<small style="color:var(--dim)">دردشتك موقّفة هلّق من فريق Blora</small>'
+    : `<p>بتحكي مع فريقك وانت عم تلعب. الصوت ما بينسجّل وما بينحفظ بأي مكان. الصوت بيروح من تلفونك لتلفون رفقاتك مباشرة، فهنّي بيقدروا يعرفوا عنوان الإنترنت (IP) تبع جهازك. فيك تكتم أي حدا أو تبلّغ عنه من قايمة الوقفة باللعبة.</p>
+      <button class="bt ${v.on ? 'g' : ''}" id="voiceTg">${v.on ? 'الصوت شغّال · طفّيه' : 'شغّل الصوت · عمري 18 أو أكتر'}</button>`;
+  const b = $('voiceTg'); if (!b) return;
+  b.onclick = async () => {
+    if (!v.on && Date.now() - voiceAsk > 4000) { voiceAsk = Date.now(); return toast('بتأكّد إنو عمرك 18 أو أكتر؟ كبّس كمان مرّة'); }
+    try { await api('voice', 'POST', { on: !v.on }); toast(v.on ? 'طفّيت الصوت' : 'الصوت شغّال · بحرب المكعّبات كبّس زر المايك 🎤'); } catch (e) { toast('ما زبط · جرّب كمان شوي'); }
+    showVoice();
+  };
 }
 async function showBlocks() {
   const el = $('blocks'); if (!el) return;

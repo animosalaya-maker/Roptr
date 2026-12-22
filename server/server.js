@@ -262,6 +262,11 @@ async function api(req, res, url) {
     if (req.method === 'POST' && wm[2] === 'report') { const b = await readBody(req); await worlds.report(id, me.id, b.reason, b.note); console.log('world report', id, b.reason); return json(res, 200, {}); }
     if (req.method === 'POST' && wm[2] === 'save') return json(res, 200, { saved: await worlds.toggleSave(id, me.id) });
   }
+  // ---- voice chat: only for players who say they are 18+, teammates only, never recorded
+  if (url.pathname === '/api/voice') {
+    if (req.method === 'POST') { const b = await readBody(req); await social.setVoice(me.id, !!b.on); console.log('voice', me.code, !!b.on); }
+    return json(res, 200, { on: await social.voiceOn(me.id), muted: !!(await social.muted(me.id)) });
+  }
   // ---- «باس بلورا» and real-money buying
   if (url.pathname === '/api/pass' && req.method === 'GET') return json(res, 200, acc.passState(me.profile));
   if (url.pathname === '/api/pass/claim' && req.method === 'POST') {
@@ -386,6 +391,22 @@ const server = http.createServer((req, res) => {
 // ---------------------------------------------------------------- websocket rooms
 const MAX_CONN = 2000, MAX_PER_IP = 8, perIp = new Map();
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 64 * 1024 });
+async function voiceSwitch(p, on) {
+  const r = p.room; if (!r || r.game) return;
+  const ok = on && await social.voiceOn(p.acct).catch(() => false);
+  if (on && !ok) return send(p.ws, { t: 'voiceok', on: false, why: p.acct ? 'off' : 'login' });
+  p.voice = ok;
+  const mates = [...r.players.values()].filter(q => q !== p && q.team === p.team);
+  for (const q of mates) send(q.ws, { t: 'voice', id: p.id, on: ok });
+  send(p.ws, { t: 'voiceok', on: ok, ids: ok ? mates.filter(q => q.voice).map(q => q.id) : [] });
+}
+async function voiceRelay(p, m) {
+  const r = p.room, q = r && r.players.get(String(m.to));
+  if (!q || !p.voice || !q.voice || q.team !== p.team || !m.d || typeof m.d !== 'object') return;
+  if (JSON.stringify(m.d).length > 20000) return;
+  if (p.acct && q.acct && await social.blocked(p.acct, q.acct).catch(() => true)) return;
+  send(q.ws, { t: 'rtc', from: p.id, d: m.d });
+}
 wss.on('connection', (ws, req) => {
   // the last address is the one our proxy saw; earlier ones are whatever the client claimed
   const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',').pop().trim();
@@ -419,6 +440,10 @@ wss.on('connection', (ws, req) => {
       return;
     }
     if (m.t === 'report') return report(p, m.id);
+    // voice chat: the phones talk to each other directly; the server only passes the set-up notes
+    // between teammates who both turned voice on (18+), and never between players who blocked each other
+    if (m.t === 'voice') return voiceSwitch(p, !!m.on);
+    if (m.t === 'rtc') return voiceRelay(p, m);
     const r = p.room; if (!r || !RELAY.has(m.t)) return;
     if (r.game && m.t !== 'st') return;               // the small games only share where everyone is
     if (HOST_ONLY.has(m.t) && r.host !== p.id) return;

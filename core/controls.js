@@ -8,6 +8,7 @@ export const ACTIONS = [
   { id: 'jump', name: 'نطّ', def: 'Space' }, { id: 'crouch', name: 'وطّي', def: 'KeyC' },
   { id: 'reload', name: 'عبّي', def: 'KeyR' }, { id: 'use', name: 'اركب · افتح', def: 'KeyE' },
   { id: 'chat', name: 'رسائل', def: 'KeyT' }, { id: 'board', name: 'الترتيب', def: 'Tab' },
+  { id: 'voice', name: 'المايك', def: 'KeyV' },
 ];
 const FIXED = new Set(['Escape']);   // always pauses, cannot be taken
 let map = new Map();                 // the key pressed -> the default key the game listens for

@@ -20,6 +20,7 @@ import { load, save, addXp, recordRound, sync, token as accToken } from '../../c
 import { WEAPONS, ORDER, stats } from './weapons.js';
 import { GUNS, gunPack } from '../../core/catalog.js';
 import { useKeys, usePad, canon, openControls } from '../../core/controls.js';
+import { makeVoice } from '../../core/voice.js';
 
 const Q = new URLSearchParams(location.search);
 const TEST = Q.has('test');
@@ -678,6 +679,7 @@ addEventListener('keydown', ev => {
   if (e.code.startsWith('Digit') && player) selectWeapon(player, +e.code.slice(5) - 1);
   if ((e.code === 'KeyC' || e.code === 'ControlLeft') && !player?.inVeh && !e.repeat) input.crouch = !input.crouch;
   if (e.code === 'KeyT' || e.code === 'Enter') toggleChat();
+  if (e.code === 'KeyV' && !e.repeat) micTap();
   if (e.code === 'Escape' && state === 'play') setPause(!paused);
   if (e.code === 'Tab') { e.preventDefault(); showBoard(true); }
 });
@@ -1338,6 +1340,8 @@ function netTick(dt) {
 }
 const botInfo = new Map();
 function onNet(m) {
+  if (m.t === 'voice' || m.t === 'voiceok' || m.t === 'rtc' || m.t === 'leave') voice.onNet(m);
+  if (m.t === 'voice' || m.t === 'voiceok' || m.t === 'rtc') return;
   const from = m.from;
   switch (m.t) {
     case 'join': peers.set(m.id, m); if (world && !byId(m.id)) makeUnit(m.team, false, { id: m.id, name: m.name, outfit: m.outfit, remote: true }); if (isHost) fillBots(); toast(m.name + ' دخل اللعبة'); showRoom(); break;
@@ -1392,7 +1396,7 @@ function showPlayers() {
   const el = $('plist'); if (!el) return;
   const list = units.filter(u => u.remote && !u.id.startsWith('b'));
   el.innerHTML = list.map(u => `<div><b class="${cl(u.team)}">${esc(u.name)}</b><button data-mute="${u.id}" class="${muted.has(u.id) ? 'on' : ''}">${muted.has(u.id) ? 'مكتوم' : 'كتم'}</button><button data-rep="${u.id}" class="${reported.has(u.id) ? 'on' : ''}">${reported.has(u.id) ? 'تبلّغ' : 'بلّغ'}</button></div>`).join('');
-  for (const b of el.querySelectorAll('[data-mute]')) b.onclick = () => { const id = b.dataset.mute; muted.has(id) ? muted.delete(id) : muted.add(id); showPlayers(); };
+  for (const b of el.querySelectorAll('[data-mute]')) b.onclick = () => { const id = b.dataset.mute; muted.has(id) ? muted.delete(id) : muted.add(id); voice.mute(id, muted.has(id)); showPlayers(); };
   for (const b of el.querySelectorAll('[data-rep]')) b.onclick = () => {
     const id = b.dataset.rep; if (reported.has(id)) return;
     reported.add(id); muted.add(id); nsend({ t: 'report', id }); toast('وصل التبليغ · شكراً'); showPlayers();
@@ -1653,11 +1657,37 @@ function frame(now) {
 
 // ------------------------------------------------------------------ start
 makeIcons();
+// ------------------------------------------------------------------ voice chat (18+, teammates only)
+const voice = makeVoice({
+  send: nsend,
+  onChange: v => {
+    const b = $('vbtn'); if (!b) return;
+    b.classList.toggle('on', v.joined); b.classList.toggle('live', v.mic);
+    b.innerHTML = MIC(v.mic) + (v.joined && v.speaking.size ? '<i class="vdot"></i>' : '');
+    const l = $('vlist'); if (!l) return;
+    l.hidden = !v.joined;
+    l.innerHTML = v.ids.map(id => { const u = byId(id); return u ? `<span class="${v.speaking.has(id) ? 'sp' : ''}">${esc(u.name)}</span>` : ''; }).join('');
+  },
+  onRefused: why => toast(why === 'login' ? 'لازم يكون عندك حساب لتحكي بالصوت' : 'شغّل الدردشة بالصوت من «الشخصية» أوّل (18+)'),
+});
+const MIC = on => `<svg width="16" height="16" viewBox="0 0 16 16"><rect x="5.5" y="1.5" width="5" height="8" rx="2.5" fill="${on ? '#10162B' : '#EDEAE3'}"/><path d="M3 8a5 5 0 0 0 10 0M8 13v2" stroke="${on ? '#10162B' : '#EDEAE3'}" stroke-width="1.6" fill="none" stroke-linecap="round"/>${on ? '' : '<path d="M2 2l12 12" stroke="#FF6A2B" stroke-width="1.8" stroke-linecap="round"/>'}</svg>`;
+let voiceAllowed = false;
+// first tap joins (asks for the microphone) with the mic open; after that every tap opens / closes the mic
+async function micTap() {
+  if (!net || !voiceAllowed) return toast(net ? 'شغّل الدردشة بالصوت من «الشخصية» أوّل (18+)' : 'الصوت بس بالغرف الأونلاين');
+  if (!voice.joined) { if (!(await voice.join())) return toast('ما قدرنا نفتح المايك · اسمح للعبة تستعمل المايك'); voice.setMic(true); toast('🎤 المايك مفتوح · فريقك بيسمعك'); return; }
+  voice.setMic(!voice.mic); toast(voice.mic ? '🎤 المايك مفتوح' : 'المايك مسكّر');
+}
+setInterval(() => voice.tick(), 300);
 const hello = await connect();
 queueMicrotask(() => setQuality(profile.settings?.quality || (devicePixelRatio > 2.5 && touch ? 'low' : 'high')));
 if (hello) {
   myId = hello.id; myTeam = hello.team; isHost = hello.host === myId; roomCode = hello.room; mapId = hello.map; mode = asMode(hello.mode);
   for (const pp of hello.players) peers.set(pp.id, pp);
+  if (accToken()) fetch('/api/voice', { headers: { Authorization: 'Bearer ' + accToken() } }).then(r => r.ok ? r.json() : null).then(j => {
+    voiceAllowed = !!j?.on; const b = $('vbtn'); if (!b || !voiceAllowed) return;
+    b.hidden = false; b.innerHTML = MIC(false); b.onclick = micTap;
+  }).catch(() => {});
 }
 await loadMap(mapId, hello ? hello.edits : []);
 if (TEST) {
@@ -1671,4 +1701,4 @@ if (TEST) {
 }
 requestAnimationFrame(frame);
 setTimeout(() => document.body.dataset.ready = 1, TEST ? 600 : 300);
-window.__game = { feed, get units() { return units; }, get vehicles() { return vehicles; }, get player() { return player; }, enterExit, input, get score() { return score; }, get world() { return world; }, step, endRound, nextMap, camera, get cores() { return cores; }, coreLeft, get state() { return state; }, get info() { return renderer.info.render; } };
+window.__game = { voice, feed, get units() { return units; }, get vehicles() { return vehicles; }, get player() { return player; }, enterExit, input, get score() { return score; }, get world() { return world; }, step, endRound, nextMap, camera, get cores() { return cores; }, coreLeft, get state() { return state; }, get info() { return renderer.info.render; } };

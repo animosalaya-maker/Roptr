@@ -13,7 +13,8 @@ export async function init() {
     create table if not exists messages (id serial primary key, a int not null, b int not null, text text not null, at timestamptz default now(), seen bool not null default false, hidden bool not null default false);
     create index if not exists messages_pair on messages (least(a, b), greatest(a, b), id);
     create table if not exists chat_reports (id serial primary key, by_acct int not null, msg int not null, target int not null, text text not null, at timestamptz default now(), done bool not null default false);
-    alter table accounts add column if not exists chat_mute timestamptz;`);
+    alter table accounts add column if not exists chat_mute timestamptz;
+    alter table accounts add column if not exists voice18 bool not null default false;`);
 }
 
 // ---------------------------------------------------------------- blocking
@@ -124,3 +125,17 @@ export async function reports() {   // for the team's page
 }
 export async function reportDone(id) { if (db()) return db().query('update chat_reports set done = true where id = $1', [id]); }
 export async function openReports() { if (db()) { const r = await db().query('select count(*)::int n from chat_reports where not done'); return r.rows[0].n; } return mem.reports.length; }
+
+// ---------------------------------------------------------------- voice chat (18+ only)
+// The player says they are 18 or older and turns voice on. Someone muted from chat can't talk either.
+const voiceMem = new Set();
+export async function setVoice(id, on) {
+  if (db()) return db().query('update accounts set voice18 = $2 where id = $1', [id, !!on]);
+  on ? voiceMem.add(id) : voiceMem.delete(id);
+}
+export async function voiceOn(id) {
+  if (!id) return false;
+  if (db()) { const r = await db().query('select voice18 from accounts where id = $1', [id]); if (!r.rows[0]?.voice18) return false; }
+  else if (!voiceMem.has(id)) return false;
+  return !(await muted(id));
+}
