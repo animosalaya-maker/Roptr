@@ -14,6 +14,7 @@ import * as acc from './accounts.js';
 import * as worlds from './worlds.js';
 import * as pay from './pay.js';
 import * as social from './social.js';
+import { verifyControlCenterToken } from './cc-sso.js';
 import { check as textOk } from '../core/filter.js';
 import { validName, THEMES } from '../core/worldcode.js';
 
@@ -97,7 +98,7 @@ const json = (res, code, body) => { res.writeHead(code, { 'Content-Type': 'appli
 // the team: accounts whose code is in the ROPTR_ADMINS setting (set on the server, never in the code)
 // a team member also needs the page's password; a correct password opens a session for 12 hours
 const adminSessions = new Map(), adminFails = new Map();
-const newSession = acct => { const t = crypto.randomBytes(24).toString('base64url'); adminSessions.set(t, { acct, exp: Date.now() + 12 * 3600e3 }); return t; };
+const newSession = (acct, sso = false) => { const t = crypto.randomBytes(24).toString('base64url'); adminSessions.set(t, { acct, sso, exp: Date.now() + 12 * 3600e3 }); return t; };
 const isAdmin = a => !!a && String(process.env.ROPTR_ADMINS || '').split(',').map(x => x.trim().toUpperCase()).filter(Boolean).includes(a.code);
 const readBody = (req, max = 65536) => new Promise((ok, bad) => { let b = ''; req.on('data', c => { b += c; if (b.length > max) { bad(new Error('big')); req.destroy(); } }); req.on('end', () => { try { ok(b ? JSON.parse(b) : {}); } catch (e) { ok({}); } }); });
 const BAD = /(كلب|حمار|زفت|خرا|سكس|fuck|shit|sex|bitch)/i;
@@ -166,7 +167,21 @@ async function api(req, res, url) {
     const wk = worlds.weekOf(), top = await worlds.contest(wk);
     return json(res, 200, { ends: +wk + 7 * 864e5, prizes: worlds.PRIZES, top: top.map(w => ({ id: w.id, name: w.name, by: w.by, plays: w.n })) });
   }
-  const me = await acc.byToken(token);
+  // One-click sign-in from ALAYA Control Center: opens the team's page as the first account in ROPTR_ADMINS.
+  if (url.pathname === '/api/sso' && req.method === 'GET') {
+    const who = await verifyControlCenterToken(url.searchParams.get('token') || '', 'roptr');
+    const code = String(process.env.ROPTR_ADMINS || '').split(',').map(x => x.trim().toUpperCase()).filter(Boolean)[0];
+    const a = who && who.role === 'admin' && code ? await acc.byCode(code) : null;
+    if (!a) { res.writeHead(302, { Location: '/admin/' }); return res.end(); }
+    console.log('admin', a.code, 'signed in from the Control Center');
+    res.writeHead(302, { Location: '/admin/#s=' + newSession(a.id, true), 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }); return res.end();
+  }
+  let me = await acc.byToken(token);
+  // A Control Center sign-in works on any device: the admin session itself names the team account.
+  if (url.pathname.startsWith('/api/admin/') && !isAdmin(me)) {
+    const ss = adminSessions.get(req.headers['x-admin'] || '');
+    if (ss?.sso && ss.exp > Date.now()) { const a = await acc.byId(ss.acct); if (isAdmin(a)) me = a; }
+  }
   if (!me) return json(res, 401, { error: 'login' });
   // ---- the team's page: only accounts whose code is in the ROPTR_ADMINS setting (set on the server, not in the code)
   if (url.pathname.startsWith('/api/admin/')) {

@@ -121,6 +121,7 @@ const when = t => t ? new Date(t).toLocaleString('ar', { dateStyle: 'medium', ti
 const ago = t => { const m = (Date.now() - new Date(t)) / 60000; return m < 1 ? 'هلّق' : m < 60 ? `من ${Math.round(m)} دقيقة` : m < 1440 ? `من ${Math.round(m / 60)} ساعة` : `من ${Math.round(m / 1440)} يوم`; };
 const n = x => Number(x || 0).toLocaleString('en');
 const SK = 'roptr.admin.session';
+{ const m = /[#&]s=([\w-]+)/.exec(location.hash); if (m) { sessionStorage.setItem(SK, m[1]); history.replaceState(null, '', location.pathname); } }   // one-click sign-in from the Control Center
 let session = sessionStorage.getItem(SK) || '', data = null, tab = 'reports', filter = 'wait', findQ = '', found = null, newsNow = undefined;
 const toast = t => { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2400); };
 const call = (path, method = 'GET', body) => fetch('/api/admin/' + path, { method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token(), 'X-Admin': session }, body: body ? JSON.stringify(body) : undefined });
@@ -128,6 +129,7 @@ const logo = () => `<span class="brand">${mark({ size: 26 })}<b>Blora</b></span>
 
 // ---------------------------------------------------------------- sign in: this phone's account must be on the team, then the password
 async function start() {
+  if (session && await refresh()) return;   // a valid admin session (e.g. from the Control Center) is enough
   if (!token()) await sync(me).catch(() => {});
   const r = await call('state').catch(() => null);
   if (!r || r.status === 403 || r.status === 401) return gate('locked');
